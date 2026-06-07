@@ -156,6 +156,7 @@ message Package {
     JavascriptDenoMetadata deno_metadata = 66;
     SpackPackageMetadata spack_metadata = 67;
     FreeBSDPackageMetadata freebsd_metadata = 75;
+    JavascriptHtmlcdnMetadata javascript_htmlcdn_metadata = 77;
   }
 
   // Signals to indicate that specific vulnerabilities are not applicable to
@@ -428,6 +429,12 @@ message JavascriptDenoMetadata {
 
   string url = 4;
 }
+
+message JavascriptHtmlcdnMetadata {
+  string raw_version = 1;
+  string full_url = 2;
+}
+
 
 // The additional data found in APK packages.
 message APKPackageMetadata {
