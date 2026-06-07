@@ -66,6 +66,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denojson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denotssource"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/electronasar"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/htmlcdn"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagelockjson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
@@ -262,6 +263,7 @@ var (
 		packagelockjson.Name: {protoCfg(packagelockjson.New)},
 		denojson.Name:        {protoCfg(denojson.New)},
 		denotssource.Name:    {protoCfg(denotssource.New)},
+		htmlcdn.Name:         {protoCfg(htmlcdn.New)},
 		pnpmlock.Name:        {protoCfg(pnpmlock.New)},
 		yarnlock.Name:        {protoCfg(yarnlock.New)},
 		bunlock.Name:         {protoCfg(bunlock.New)},
