@@ -35,6 +35,7 @@ import (
 	"github.com/google/osv-scalibr/enricher/reachability/rust"
 	"github.com/google/osv-scalibr/enricher/secrets/convert"
 	"github.com/google/osv-scalibr/enricher/secrets/hashicorp"
+	enricherpipfile "github.com/google/osv-scalibr/enricher/transitivedependency/pipfile"
 	"github.com/google/osv-scalibr/enricher/transitivedependency/pomxml"
 	"github.com/google/osv-scalibr/enricher/transitivedependency/requirements"
 	"github.com/google/osv-scalibr/enricher/vex/filter"
@@ -234,8 +235,9 @@ var (
 
 	// TransitiveDependency enrichers.
 	TransitiveDependency = InitMap{
-		requirements.Name: {requirements.New},
-		pomxml.Name:       {pomxml.New},
+		requirements.Name:    {requirements.New},
+		pomxml.Name:          {pomxml.New},
+		enricherpipfile.Name: {enricherpipfile.New},
 	}
 
 	// PackageDeprecation enricher.
