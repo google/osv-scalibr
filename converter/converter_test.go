@@ -26,6 +26,7 @@ import (
 	"github.com/google/osv-scalibr/converter"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/wheelegg"
+	"github.com/google/osv-scalibr/internal/osvtest"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/uuid"
@@ -542,6 +543,34 @@ func TestToCDX_Vulnerabilities_Affects(t *testing.T) {
 }
 
 func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
+	goStdlibVuln := &osvpb.Vulnerability{
+		Id:        "GO-2022-1144",
+		Modified:  &timestamppb.Timestamp{},
+		Published: &timestamppb.Timestamp{},
+		Withdrawn: &timestamppb.Timestamp{},
+		Aliases:   []string{"CVE-2022-41717", "GHSA-xrjj-mj9h-534m"},
+		Summary:   "Excessive memory growth in net/http and golang.org/x/net/http2",
+		Details: "An attacker can cause excessive memory growth in a Go server accepting HTTP/2 requests.\n\n" +
+			"HTTP/2 server connections contain a cache of HTTP header keys sent by the client. While the total " +
+			"number of entries in this cache is capped, an attacker sending very large keys can cause the " +
+			"server to allocate approximately 64 MiB per open connection.",
+		Affected: []*osvpb.Affected{
+			{
+				Package: &osvpb.Package{Ecosystem: "Go", Name: "stdlib"},
+			},
+		},
+		References: []*osvpb.Reference{
+			{Type: osvpb.Reference_REPORT, Url: "https://go.dev/issue/56350"},
+			{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455717"},
+			{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455635"},
+			{
+				Type: osvpb.Reference_WEB,
+				Url:  "https://groups.google.com/g/golang-announce/c/L_3rmdT0BMU/m/yZDrXjIiBQAJ",
+			},
+		},
+		Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
+	}
+
 	tests := []struct {
 		name  string
 		vulns []*inventory.PackageVuln
@@ -582,35 +611,7 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 		{
 			name: "fulsome_vulnerability",
 			vulns: []*inventory.PackageVuln{
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:        "GO-2022-1144",
-						Modified:  &timestamppb.Timestamp{},
-						Published: &timestamppb.Timestamp{},
-						Withdrawn: &timestamppb.Timestamp{},
-						Aliases:   []string{"CVE-2022-41717", "GHSA-xrjj-mj9h-534m"},
-						Summary:   "Excessive memory growth in net/http and golang.org/x/net/http2",
-						Details: "An attacker can cause excessive memory growth in a Go server accepting HTTP/2 requests.\n\n" +
-							"HTTP/2 server connections contain a cache of HTTP header keys sent by the client. While the total " +
-							"number of entries in this cache is capped, an attacker sending very large keys can cause the " +
-							"server to allocate approximately 64 MiB per open connection.",
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{Ecosystem: "Go", Name: "stdlib"},
-							},
-						},
-						References: []*osvpb.Reference{
-							{Type: osvpb.Reference_REPORT, Url: "https://go.dev/issue/56350"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455717"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455635"},
-							{
-								Type: osvpb.Reference_WEB,
-								Url:  "https://groups.google.com/g/golang-announce/c/L_3rmdT0BMU/m/yZDrXjIiBQAJ",
-							},
-						},
-						Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
-					},
-				},
+				{Vulnerability: goStdlibVuln},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
@@ -704,35 +705,7 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 						Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
 					},
 				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:        "GO-2022-1144",
-						Modified:  &timestamppb.Timestamp{},
-						Published: &timestamppb.Timestamp{},
-						Withdrawn: &timestamppb.Timestamp{},
-						Aliases:   []string{"CVE-2022-41717", "GHSA-xrjj-mj9h-534m"},
-						Summary:   "Excessive memory growth in net/http and golang.org/x/net/http2",
-						Details: "An attacker can cause excessive memory growth in a Go server accepting HTTP/2 requests.\n\n" +
-							"HTTP/2 server connections contain a cache of HTTP header keys sent by the client. While the total " +
-							"number of entries in this cache is capped, an attacker sending very large keys can cause the " +
-							"server to allocate approximately 64 MiB per open connection.",
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{Ecosystem: "Go", Name: "stdlib"},
-							},
-						},
-						References: []*osvpb.Reference{
-							{Type: osvpb.Reference_REPORT, Url: "https://go.dev/issue/56350"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455717"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455635"},
-							{
-								Type: osvpb.Reference_WEB,
-								Url:  "https://groups.google.com/g/golang-announce/c/L_3rmdT0BMU/m/yZDrXjIiBQAJ",
-							},
-						},
-						Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
-					},
-				},
+				{Vulnerability: goStdlibVuln},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
@@ -862,112 +835,8 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 						}},
 					},
 				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						SchemaVersion: "1.7.0",
-						Id:            "GHSA-2c4m-59x9-fr2g",
-						Modified:      timestamppb.New(time.Date(2023, 11, 8, 4, 12, 18, 674169000, time.UTC)),
-						Published:     timestamppb.New(time.Date(2023, 5, 12, 20, 19, 25, 0, time.UTC)),
-						Aliases:       []string{"CVE-2023-29401", "GO-2023-1737"},
-						Summary:       "Gin Web Framework does not properly sanitize filename parameter ...",
-						Details:       "The filename parameter of the Context.FileAttachment function is ...",
-						Severity:      []*osvpb.Severity{{Type: osvpb.Severity_CVSS_V3, Score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N"}},
-						References: []*osvpb.Reference{
-							{Type: osvpb.Reference_ADVISORY, Url: "https://nvd.nist.gov/vuln/detail/CVE-2023-29401"},
-							{Type: osvpb.Reference_WEB, Url: "https://github.com/gin-gonic/gin/issues/3555"},
-							{Type: osvpb.Reference_WEB, Url: "https://github.com/gin-gonic/gin/pull/3556"},
-							{Type: osvpb.Reference_PACKAGE, Url: "https://github.com/gin-gonic/gin"},
-							{Type: osvpb.Reference_WEB, Url: "https://github.com/gin-gonic/gin/releases/tag/v1.9.1"},
-							{Type: osvpb.Reference_WEB, Url: "https://pkg.go.dev/vuln/GO-2023-1737"},
-						},
-						DatabaseSpecific: &structpb.Struct{
-							Fields: map[string]*structpb.Value{
-								"cwe_ids": {Kind: &structpb.Value_ListValue{ListValue: &structpb.ListValue{Values: []*structpb.Value{
-									{Kind: &structpb.Value_StringValue{StringValue: "CWE-494"}},
-								}}}},
-								"github_reviewed":    {Kind: &structpb.Value_BoolValue{BoolValue: true}},
-								"github_reviewed_at": {Kind: &structpb.Value_StringValue{StringValue: "2023-05-12T20:19:25Z"}},
-								"nvd_published_at":   {Kind: &structpb.Value_StringValue{StringValue: "2023-06-08T21:15:16Z"}},
-								"severity":           {Kind: &structpb.Value_StringValue{StringValue: "MODERATE"}},
-							},
-						},
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{
-									Ecosystem: "Go",
-									Name:      "gin",
-									Purl:      "pkg:golang/github.com/gin-gonic/gin",
-								},
-								Ranges: []*osvpb.Range{
-									{Type: osvpb.Range_SEMVER, Events: []*osvpb.Event{{Introduced: "1.3.1-0.20190301021747-ccb9e902956d"}, {Fixed: "1.9.1"}}},
-								},
-								DatabaseSpecific: &structpb.Struct{
-									Fields: map[string]*structpb.Value{
-										"source": {Kind: &structpb.Value_StringValue{StringValue: "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2023/05/GHSA-2c4m-59x9-fr2g/GHSA-2c4m-59x9-fr2g.json"}},
-									},
-								},
-							},
-						},
-					},
-				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						SchemaVersion: "1.7.0",
-						Id:            "GO-2023-1737",
-						Aliases:       []string{"CVE-2023-29401", "GHSA-2c4m-59x9-fr2g"},
-						Summary:       "Improper handling of filenames in Content-Disposition HTTP heade...",
-						Details:       "The filename parameter of the Context.FileAttachment function is ...",
-						DatabaseSpecific: &structpb.Struct{
-							Fields: map[string]*structpb.Value{
-								"review_status": {Kind: &structpb.Value_StringValue{StringValue: "REVIEWED"}},
-								"url":           {Kind: &structpb.Value_StringValue{StringValue: "https://pkg.go.dev/vuln/GO-2023-1737"}},
-							},
-						},
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{
-									Ecosystem: "Go",
-									Name:      "gin",
-									Purl:      "pkg:golang/github.com/gin-gonic/gin",
-								},
-								Ranges: []*osvpb.Range{
-									{Type: osvpb.Range_SEMVER, Events: []*osvpb.Event{{Introduced: "1.3.1-0.20190301021747-ccb9e902956d"}, {Fixed: "1.9.1"}}},
-								},
-								DatabaseSpecific: &structpb.Struct{
-									Fields: map[string]*structpb.Value{
-										"source": {Kind: &structpb.Value_StringValue{StringValue: "https://vuln.go.dev/ID/GO-2023-1737.json"}},
-									},
-								},
-								EcosystemSpecific: &structpb.Struct{
-									Fields: map[string]*structpb.Value{
-										"imports": {Kind: &structpb.Value_ListValue{ListValue: &structpb.ListValue{
-											Values: []*structpb.Value{
-												{Kind: &structpb.Value_StructValue{StructValue: &structpb.Struct{
-													Fields: map[string]*structpb.Value{
-														"path": {Kind: &structpb.Value_StringValue{StringValue: "github.com/gin-gonic/gin"}},
-														"symbols": {Kind: &structpb.Value_ListValue{ListValue: &structpb.ListValue{
-															Values: []*structpb.Value{
-																{Kind: &structpb.Value_StringValue{StringValue: "Context.FileAttachment"}},
-															},
-														}}},
-													},
-												}}},
-											},
-										}}},
-									},
-								},
-							},
-						},
-						Modified:  timestamppb.New(time.Date(2024, 5, 20, 16, 3, 47, 0, time.UTC)),
-						Published: timestamppb.New(time.Date(2023, 5, 11, 18, 59, 56, 0, time.UTC)),
-						Credits:   []*osvpb.Credit{{Name: "motoyasu-saburi"}},
-						References: []*osvpb.Reference{
-							{Type: osvpb.Reference_REPORT, Url: "https://github.com/gin-gonic/gin/issues/3555"},
-							{Type: osvpb.Reference_FIX, Url: "https://github.com/gin-gonic/gin/pull/3556"},
-							{Type: osvpb.Reference_WEB, Url: "https://github.com/gin-gonic/gin/releases/tag/v1.9.1"},
-						},
-					},
-				},
+				{Vulnerability: osvtest.GoVuln1},
+				{Vulnerability: osvtest.GoVuln3},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
