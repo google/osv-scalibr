@@ -288,6 +288,101 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "v9_keys_under_a_v6_header_keep_their_scope",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/v9-keys-v6-header.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@rollup/rollup-linux-riscv64-gnu",
+					Version:    "4.53.5",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/v9-keys-v6-header.yaml", 5),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "acorn",
+					Version:    "8.7.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/v9-keys-v6-header.yaml", 10),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "is-number",
+					Version:  "7.0.0",
+					PURLType: purl.TypeGit,
+					Location: extractor.LocationFromPathAndLine("testdata/v9-keys-v6-header.yaml", 13),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "98e8ff1da1a89f93d1397a24d7413ed15421c139",
+						Repo:   "https://github.com/jonschlinkert/is-number",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
+			Name: "v6_keys_under_a_v9_header_keep_their_scope",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/v6-keys-v9-header.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@rollup/rollup-linux-riscv64-gnu",
+					Version:    "4.53.5",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/v6-keys-v9-header.yaml", 5),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
+			Name: "lockfile_version_with_a_suffix",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/inline-specifiers.v54.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@typescript-eslint/types",
+					Version:    "5.57.1",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/inline-specifiers.v54.yaml", 12),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
+			Name: "missing_lockfile_version",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/no-lockfile-version.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@typescript-eslint/types",
+					Version:    "5.57.1",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/no-lockfile-version.yaml", 3),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
 			Name: "peer dependencies",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/peer-dependencies.yaml",

@@ -76,13 +76,9 @@ func (l *pnpmLockfile) UnmarshalYAML(unmarshal func(any) error) error {
 		return err
 	}
 
-	parsedVersion, err := strconv.ParseFloat(lockfileV6.Version, 64)
-
-	if err != nil {
-		return err
-	}
-
-	l.Version = parsedVersion
+	// "5.4-inlineSpecifiers" or a missing header must not fail the whole file.
+	version := leadingNumberRegexp.FindString(lockfileV6.Version)
+	l.Version, _ = strconv.ParseFloat(version, 64)
 	l.Packages = lockfileV6.Packages
 
 	return nil
@@ -92,6 +88,12 @@ var (
 	numberMatcher = regexp.MustCompile(`^\d`)
 	// Looks for the pattern "name@version", where name is allowed to contain zero or more "@"
 	nameVersionRegexp = regexp.MustCompile(`^(.+)@([\w.-]+)(?:\(|$)`)
+	// Matches the numeric prefix of a lockfileVersion
+	leadingNumberRegexp = regexp.MustCompile(`^\d+(\.\d+)?`)
+	// Matches a v9 key such as "name@1.0.0" or "@scope/name@https://...". The
+	// version must start with a digit or a URL scheme, so that v5 git keys such
+	// as "git@host+org/repo/<sha>" don't match.
+	v9KeyRegexp = regexp.MustCompile(`^(@[^/@]+/)?[^/@]+@(\d|[a-z+]+:)`)
 
 	codeLoadURLRegexp = regexp.MustCompile(`https://codeload\.github\.com(?:/[\w-.]+){2}/tar\.gz/(\w+)$`)
 )
@@ -106,8 +108,12 @@ func extractPnpmPackageNameAndVersion(dependencyPath string, lockfileVersion flo
 		return "", "", nil
 	}
 
-	// v9.0 specifies the dependencies as <package>@<version> rather than as a path
-	if lockfileVersion >= 9.0 {
+	// v9.0 specifies the dependencies as <package>@<version> rather than as a
+	// path. The key's own shape wins over the header, which can disagree with it:
+	// reading "@scope/name@1.0.0" as a path drops the scope and yields "name".
+	isPathKey := strings.HasPrefix(dependencyPath, "/")
+	isV9Key := v9KeyRegexp.MatchString(dependencyPath)
+	if isV9Key || (lockfileVersion >= 9.0 && !isPathKey) {
 		dependencyPath = strings.Trim(dependencyPath, "'")
 		dependencyPath, isScoped := strings.CutPrefix(dependencyPath, "@")
 
