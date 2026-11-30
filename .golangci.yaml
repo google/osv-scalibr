@@ -54,6 +54,8 @@ linters:
           pkg: ^testing$
       analyze-types: true
     gocritic:
+      enabled-checks:
+        - sprintfQuotedString
       disabled-checks:
         - ifElseChain
     revive:
