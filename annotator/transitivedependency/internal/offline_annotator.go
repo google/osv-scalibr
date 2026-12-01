@@ -20,30 +20,30 @@ import (
 	"fmt"
 
 	"deps.dev/util/resolve"
-	"github.com/google/osv-scalibr/enricher"
+	"github.com/google/osv-scalibr/annotator"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/inventory"
 )
 
-// OfflineEnricher uses an [OfflineSolver] to link direct dependencies present in the inventory.
+// OfflineAnnotator uses an [OfflineSolver] to link direct dependencies present in the inventory.
 //
-// This is intended as a base for implementing SCALIBR enricher plugins. You may either use the
-// provided [Enrich] method, or perform additional pre/post-processing on the inventory,
+// This is intended as a base for implementing SCALIBR annotator plugins. You may either use the
+// provided [Annotate] method, or perform additional pre/post-processing on the inventory,
 // as needed by the specific application.
-type OfflineEnricher struct {
+type OfflineAnnotator struct {
 	pkgExtractor PackageExtractor[*extractor.Package]
 }
 
-// NewOfflineEnricher creates a new [OfflineEnricher], using the given [PackageExtractor].
-func NewOfflineEnricher(pkgExtractor PackageExtractor[*extractor.Package]) OfflineEnricher {
-	return OfflineEnricher{
+// NewOfflineAnnotator creates a new [OfflineAnnotator], using the given [PackageExtractor].
+func NewOfflineAnnotator(pkgExtractor PackageExtractor[*extractor.Package]) OfflineAnnotator {
+	return OfflineAnnotator{
 		pkgExtractor: pkgExtractor,
 	}
 }
 
-// Enrich traverses the inventory to link direct dependencies present in the artifact.
-func (e *OfflineEnricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inventory.Inventory) error {
-	solver, err := NewOfflineSolver(inv.Packages, e.pkgExtractor)
+// Annotate traverses the inventory to link direct dependencies present in the artifact.
+func (a *OfflineAnnotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inventory.Inventory) error {
+	solver, err := NewOfflineSolver(inv.Packages, a.pkgExtractor)
 	if err != nil {
 		return fmt.Errorf("failed to create dependency solver: %w", err)
 	}

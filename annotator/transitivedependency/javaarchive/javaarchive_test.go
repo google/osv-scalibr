@@ -23,14 +23,14 @@ import (
 	"deps.dev/util/maven"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	"github.com/google/osv-scalibr/enricher/transitivedependency/javaarchive"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/javaarchive"
 	"github.com/google/osv-scalibr/extractor"
 	archive "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive/metadata"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin/config"
 )
 
-func TestEnrich(t *testing.T) {
+func TestAnnotate(t *testing.T) {
 	const dummyVersion = "1.0.0-DUMMY"
 
 	testCases := []struct {
@@ -147,21 +147,21 @@ func TestEnrich(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := javaarchive.New(config.DefaultPluginConfig())
+			a, err := javaarchive.New(config.DefaultPluginConfig())
 			if err != nil {
 				t.Fatalf("New() error: %v", err)
 			}
 
 			inventory := &inventory.Inventory{Packages: tc.packages}
-			if err := e.Enrich(t.Context(), nil, inventory); err != nil {
-				t.Fatalf("Enrich() error: %v", err)
+			if err := a.Annotate(t.Context(), nil, inventory); err != nil {
+				t.Fatalf("Annotate() error: %v", err)
 			}
 
 			for _, pkg := range inventory.Packages {
 				want := tc.parents[pkg.ID]
 				got := slices.Collect(maps.Keys(pkg.ParentIDs))
 				if diff := cmp.Diff(want, got, cmpopts.SortSlices(strings.Compare), cmpopts.EquateEmpty()); diff != "" {
-					t.Errorf("Enrich() returned an unexpected diff for %s (-want +got): %v", pkg.ID, diff)
+					t.Errorf("Annotate() returned an unexpected diff for %s (-want +got): %v", pkg.ID, diff)
 				}
 			}
 		})

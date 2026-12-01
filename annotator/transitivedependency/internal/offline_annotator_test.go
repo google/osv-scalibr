@@ -20,7 +20,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/go-cpy/cpy"
-	"github.com/google/osv-scalibr/enricher/transitivedependency/internal"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/internal"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
@@ -121,7 +121,7 @@ var (
 	}
 )
 
-func TestEnrich(t *testing.T) {
+func TestAnnotate(t *testing.T) {
 	testCases := []struct {
 		name  string
 		input *inventory.Inventory
@@ -177,19 +177,20 @@ func TestEnrich(t *testing.T) {
 			name:  "no_version_child_not_in_inventory",
 			input: &inventory.Inventory{Packages: []*extractor.Package{pkgReqNoVersion}},
 			want:  &inventory.Inventory{Packages: []*extractor.Package{pkgReqNoVersion}},
-		}}
+		},
+	}
 
 	copier := cpy.New(cpy.IgnoreAllUnexported())
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := copier.Copy(tc.input).(*inventory.Inventory)
-			enricher := internal.NewOfflineEnricher(&nopPackageExtractor{})
-			if err := enricher.Enrich(t.Context(), nil, got); err != nil {
-				t.Fatalf("Enrich failed: %v", err)
+			annotator := internal.NewOfflineAnnotator(&nopPackageExtractor{})
+			if err := annotator.Annotate(t.Context(), nil, got); err != nil {
+				t.Fatalf("Annotate failed: %v", err)
 			}
 			if diff := cmp.Diff(tc.want, got, cmpopts.EquateEmpty()); diff != "" {
-				t.Errorf("Enrich returned unexpected diff (-want +got):\n%s", diff)
+				t.Errorf("Annotate returned unexpected diff (-want +got):\n%s", diff)
 			}
 		})
 	}
