@@ -12,56 +12,51 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package javaarchive implements an enricher that reconstructs the dependency graph for
-// pre-built Java archives, using complete embedded metadata, without making network calls.
+// Package javaarchive implements an annotator that reconstructs the dependency graph for
+// pre-built Java archives, using complete embedded metadata populated by the java/archive
+// extractor, without making network calls.
 package javaarchive
 
 import (
 	"deps.dev/util/resolve"
 	mavendep "deps.dev/util/resolve/dep"
-	"github.com/google/osv-scalibr/enricher"
-	"github.com/google/osv-scalibr/enricher/transitivedependency/internal"
+	"github.com/google/osv-scalibr/annotator"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/internal"
 	"github.com/google/osv-scalibr/extractor"
-	"github.com/google/osv-scalibr/extractor/filesystem/language/java/archive"
 	archivemeta "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive/metadata"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/plugin/config"
 )
 
 const (
-	// Name is the unique name of this enricher.
+	// Name is the unique name of this annotator.
 	Name = "transitivedependency/javaarchive"
 )
 
-// Enricher links packages in the inventory by solving direct dependency constraints.
-type Enricher struct {
-	internal.OfflineEnricher
+// Annotator links packages in the inventory by solving direct dependency constraints.
+type Annotator struct {
+	internal.OfflineAnnotator
 }
 
-// Name returns the name of the enricher.
-func (e *Enricher) Name() string {
+// Name returns the name of the annotator.
+func (*Annotator) Name() string {
 	return Name
 }
 
-// Version returns the version of the enricher.
-func (Enricher) Version() int {
+// Version returns the version of the annotator.
+func (*Annotator) Version() int {
 	return 0
 }
 
-// Requirements returns the capability requirements of the enricher.
-func (Enricher) Requirements() *plugin.Capabilities {
+// Requirements returns the capability requirements of the annotator.
+func (*Annotator) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{}
 }
 
-// RequiredPlugins returns the names of the plugins required by the enricher.
-func (Enricher) RequiredPlugins() []string {
-	return []string{archive.Name}
-}
-
-// New creates a new Enricher.
-func New(_ *config.PluginConfig) (enricher.Enricher, error) {
-	return &Enricher{
-		OfflineEnricher: internal.NewOfflineEnricher(&packageExtractor{}),
+// New creates a new Annotator.
+func New(_ *config.PluginConfig) (annotator.Annotator, error) {
+	return &Annotator{
+		OfflineAnnotator: internal.NewOfflineAnnotator(&packageExtractor{}),
 	}, nil
 }
 
