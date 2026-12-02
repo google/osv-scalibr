@@ -253,11 +253,11 @@ var (
 		denotssource.Name:    {protoCfg(denotssource.New)},
 		pnpmlock.Name:        {protoCfg(pnpmlock.New)},
 		yarnlock.Name:        {protoCfg(yarnlock.New)},
-		yarnpnp.Name:         {protoCfg(yarnpnp.New)},
 		bunlock.Name:         {protoCfg(bunlock.New)},
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
+		yarnpnp.Name:      {protoCfg(yarnpnp.New)},
 		packagejson.Name:  {protoCfg(packagejson.New)},
 		denojson.Name:     {protoCfg(denojson.New)},
 		electronasar.Name: {protoCfg(electronasar.New)},

@@ -180,32 +180,38 @@ func decodePair(raw json.RawMessage) (json.RawMessage, json.RawMessage, error) {
 }
 
 func npmVersion(reference string) (string, bool) {
-	for strings.HasPrefix(reference, "virtual:") {
-		_, unwrapped, ok := strings.Cut(reference, "#")
+	const maxWrappers = 16
+	for depth := 0; ; depth++ {
+		if version, ok := strings.CutPrefix(reference, "npm:"); ok {
+			return version, version != ""
+		}
+		if depth == maxWrappers {
+			return "", false
+		}
+		if strings.HasPrefix(reference, "virtual:") {
+			_, unwrapped, ok := strings.Cut(reference, "#")
+			if !ok {
+				return "", false
+			}
+			reference = unwrapped
+			continue
+		}
+
+		patch, ok := strings.CutPrefix(reference, "patch:")
 		if !ok {
 			return "", false
 		}
-		reference = unwrapped
+		locator, _, _ := strings.Cut(patch, "#")
+		at := strings.LastIndex(locator, "@")
+		if at < 0 {
+			return "", false
+		}
+		underlying, err := url.PathUnescape(locator[at+1:])
+		if err != nil {
+			return "", false
+		}
+		reference = underlying
 	}
-
-	if version, ok := strings.CutPrefix(reference, "npm:"); ok {
-		return version, version != ""
-	}
-
-	patch, ok := strings.CutPrefix(reference, "patch:")
-	if !ok {
-		return "", false
-	}
-	locator, _, _ := strings.Cut(patch, "#")
-	at := strings.LastIndex(locator, "@")
-	if at < 0 {
-		return "", false
-	}
-	underlying, err := url.PathUnescape(locator[at+1:])
-	if err != nil {
-		return "", false
-	}
-	return npmVersion(underlying)
 }
 
 func readInlineData(ctx context.Context, r io.Reader) ([]byte, bool, error) {
