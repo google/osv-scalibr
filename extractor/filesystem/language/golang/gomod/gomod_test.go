@@ -22,6 +22,7 @@ import (
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gomod"
+	golangmeta "github.com/google/osv-scalibr/extractor/filesystem/language/golang/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
@@ -74,17 +75,6 @@ func TestExtractor_FileRequired(t *testing.T) {
 	}
 }
 
-func loc(path string, line int) extractor.PackageLocation {
-	return extractor.PackageLocation{
-		Descriptor: &location.Location{
-			File: &location.File{
-				Path:       path,
-				LineNumber: line,
-			},
-		},
-	}
-}
-
 func TestExtractor_Extract(t *testing.T) {
 	tests := []*extracttest.TestTableEntry{
 		{
@@ -111,7 +101,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/one-package.mod", 4),
+					Location: extractor.LocationFromPathAndLine("testdata/one-package.mod", 4),
 				},
 			},
 		},
@@ -125,59 +115,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/two-packages.mod", 6),
+					Location: extractor.LocationFromPathAndLine("testdata/two-packages.mod", 6),
 				},
 				{
 					Name:     "gopkg.in/yaml.v2",
 					Version:  "2.4.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/two-packages.mod", 7),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.17",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/two-packages.mod", 3),
-				},
-			},
-		},
-		{
-			Name: "toolchain",
-			InputConfig: extracttest.ScanInputMockConfig{
-				Path: "testdata/toolchain.mod",
-			},
-			WantPackages: []*extractor.Package{
-				{
-					Name:     "github.com/BurntSushi/toml",
-					Version:  "1.0.0",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/toolchain.mod", 8),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.23.6",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/toolchain.mod", 5),
-				},
-			},
-		},
-		{
-			Name: "toolchain with suffix",
-			InputConfig: extracttest.ScanInputMockConfig{
-				Path: "testdata/toolchain-with-suffix.mod",
-			},
-			WantPackages: []*extractor.Package{
-				{
-					Name:     "github.com/BurntSushi/toml",
-					Version:  "1.0.0",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/toolchain-with-suffix.mod", 8),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.23.6",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/toolchain-with-suffix.mod", 5),
+					Location: extractor.LocationFromPathAndLine("testdata/two-packages.mod", 7),
 				},
 			},
 		},
@@ -191,37 +135,31 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 6),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 6),
 				},
 				{
 					Name:     "gopkg.in/yaml.v2",
 					Version:  "2.4.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 7),
 				},
 				{
 					Name:     "github.com/mattn/go-colorable",
 					Version:  "0.1.9",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 11),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 11),
 				},
 				{
 					Name:     "github.com/mattn/go-isatty",
 					Version:  "0.0.14",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 12),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 12),
 				},
 				{
 					Name:     "golang.org/x/sys",
 					Version:  "0.0.0-20210630005230-0f9fa26af87c",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 13),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.17",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 13),
 				},
 			},
 		},
@@ -235,7 +173,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "example.com/fork/net",
 					Version:  "1.4.5",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-one.mod", 5),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-one.mod", 5),
 				},
 			},
 		},
@@ -249,13 +187,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "example.com/fork/net",
 					Version:  "1.4.5",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-mixed.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-mixed.mod", 7),
 				},
 				{
 					Name:     "golang.org/x/net",
 					Version:  "0.5.6",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-mixed.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-mixed.mod", 3),
 				},
 			},
 		},
@@ -266,16 +204,17 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "./fork/net",
-					Version:  "",
+					Name:     "golang.org/x/net",
+					Version:  "1.2.3",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-local.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 7),
+					Metadata: &golangmeta.Metadata{LocalReplacePath: "./fork/net"},
 				},
 				{
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-local.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 3),
 				},
 			},
 		},
@@ -289,13 +228,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "example.com/fork/foe",
 					Version:  "1.4.5",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-different.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-different.mod", 7),
 				},
 				{
 					Name:     "example.com/fork/foe",
 					Version:  "1.4.2",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-different.mod", 8),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-different.mod", 8),
 				},
 			},
 		},
@@ -309,13 +248,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "golang.org/x/net",
 					Version:  "0.5.6",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-not-required.mod", 2),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-not-required.mod", 2),
 				},
 				{
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-not-required.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-not-required.mod", 3),
 				},
 			},
 		},
@@ -329,7 +268,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "example.com/fork/net",
 					Version:  "1.4.5",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/replace-no-version.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-no-version.mod", 7),
 				},
 			},
 		},
@@ -343,19 +282,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "github.com/sirupsen/logrus",
 					Version:  "1.9.3",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-1.23.mod", 5),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.23.mod", 5),
 				},
 				{
 					Name:     "golang.org/x/sys",
 					Version:  "0.0.0-20220715151400-c0bba94af5f8",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-1.23.mod", 7),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.23",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-1.23.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.23.mod", 7),
 				},
 			},
 		},
@@ -369,13 +302,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "github.com/davecgh/go-spew",
 					Version:  "1.1.1",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPath("testdata/indirect-1.16.sum"),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.16.sum", 2),
 				},
 				{
 					Name:     "github.com/pmezard/go-difflib",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPath("testdata/indirect-1.16.sum"),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.16.sum", 4),
 				},
 				{
 					Name:     "github.com/sirupsen/logrus",
@@ -383,32 +316,26 @@ func TestExtractor_Extract(t *testing.T) {
 					PURLType: purl.TypeGolang,
 					Location: extractor.PackageLocation{
 						Descriptor: &location.Location{File: &location.File{Path: "testdata/indirect-1.16.mod", LineNumber: 5}},
-						Related:    []location.Location{location.FromPath("testdata/indirect-1.16.sum")},
+						Related:    []location.Location{{File: &location.File{Path: "testdata/indirect-1.16.sum", LineNumber: 6}}},
 					},
 				},
 				{
 					Name:     "github.com/stretchr/testify",
 					Version:  "1.7.0",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPath("testdata/indirect-1.16.sum"),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.16.sum", 9),
 				},
 				{
 					Name:     "golang.org/x/sys",
 					Version:  "0.0.0-20220715151400-c0bba94af5f8",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPath("testdata/indirect-1.16.sum"),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.16.sum", 11),
 				},
 				{
 					Name:     "gopkg.in/yaml.v3",
 					Version:  "3.0.0-20200313102051-9f266ea9e77c",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPath("testdata/indirect-1.16.sum"),
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.16",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-1.16.mod", 3),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-1.16.sum", 14),
 				},
 			},
 		},
@@ -439,10 +366,11 @@ func TestExtractor_Extract(t *testing.T) {
 	}
 }
 
-func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
+func TestExtractor_Extract_WithConfig(t *testing.T) {
 	tests := []struct {
 		name            string
 		excludeIndirect bool
+		includeStdlib   bool
 		inputPath       string
 		wantPackages    []*extractor.Package
 		wantNotPackages []*extractor.Package
@@ -457,25 +385,13 @@ func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
 					Name:     "github.com/BurntSushi/toml",
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
-					Location: extractor.PackageLocation{
-						Descriptor: &location.Location{File: &location.File{Path: "testdata/indirect-packages.mod", LineNumber: 6}},
-					},
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 6),
 				},
 				{
 					Name:     "gopkg.in/yaml.v2",
 					Version:  "2.4.0",
 					PURLType: purl.TypeGolang,
-					Location: extractor.PackageLocation{
-						Descriptor: &location.Location{File: &location.File{Path: "testdata/indirect-packages.mod", LineNumber: 7}},
-					},
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.17",
-					PURLType: purl.TypeGolang,
-					Location: extractor.PackageLocation{
-						Descriptor: &location.Location{File: &location.File{Path: "testdata/indirect-packages.mod", LineNumber: 3}},
-					},
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 7),
 				},
 			},
 			wantNotPackages: []*extractor.Package{
@@ -483,19 +399,19 @@ func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
 					Name:     "github.com/mattn/go-colorable",
 					Version:  "0.1.9",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 11),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 11),
 				},
 				{
 					Name:     "github.com/mattn/go-isatty",
 					Version:  "0.0.14",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 12),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 12),
 				},
 				{
 					Name:     "golang.org/x/sys",
 					Version:  "0.0.0-20210630005230-0f9fa26af87c",
 					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-packages.mod", 13),
+					Location: extractor.LocationFromPathAndLine("testdata/indirect-packages.mod", 13),
 				},
 			},
 		},
@@ -510,14 +426,8 @@ func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
 					PURLType: purl.TypeGolang,
 					Location: extractor.PackageLocation{
 						Descriptor: &location.Location{File: &location.File{Path: "testdata/indirect-1.16.mod", LineNumber: 5}},
-						Related:    []location.Location{location.FromPath("testdata/indirect-1.16.sum")},
+						Related:    []location.Location{{File: &location.File{Path: "testdata/indirect-1.16.sum", LineNumber: 6}}},
 					},
-				},
-				{
-					Name:     "stdlib",
-					Version:  "1.16",
-					PURLType: purl.TypeGolang,
-					Location: loc("testdata/indirect-1.16.mod", 3),
 				},
 			},
 			wantNotPackages: []*extractor.Package{
@@ -543,6 +453,69 @@ func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:          "include stdlib from go directive",
+			includeStdlib: true,
+			inputPath:     "testdata/two-packages.mod",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "github.com/BurntSushi/toml",
+					Version:  "1.0.0",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/two-packages.mod", 6),
+				},
+				{
+					Name:     "gopkg.in/yaml.v2",
+					Version:  "2.4.0",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/two-packages.mod", 7),
+				},
+				{
+					Name:     "stdlib",
+					Version:  "1.17",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/two-packages.mod", 3),
+				},
+			},
+		},
+		{
+			name:          "include stdlib from toolchain directive",
+			includeStdlib: true,
+			inputPath:     "testdata/toolchain.mod",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "github.com/BurntSushi/toml",
+					Version:  "1.0.0",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/toolchain.mod", 8),
+				},
+				{
+					Name:     "stdlib",
+					Version:  "1.23.6",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/toolchain.mod", 5),
+				},
+			},
+		},
+		{
+			name:          "include stdlib from toolchain with suffix",
+			includeStdlib: true,
+			inputPath:     "testdata/toolchain-with-suffix.mod",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "github.com/BurntSushi/toml",
+					Version:  "1.0.0",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/toolchain-with-suffix.mod", 8),
+				},
+				{
+					Name:     "stdlib",
+					Version:  "1.23.6",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/toolchain-with-suffix.mod", 5),
+				},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -552,6 +525,7 @@ func TestExtractor_Extract_WithExcludeIndirectConfig(t *testing.T) {
 					{Config: &cpb.PluginSpecificConfig_GoMod{
 						GoMod: &cpb.GoModConfig{
 							ExcludeIndirect: tt.excludeIndirect,
+							IncludeStdlib:   tt.includeStdlib,
 						},
 					}},
 				},

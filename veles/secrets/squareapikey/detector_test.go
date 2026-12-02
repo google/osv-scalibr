@@ -199,7 +199,7 @@ func TestOAuthApplicationSecretDetector_truePositives(t *testing.T) {
 		},
 	}, {
 		name:  "paired_in_JSON_format",
-		input: fmt.Sprintf(`{"client_id":"%s","client_secret":"%s"}`, detectorOAuthApplicationID, detectorOAuthApplicationSecret),
+		input: fmt.Sprintf(`{"client_id":%q,"client_secret":%q}`, detectorOAuthApplicationID, detectorOAuthApplicationSecret),
 		want: []veles.Secret{
 			squareapikey.SquareOAuthApplicationSecret{
 				ID:  detectorOAuthApplicationID,

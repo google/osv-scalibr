@@ -31,8 +31,9 @@ import (
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/purl"
+	"github.com/google/osv-scalibr/testing/fakefs"
 
-	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
+	"github.com/google/osv-scalibr/plugin/config"
 )
 
 const (
@@ -49,7 +50,7 @@ const (
 func TestScan(t *testing.T) {
 	jar := filepath.Join("testdata", reachableJar)
 
-	enr, err := java.New(&cpb.PluginConfig{})
+	enr, err := java.New(config.DefaultPluginConfig())
 	if err != nil {
 		t.Fatalf("Javareach enricher init failed: %s", err)
 	}
@@ -59,7 +60,7 @@ func TestScan(t *testing.T) {
 	input := enricher.ScanInput{
 		ScanRoot: &scalibrfs.ScanRoot{
 			Path: jar,
-			FS:   scalibrfs.DirFS("."),
+			FS:   fakefs.DirFS(t, fakefs.CopyTestData(t, ".")),
 		},
 	}
 	inv := inventory.Inventory{

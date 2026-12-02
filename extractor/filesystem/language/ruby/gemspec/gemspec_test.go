@@ -27,7 +27,6 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/ruby/gemspec"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
-	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/stats"
@@ -139,7 +138,7 @@ func TestExtract(t *testing.T) {
 					Name:     "yaml",
 					Version:  "0.2.1",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/yaml-0.2.1.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/yaml-0.2.1.gemspec", 5),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -152,7 +151,7 @@ func TestExtract(t *testing.T) {
 					Name:     "rss",
 					Version:  "0.2.9",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/rss-0.2.9.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/rss-0.2.9.gemspec", 5),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -165,7 +164,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app",
 					Version:  "1.2.3",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant/version_constant.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant/version_constant.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -178,7 +177,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_freeze",
 					Version:  "2.3.4",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_freeze/version_constant_freeze.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_freeze/version_constant_freeze.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -191,7 +190,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_inline",
 					Version:  "3.0.0",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_inline.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_inline.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -204,7 +203,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_join",
 					Version:  "4.5.6",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_join/version_constant_join.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_join/version_constant_join.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -217,7 +216,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_join_multiline",
 					Version:  "7.8.9",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_join_multiline/version_constant_join_multiline.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_join_multiline/version_constant_join_multiline.gemspec", 10),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -230,7 +229,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_expand",
 					Version:  "5.6.7",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_expand/version_constant_expand.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_expand/version_constant_expand.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -243,7 +242,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_dirname",
 					Version:  "8.9.0",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_dirname/version_constant_dirname.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_dirname/version_constant_dirname.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -256,7 +255,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_require",
 					Version:  "0.9.9",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_require/version_constant_require.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_require/version_constant_require.gemspec", 7),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -269,7 +268,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_conditional",
 					Version:  "9.0.1",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_conditional/version_constant_conditional.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_conditional/version_constant_conditional.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -282,7 +281,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app_expand_join",
 					Version:  "6.7.8",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_expand_join/version_constant_expand_join.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_expand_join/version_constant_expand_join.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -319,7 +318,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app",
 					Version:  "3.0.0",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_class/version_constant_class.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_class/version_constant_class.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -332,7 +331,7 @@ func TestExtract(t *testing.T) {
 					Name:     "example_app",
 					Version:  "4.0.0",
 					PURLType: purl.TypeGem,
-					Location: extractor.LocationFromPath("testdata/version_constant_different_casing/version_constant_different_casing.gemspec"),
+					Location: extractor.LocationFromPathAndLine("testdata/version_constant_different_casing/version_constant_different_casing.gemspec", 6),
 				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
@@ -375,7 +374,7 @@ func TestExtract(t *testing.T) {
 				t.Fatalf("Failed to stat test file: %v", err)
 			}
 
-			input := &filesystem.ScanInput{FS: scalibrfs.DirFS("."), Path: test.path, Reader: r, Info: info}
+			input := &filesystem.ScanInput{FS: fakefs.DirFS(t, fakefs.CopyTestData(t, ".")), Path: test.path, Reader: r, Info: info}
 			got, err := e.Extract(t.Context(), input)
 			if !cmp.Equal(err, test.wantErr, cmpopts.EquateErrors()) {
 				t.Fatalf("Extract(%+v) error: got %v, want %v\n", test.name, err, test.wantErr)
