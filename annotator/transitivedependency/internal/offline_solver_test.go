@@ -21,7 +21,7 @@ import (
 	"deps.dev/util/resolve"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	"github.com/google/osv-scalibr/enricher/transitivedependency/internal"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/internal"
 )
 
 func TestPackageUnwrapFn(t *testing.T) {

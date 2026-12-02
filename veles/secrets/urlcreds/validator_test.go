@@ -358,7 +358,7 @@ func mockDigestHTTPServer(t *testing.T, validUser, validPass string, testCookies
 		if authHeader == "" {
 			w.Header().Set(
 				"WWW-Authenticate", fmt.Sprintf(
-					`Digest realm="%s", nonce="%s", algorithm=%s, qop="%s"`,
+					`Digest realm=%q, nonce=%q, algorithm=%s, qop=%q`,
 					realm, nonce, algorithm, qop,
 				),
 			)

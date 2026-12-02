@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Package internal contains miscellaneous functions and objects useful within transitive dependency annotators.
 package internal
 
 import (
