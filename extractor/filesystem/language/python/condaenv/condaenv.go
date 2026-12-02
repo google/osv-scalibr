@@ -39,8 +39,9 @@
 // packages can stay unmatched.
 //
 // Only dependencies that pin a single version are reported. A range such as
-// scipy>=1.9.0 doesn't identify the version that ends up installed, so
-// reporting one of its bounds as the version would be a guess.
+// scipy>=1.9.0, or the wildcard scipy=1.9.* that means the same thing, doesn't
+// identify the version that ends up installed, so reporting one of its bounds
+// as the version would be a guess.
 package condaenv
 
 import (
@@ -263,7 +264,7 @@ func newPackage(name, version, path string, line int) *extractor.Package {
 
 // parseCondaSpec parses a Conda match spec, e.g. conda-forge::numpy=1.26.0 or
 // numpy=1.26.0=py311h64a7726_0. It returns empty strings for specs that don't
-// pin a single version, e.g. numpy or numpy>=1.26.
+// pin a single version, e.g. numpy, numpy>=1.26 or numpy=1.26.*.
 func parseCondaSpec(spec string) (name string, version string) {
 	spec = strings.TrimSpace(spec)
 	// Drop the optional channel, e.g. conda-forge::numpy=1.26.0.
@@ -346,11 +347,9 @@ func cleanName(name string) string {
 
 func cleanVersion(version string) string {
 	version = strings.TrimSpace(version)
-	// Conda and pip treat a trailing wildcard as any version of that series,
-	// e.g. 1.26.* or 1.26.0.*. The series itself is the closest version OSV
-	// can match on.
-	version = strings.TrimSuffix(version, ".*")
-	version = strings.TrimSuffix(version, "*")
+	// A trailing wildcard, e.g. numpy=1.26.*, accepts any version of that
+	// series, exactly like the >=1.26.0,<1.27.0 form, and names no release of
+	// its own, so versionRe rejects it along with the other unpinned specs.
 	if !versionRe.MatchString(version) {
 		return ""
 	}

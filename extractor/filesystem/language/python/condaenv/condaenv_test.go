@@ -153,12 +153,11 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
-			Name:        "wildcard_versions_report_the_version_series",
+			Name:        "wildcard_versions_are_skipped",
 			InputConfig: extracttest.ScanInputMockConfig{Path: "testdata/wildcards.yml"},
 			WantPackages: []*extractor.Package{
-				pypiPackage("numpy", "1.26", "testdata/wildcards.yml", 3),
-				pypiPackage("scipy", "1", "testdata/wildcards.yml", 4),
-				pypiPackage("torch", "2.0", "testdata/wildcards.yml", 7),
+				pypiPackage("matplotlib", "3.8.0", "testdata/wildcards.yml", 6),
+				pypiPackage("tensorflow", "2.10.0", "testdata/wildcards.yml", 9),
 			},
 		},
 		{

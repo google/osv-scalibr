@@ -72,20 +72,20 @@ func TestParseCondaSpec(t *testing.T) {
 			wantVersion: "1!1.1.1w+local",
 		},
 		{
-			name:        "patch_wildcard_reports_the_series",
-			spec:        "numpy=1.26.*",
-			wantName:    "numpy",
-			wantVersion: "1.26",
+			name: "patch_wildcard_is_not_a_pinned_version",
+			spec: "numpy=1.26.*",
 		},
 		{
-			name:        "minor_wildcard_reports_the_series",
-			spec:        "scipy=1.*",
-			wantName:    "scipy",
-			wantVersion: "1",
+			name: "minor_wildcard_is_not_a_pinned_version",
+			spec: "scipy=1.*",
 		},
 		{
-			name: "bare_wildcard_is_not_a_version",
+			name: "bare_wildcard_is_not_a_pinned_version",
 			spec: "pandas=*",
+		},
+		{
+			name: "build_wildcard_is_not_a_pinned_version",
+			spec: "numpy=1.26.*=py311*",
 		},
 		{
 			name: "no_version_constraint",
@@ -178,10 +178,8 @@ func TestParsePipRequirement(t *testing.T) {
 			wantVersion: "1.13.0",
 		},
 		{
-			name:        "wildcard_reports_the_series",
-			req:         "torch==2.0.*",
-			wantName:    "torch",
-			wantVersion: "2.0",
+			name: "wildcard_is_not_a_pinned_version",
+			req:  "torch==2.0.*",
 		},
 		{
 			name: "lower_bound_range",
