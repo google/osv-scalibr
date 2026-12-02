@@ -70,6 +70,13 @@ aliyun_access_key_secret = %s`, testAccessID, testSecret),
 			},
 		},
 		{
+			name:  "historical 16-char access id",
+			input: "LTAI4G2a1b2c3d4e:" + testSecret,
+			want: []veles.Secret{
+				&alibabaaccesskey.Credentials{AccessID: "LTAI4G2a1b2c3d4e", Secret: testSecret},
+			},
+		},
+		{
 			name: "json formatted credentials",
 			input: fmt.Sprintf(`{
 				"access_id": "%s",

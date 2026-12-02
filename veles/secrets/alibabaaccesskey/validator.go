@@ -26,7 +26,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -163,7 +163,7 @@ func signAlibabaRequest(httpMethod string, params map[string]string, secret stri
 	for k := range params {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 
 	// Build canonicalized query string
 	var canonicalizedQueryString strings.Builder

@@ -1448,7 +1448,7 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		}, nil
 	case *spb.SecretData_AlibabaAccessKey_:
 		creds := s.GetAlibabaAccessKey()
-		return velesalibabaaccesskey.Credentials{
+		return &velesalibabaaccesskey.Credentials{
 			AccessID:      creds.GetAccessId(),
 			Secret:        creds.GetSecret(),
 			IsRAMUser:     creds.GetIsRamUser(),

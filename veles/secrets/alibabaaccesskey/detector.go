@@ -22,14 +22,19 @@ import (
 )
 
 var (
-	// AccessKey ID: Starts with LTAI followed by 17-21 alphanumeric chars
-	accessIDPattern = regexp.MustCompile(`\bLTAI[A-Za-z0-9]{17,21}\b`)
+	// AccessKey ID: Starts with LTAI followed by 12-20 alphanumeric chars
+	// (16-24 characters total, covering both historical 16-char and current 24-char formats).
+	// Sources:
+	// - https://www.alibabacloud.com/help/en/ram/user-guide/create-an-accesskey-pair
+	// - https://www.alibabacloud.com/help/en/oss/developer-reference/oss-connector-configuration
+	// - https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
+	accessIDPattern = regexp.MustCompile(`\bLTAI[A-Za-z0-9]{12,20}\b`)
 	// AccessKey Secret: Fixed 30 alphanumeric characters
 	secretPattern = regexp.MustCompile(`\b[A-Za-z0-9]{30}\b`)
 )
 
 const (
-	maxAccessIDLen = 25 // 4 (LTAI) + up to 21 alphanumeric chars
+	maxAccessIDLen = 24 // 4 (LTAI) + up to 20 alphanumeric chars
 	maxSecretLen   = 30
 
 	// maxDistance is the maximum character radius between the ID and the Secret
