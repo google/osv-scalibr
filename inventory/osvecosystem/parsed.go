@@ -23,6 +23,14 @@ import (
 	"github.com/ossf/osv-schema/bindings/go/osvconstants"
 )
 
+// EcosystemRockyLinuxGoogleOptimized is the OSV ecosystem for CIQ's Google
+// Optimized Rocky images. Those images keep ID=rocky in os-release and
+// identify themselves by rewriting the rocky-release line into
+// /etc/ciq-release ("Rocky Linux Google Optimized release …"). The name is
+// not in osv-schema yet; it has to be valid here or advisories under it
+// are dropped at parse time.
+const EcosystemRockyLinuxGoogleOptimized osvconstants.Ecosystem = "Rocky Linux Google Optimized"
+
 // Parsed represents an ecosystem-with-suffix string as defined by the [spec], parsed into
 // a structured format.
 //
@@ -152,6 +160,7 @@ func (p Parsed) GetValidity() error {
 		osvconstants.EcosystemPyPI,
 		osvconstants.EcosystemRedHat,
 		osvconstants.EcosystemRockyLinux,
+		EcosystemRockyLinuxGoogleOptimized,
 		osvconstants.EcosystemRoot,
 		osvconstants.EcosystemRubyGems,
 		osvconstants.EcosystemSUSE,

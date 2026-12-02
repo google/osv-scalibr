@@ -189,6 +189,8 @@ var rhelFamilyEpochEcosystems = map[string]bool{
 	"Red Hat":     true,
 	"AlmaLinux":   true,
 	"Rocky Linux": true,
+	// Same RPM epoch encoding as stock Rocky Linux.
+	string(osvecosystem.EcosystemRockyLinuxGoogleOptimized): true,
 }
 
 // ecosystemEncodesEpoch reports whether the ecosystem's OSV records carry the

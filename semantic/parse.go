@@ -20,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/google/osv-scalibr/inventory/osvecosystem"
 )
 
 // ErrUnsupportedEcosystem is returned for unsupported ecosystems.
@@ -108,7 +110,7 @@ func Parse(str string, ecosystem string) (Version, error) {
 		return ParsePyPIVersion(str)
 	case "Red Hat":
 		return ParseRedHatVersion(str), nil
-	case "Rocky Linux":
+	case "Rocky Linux", string(osvecosystem.EcosystemRockyLinuxGoogleOptimized):
 		return ParseRedHatVersion(str), nil
 	case "RubyGems":
 		return ParseRubyGemsVersion(str), nil

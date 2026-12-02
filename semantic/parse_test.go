@@ -50,6 +50,7 @@ var ecosystems = []string{
 	"Pub",
 	"PyPI",
 	"Rocky Linux",
+	"Rocky Linux Google Optimized",
 	"RubyGems",
 	"SUSE",
 	"SwiftURL",

@@ -373,6 +373,25 @@ func TestEcosystemRPM(t *testing.T) {
 			want: "Rocky Linux:9",
 		},
 		{
+			// /etc/ciq-release rewrites the rocky-release name. os-release
+			// stays ID=rocky; the extractor copies the variant into OSName.
+			desc: "rocky_google_optimized_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9.4",
+				OSName:      "Rocky Linux Google Optimized",
+			},
+			want: "Rocky Linux Google Optimized:9",
+		},
+		{
+			desc: "rocky_google_optimized_no_version",
+			metadata: &rpmmeta.Metadata{
+				OSID:   "rocky",
+				OSName: "Rocky Linux Google Optimized",
+			},
+			want: "Rocky Linux Google Optimized",
+		},
+		{
 			desc: "openEuler_base_version_from_pretty_name",
 			metadata: &rpmmeta.Metadata{
 				OSID:         "openEuler",
