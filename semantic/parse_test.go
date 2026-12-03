@@ -83,6 +83,21 @@ func TestParse_EcosystemWithSuffix(t *testing.T) {
 	}
 }
 
+func TestParse_UnsupportedEcosystem(t *testing.T) {
+	ecosystems := []string{
+		"<unknown>",
+		"Echo:",
+		"Echo:unknown",
+		"Echo:Go",
+	}
+	for _, ecosystem := range ecosystems {
+		_, err := semantic.Parse("1.0.0", ecosystem)
+		if !errors.Is(err, semantic.ErrUnsupportedEcosystem) {
+			t.Errorf("Parse(%q, %q) got error %v, want %v", "1.0.0", ecosystem, err, semantic.ErrUnsupportedEcosystem)
+		}
+	}
+}
+
 func TestParse_InvalidVersions(t *testing.T) {
 	type args struct {
 		versions  []string
