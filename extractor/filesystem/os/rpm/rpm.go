@@ -30,6 +30,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/os/osrelease"
 	rpmmeta "github.com/google/osv-scalibr/extractor/filesystem/os/rpm/metadata"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/osvecosystem"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
@@ -204,13 +205,29 @@ func (e Extractor) extractFromInput(ctx context.Context, input *filesystem.ScanI
 		}
 	}
 
+	// Google Optimized images keep os-release NAME as "Rocky Linux". The
+	// variant is only in /etc/ciq-release, so record it on OSName. That
+	// field is what ecosystem mapping reads, and it survives a result reload.
+	osName := m["NAME"]
+	if line, found, relErr := osrelease.CIQRelease(input.FS); relErr != nil {
+		log.Warnf("osrelease.CIQRelease(): %v", relErr)
+	} else if found && osrelease.GoogleOptimizedRelease(line) {
+		if m["ID"] == "rocky" {
+			osName = string(osvecosystem.EcosystemRockyLinuxGoogleOptimized)
+		} else {
+			log.Warnf("etc/ciq-release identifies Google Optimized Rocky but os-release ID is %q", m["ID"])
+		}
+	} else if found {
+		log.Warnf("etc/ciq-release is not a Google Optimized Rocky identity: %q", line)
+	}
+
 	var pkgs []*extractor.Package
 	for _, p := range rpmPkgs {
 		metadata := &rpmmeta.Metadata{
 			PackageName:  p.Name,
 			SourceRPM:    p.SourceRPM,
 			Epoch:        p.Epoch,
-			OSName:       m["NAME"],
+			OSName:       osName,
 			OSPrettyName: m["PRETTY_NAME"],
 			OSID:         m["ID"],
 			OSVersionID:  m["VERSION_ID"],

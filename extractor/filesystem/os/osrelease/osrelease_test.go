@@ -123,6 +123,31 @@ func TestGetOSRelease(t *testing.T) {
 	}
 }
 
+func TestCIQRelease(t *testing.T) {
+	d := t.TempDir()
+	if _, found, err := osrelease.CIQRelease(fakefs.DirFS(t, d)); err != nil || found {
+		t.Fatalf("missing file: found=%v err=%v", found, err)
+	}
+
+	if err := os.Mkdir(filepath.Join(d, "etc"), 0o744); err != nil {
+		t.Fatal(err)
+	}
+	content := "# marker\n\nRocky Linux Google Optimized release 9.4 (Blue Onyx)\n"
+	if err := os.WriteFile(filepath.Join(d, "etc/ciq-release"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	line, found, err := osrelease.CIQRelease(fakefs.DirFS(t, d))
+	if err != nil || !found {
+		t.Fatalf("CIQRelease: found=%v err=%v", found, err)
+	}
+	if !osrelease.GoogleOptimizedRelease(line) {
+		t.Fatalf("GoogleOptimizedRelease(%q) = false", line)
+	}
+	if osrelease.GoogleOptimizedRelease("Rocky Linux release 9.4 (Blue Onyx)") {
+		t.Fatal("stock rocky-release line was treated as Google Optimized")
+	}
+}
+
 func TestNotAnOS(t *testing.T) {
 	d := t.TempDir()
 	got, err := osrelease.GetOSRelease(fakefs.DirFS(t, d))

@@ -286,6 +286,25 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
+			name: "RPM with epoch (Rocky Linux Google Optimized)",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeRPM,
+				Name:     "openssl",
+				Version:  "1.1.1k-4.el8",
+				Metadata: &rpmmetadata.Metadata{
+					OSID:        "rocky",
+					OSVersionID: "8.10",
+					OSName:      "Rocky Linux Google Optimized",
+					Epoch:       1,
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "openssl",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: "Rocky Linux Google Optimized", Suffix: "8"},
+				Version:   "1:1.1.1k-4.el8",
+			},
+		},
+		{
 			name: "RPM without epoch (Red Hat)",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeRPM,

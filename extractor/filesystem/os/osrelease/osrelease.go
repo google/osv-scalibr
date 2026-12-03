@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	scalibrfs "github.com/google/osv-scalibr/fs"
+	"github.com/google/osv-scalibr/inventory/osvecosystem"
 )
 
 // ErrNotADistro is returned when GetOSRelease is passed a filesystem which isn't
@@ -51,6 +52,46 @@ func GetOSRelease(fs scalibrfs.FS) (map[string]string, error) {
 	}
 
 	return nil, os.ErrNotExist
+}
+
+// CIQRelease reads etc/ciq-release. found is false when the file is absent.
+// line is the first non-empty, non-comment line.
+//
+// CIQ's Google Optimized Rocky image does not modify rocky-release or
+// os-release. A kickstart copies rocky-release and rewrites the leading
+// "Rocky Linux " to "Rocky Linux Google Optimized ":
+//
+//	sed 's/^Rocky Linux /Rocky Linux Google Optimized /' /etc/rocky-release > /etc/ciq-release
+func CIQRelease(fs scalibrfs.FS) (line string, found bool, err error) {
+	f, err := fs.Open("etc/ciq-release")
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	defer f.Close()
+
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		text := strings.TrimSpace(s.Text())
+		if text == "" || strings.HasPrefix(text, "#") {
+			continue
+		}
+		return text, true, nil
+	}
+	if err := s.Err(); err != nil {
+		return "", true, err
+	}
+	return "", true, nil
+}
+
+// GoogleOptimizedRelease reports whether a ciq-release line is the Google
+// Optimized rewrite of rocky-release.
+func GoogleOptimizedRelease(line string) bool {
+	line = strings.TrimSpace(line)
+	name := string(osvecosystem.EcosystemRockyLinuxGoogleOptimized)
+	return line == name || strings.HasPrefix(line, name+" ")
 }
 
 // parse the os-release(5) file.
