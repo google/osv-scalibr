@@ -73,6 +73,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | Microsoft Build Engine (MSBuild) project files    | `dotnet/csproj`                      |
 |            | project.assets.json                               | `dotnet/projectassetsjson`           |
 | C++        | Conan packages                                    | `cpp/conanlock`                      |
+| Clojure    | project.clj (Leiningen)                           | `clojure/projectclj`                 |
 | Dart       | package_config.json                               | `dart/packageconfig`                 |
 | Dart       | pubspec.lock                                      | `dart/pubspec`                       |
 | Erlang     | mix.lock                                          | `erlang/mixlock`                     |
@@ -94,6 +95,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Javascript | Installed NPM packages (package.json)             | `javascript/packagejson`             |
 |            | package-lock.json, npm-shrinkwrap.json            | `javascript/packagelockjson`         |
 |            | yarn.lock                                         | `javascript/yarnlock`                |
+|            | Yarn Plug'n'Play (.pnp.cjs, .pnp.data.json)       | `javascript/yarnpnp`                 |
 |            | pnpm-lock.yaml                                    | `javascript/pnpmlock`                |
 |            | bun.lock                                          | `javascript/bunlock`                 |
 |            | deno.json                                         | `javascript/denojson`                |

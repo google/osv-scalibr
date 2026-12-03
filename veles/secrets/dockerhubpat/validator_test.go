@@ -68,7 +68,7 @@ func mockDockerHubServer(t *testing.T, expectedKey string, expectedUser string) 
 		}
 		defer r.Body.Close()
 		bodyString := string(bodyBytes)
-		expectedBody := fmt.Sprintf("{\"identifier\": \"%s\",\"secret\": \"%s\"}", expectedUser, expectedKey)
+		expectedBody := fmt.Sprintf(`{"identifier": %q,"secret": %q}`, expectedUser, expectedKey)
 		if expectedBody != bodyString {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
