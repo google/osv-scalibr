@@ -70,6 +70,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/vsix"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnpnp"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/manifesttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/projecttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/lua/luarocks"
@@ -259,6 +260,7 @@ var (
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
+		yarnpnp.Name:      {protoCfg(yarnpnp.New)},
 		packagejson.Name:  {protoCfg(packagejson.New)},
 		denojson.Name:     {protoCfg(denojson.New)},
 		electronasar.Name: {protoCfg(electronasar.New)},
