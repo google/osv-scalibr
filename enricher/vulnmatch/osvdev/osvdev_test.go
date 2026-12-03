@@ -94,6 +94,17 @@ func TestEnrich(t *testing.T) {
 				SourceName:        "bash-source",
 			},
 		}
+		dpkgSrcVersionPkg = &extractor.Package{
+			Name:     "telnet",
+			Version:  "0.17+2.5-3ubuntu4.2",
+			PURLType: purl.TypeDebian,
+			Metadata: &dpkgmeta.Metadata{
+				OSID:          "ubuntu",
+				OSVersionID:   "24.04",
+				SourceName:    "inetutils",
+				SourceVersion: "2:2.5-3ubuntu4.2",
+			},
+		}
 		apkOriginPkg = &extractor.Package{
 			Name:     "busybox",
 			Version:  "1.35.0",
@@ -466,6 +477,7 @@ func TestEnrich(t *testing.T) {
 		gitVuln             = osvpb.Vulnerability{Id: "GIT-VULN"}
 		gitCommitVuln       = osvpb.Vulnerability{Id: "GIT-COMMIT-VULN"}
 		dpkgSrcVuln         = osvpb.Vulnerability{Id: "DPKG-SRC-VULN"}
+		dpkgSrcVersionVuln  = osvpb.Vulnerability{Id: "DPKG-SRC-VERSION-VULN"}
 		apkOriginVuln       = osvpb.Vulnerability{Id: "APK-ORIGIN-VULN"}
 		rpmVulnWithEpoch    = osvpb.Vulnerability{Id: "RPM-EPOCH-VULN"}
 		rpmVulnWithoutEpoch = osvpb.Vulnerability{Id: "RPM-NO-EPOCH-VULN"}
@@ -480,6 +492,7 @@ func TestEnrich(t *testing.T) {
 		"github.com/some/repo:1.0.0:":                {&gitVuln},
 		"::68593b1bb80b302c2e552685dc8a029797ec832e": {&gitCommitVuln},
 		"bash-source:5.1-6:":                         {&dpkgSrcVuln},
+		"inetutils:2:2.5-3ubuntu4.2:":                {&dpkgSrcVersionVuln},
 		"busybox-origin:1.35.0:":                     {&apkOriginVuln},
 		"bash-epoch:1:5.1-6:":                        {&rpmVulnWithEpoch},
 		"bash-no-epoch:5.1-6:":                       {&rpmVulnWithoutEpoch},
@@ -622,6 +635,13 @@ func TestEnrich(t *testing.T) {
 			packages: []*extractor.Package{dpkgSrcPkg},
 			wantPackageVulns: []*inventory.PackageVuln{
 				{Vulnerability: &dpkgSrcVuln, Package: dpkgSrcPkg, Plugins: []string{osvdev.Name}},
+			},
+		},
+		{
+			name:     "dpkg_source_name_and_version_mapping",
+			packages: []*extractor.Package{dpkgSrcVersionPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &dpkgSrcVersionVuln, Package: dpkgSrcVersionPkg, Plugins: []string{osvdev.Name}},
 			},
 		},
 		{
