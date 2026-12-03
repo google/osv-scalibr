@@ -15,18 +15,34 @@
 package mistralapikey_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/veles"
+	sv "github.com/google/osv-scalibr/veles/secrets/common/simplevalidate"
 	"github.com/google/osv-scalibr/veles/secrets/mistralapikey"
+	"github.com/google/osv-scalibr/veles/velestest"
 )
 
 const validatorTestKey = "abcdefghij1234567890ABCDEFGHIJ12"
+
+func TestAcceptValidator(t *testing.T) {
+	velestest.AcceptValidator(
+		t,
+		mistralapikey.NewValidator(),
+		velestest.WithTrueNegatives(mistralapikey.MistralAPIKey{
+			Key: "osvscalibrinvalidmistralkey000000",
+		}),
+		velestest.WithBrokenTransport(func(v *sv.Validator[mistralapikey.MistralAPIKey]) {
+			v.HTTPC = velestest.BrokenClient
+		}),
+	)
+}
 
 // mockTransport redirects requests to the test server.
 type mockTransport struct {
@@ -69,10 +85,10 @@ func mockMistralServer(t *testing.T, expectedKey string, statusCode int) *httpte
 
 func TestValidator(t *testing.T) {
 	cases := []struct {
-		name        string
-		statusCode  int
-		want        veles.ValidationStatus
-		expectError bool
+		name       string
+		statusCode int
+		want       veles.ValidationStatus
+		wantErr    error
 	}{
 		{
 			name:       "valid_key",
@@ -85,16 +101,16 @@ func TestValidator(t *testing.T) {
 			want:       veles.ValidationInvalid,
 		},
 		{
-			name:        "server_error",
-			statusCode:  http.StatusInternalServerError,
-			want:        veles.ValidationFailed,
-			expectError: true,
+			name:       "server_error",
+			statusCode: http.StatusInternalServerError,
+			want:       veles.ValidationFailed,
+			wantErr:    cmpopts.AnyError,
 		},
 		{
-			name:        "bad_gateway",
-			statusCode:  http.StatusBadGateway,
-			want:        veles.ValidationFailed,
-			expectError: true,
+			name:       "bad_gateway",
+			statusCode: http.StatusBadGateway,
+			want:       veles.ValidationFailed,
+			wantErr:    cmpopts.AnyError,
 		},
 	}
 
@@ -113,64 +129,17 @@ func TestValidator(t *testing.T) {
 			validator := mistralapikey.NewValidator()
 			validator.HTTPC = client
 
-			// Create test key.
 			key := mistralapikey.MistralAPIKey{Key: validatorTestKey}
 
-			// Test validation.
 			got, err := validator.Validate(t.Context(), key)
 
-			// Check error expectation.
-			if tc.expectError {
-				if err == nil {
-					t.Errorf("Validate() expected error, got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("Validate() unexpected error: %v", err)
-				}
+			if diff := cmp.Diff(tc.wantErr, err, cmpopts.EquateErrors()); diff != "" {
+				t.Errorf("Validate() error mismatch (-want +got):\n%s", diff)
 			}
 
-			// Check validation status.
 			if got != tc.want {
 				t.Errorf("Validate() = %v, want %v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestValidator_ContextCancellation(t *testing.T) {
-	// Create a server that responds normally.
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	// Create client with custom transport.
-	client := &http.Client{
-		Transport: &mockTransport{testServer: server},
-	}
-
-	// Create validator with mock client.
-	validator := mistralapikey.NewValidator()
-	validator.HTTPC = client
-
-	// Create a cancelled context.
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	// Create test key.
-	key := mistralapikey.MistralAPIKey{Key: validatorTestKey}
-
-	// Test validation with cancelled context.
-	got, err := validator.Validate(ctx, key)
-
-	// Should return an error due to cancelled context.
-	if err == nil {
-		t.Error("Validate() expected error due to cancelled context, got nil")
-	}
-
-	// Status should be ValidationFailed.
-	if got != veles.ValidationFailed {
-		t.Errorf("Validate() = %v, want %v", got, veles.ValidationFailed)
 	}
 }

@@ -23,9 +23,11 @@ import (
 	"github.com/package-url/packageurl-go"
 )
 
-// These are the known purl types as defined in the spec. Some of these require
-// special treatment during parsing.
-// https://github.com/package-url/purl-spec/blob/master/PURL-TYPES.rst
+// PURL types according to the spec, with some custom types that are not yet standardized.
+// Some of these require special treatment during parsing.
+//
+// The official types are listed at:
+// https://github.com/package-url/purl-spec/tree/main/types-doc
 const (
 	// TypeAlpm is a pkg:alpm purl.
 	TypeAlpm = "alpm"
@@ -33,12 +35,16 @@ const (
 	TypeApk = "apk"
 	// TypeBitbucket is a pkg:bitbucket purl.
 	TypeBitbucket = "bitbucket"
+	// TypeBitnami is a pkg:bitnami purl.
+	TypeBitnami = "bitnami"
 	// TypeBrew is a pkg:brew purl.
 	TypeBrew = "brew"
 	// TypeCocoapods is a pkg:cocoapods purl.
 	TypeCocoapods = "cocoapods"
 	// TypeCargo is a pkg:cargo purl.
 	TypeCargo = "cargo"
+	// TypeJulia is a pkg:julia purl.
+	TypeJulia = "julia"
 	// TypeComposer is a pkg:composer purl.
 	TypeComposer = "composer"
 	// TypeConan is a pkg:conan purl.
@@ -61,14 +67,14 @@ const (
 	TypeGem = "gem"
 	// TypeGeneric is a pkg:generic purl.
 	TypeGeneric = "generic"
+	// TypeGit is a pkg:git purl.
+	TypeGit = "git"
 	// TypeGithub is a pkg:github purl.
 	TypeGithub = "github"
 	// TypeGolang is a pkg:golang purl.
 	TypeGolang = "golang"
 	// TypeHackage is a pkg:hackage purl.
 	TypeHackage = "hackage"
-	// TypeHaskell is a pkg:haskell purl.
-	TypeHaskell = "haskell"
 	// TypeMacApps is a pkg:macapps purl.
 	TypeMacApps = "macapps"
 	// TypeHex is a pkg:hex purl.
@@ -79,6 +85,8 @@ const (
 	TypeNix = "nix"
 	// TypeNPM is a pkg:npm purl.
 	TypeNPM = "npm"
+	// TypeJSR is a pkg:jsr purl.
+	TypeJSR = "jsr"
 	// TypePacman is a pkg:pacman purl.
 	TypePacman = "pacman"
 	// TypeNuget is a pkg:nuget purl.
@@ -105,9 +113,13 @@ const (
 	TypeGooget = "googet"
 	// TypeWordpress is pkg:wordpress purl
 	TypeWordpress = "wordpress"
-	// TypeAsdf is pkg:asdf purl
+	// TypeAsdf is a pkg:asdf purl.
+	//
+	// Deprecated: Use TypeGeneric instead.
 	TypeAsdf = "asdf"
-	// TypeMise is pkg:mise purl
+	// TypeMise is a pkg:mise purl.
+	//
+	// Deprecated: Use TypeGeneric instead.
 	TypeMise = "mise"
 	// TypeMacports is pkg:macports purl
 	TypeMacports = "macports"
@@ -119,6 +131,16 @@ const (
 	TypeLua = "lua"
 	// TypeChocolatey is pkg:chocolatey purl
 	TypeChocolatey = "chocolatey"
+	// TypeSpack is pkg:spack purl
+	TypeSpack = "spack"
+	// TypeCPAN is pkg:cpan purl
+	TypeCPAN = "cpan"
+	// TypeDHI is a pkg:dhi purl.
+	TypeDHI = "dhi"
+	// TypeZig is pkg:zig purl
+	TypeZig = "zig"
+	// TypeFreeBSD is pkg:freebsd purl.
+	TypeFreeBSD = "freebsd"
 )
 
 // PackageURL is the struct representation of the parts that make a package url.
@@ -188,6 +210,7 @@ func validType(t string) bool {
 		TypeAlpm:       true,
 		TypeApk:        true,
 		TypeBitbucket:  true,
+		TypeBitnami:    true,
 		TypeBrew:       true,
 		TypeCargo:      true,
 		TypeCocoapods:  true,
@@ -202,10 +225,10 @@ func validType(t string) bool {
 		TypeFlatpak:    true,
 		TypeGem:        true,
 		TypeGeneric:    true,
+		TypeGit:        true,
 		TypeGithub:     true,
 		TypeGolang:     true,
 		TypeHackage:    true,
-		TypeHaskell:    true,
 		TypeNim:        true,
 		TypeLua:        true,
 		TypeHex:        true,
@@ -213,6 +236,7 @@ func validType(t string) bool {
 		TypeMaven:      true,
 		TypeNix:        true,
 		TypeNPM:        true,
+		TypeJSR:        true,
 		TypeNuget:      true,
 		TypeOCI:        true,
 		TypeOpam:       true,
@@ -229,6 +253,10 @@ func validType(t string) bool {
 		TypeWinget:     true,
 		TypeChocolatey: true,
 		TypeMise:       true,
+		TypeCPAN:       true,
+		TypeDHI:        true,
+		TypeZig:        true,
+		TypeFreeBSD:    true,
 	}
 
 	// purl type is case-insensitive, canonical form is lower-case
@@ -248,6 +276,7 @@ const (
 	SourceRPM           = "sourcerpm"
 	BuildNumber         = "buildnumber"
 	PackageDependencies = "packagedependencies"
-	Classifier          = "classifier" // Maven specific qualifier
-	Type                = "type"       // Maven specific qualifier
+	Classifier          = "classifier"   // Maven specific qualifier
+	Type                = "type"         // Maven specific qualifier
+	ReplacePath         = "replace_path" // Go specific qualifier
 )

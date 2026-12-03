@@ -17,7 +17,10 @@ package osvlocal
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
@@ -26,7 +29,7 @@ import (
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/plugin"
-	scalibrversion "github.com/google/osv-scalibr/version"
+	"github.com/google/osv-scalibr/plugin/config"
 )
 
 const (
@@ -41,23 +44,26 @@ var _ enricher.Enricher = &Enricher{}
 type Enricher struct {
 	zippedDBRemoteHost string
 
-	userAgent string
-	localPath string
-	download  bool
+	localPath  string
+	download   bool
+	httpClient *http.Client
 }
 
 // New makes a new osvlocal.Enricher with the given config.
-func New(cfg *cpb.PluginConfig) (enricher.Enricher, error) {
-	userAgent := "osv-scanner_scan/" + scalibrversion.ScannerVersion
+func New(cfg *config.PluginConfig) (enricher.Enricher, error) {
+	if cfg == nil || cfg.ClientFactories == nil {
+		return nil, fmt.Errorf("client factories not configured for %s", Name)
+	}
+	httpClient := cfg.ClientFactories.HTTPClient()
+	if httpClient == nil {
+		return nil, fmt.Errorf("HTTP client is nil for %s", Name)
+	}
+
 	remoteHost := "https://osv-vulnerabilities.storage.googleapis.com"
 	localPath := ""
 	download := true
 
-	if cfg.UserAgent != "" {
-		userAgent = cfg.UserAgent
-	}
-
-	specific := plugin.FindConfig(cfg, func(c *cpb.PluginSpecificConfig) *cpb.OSVLocalConfig { return c.GetOsvlocal() })
+	specific := plugin.FindConfig(cfg.ProtoConfig, func(c *cpb.PluginSpecificConfig) *cpb.OSVLocalConfig { return c.GetOsvlocal() })
 	if specific != nil {
 		remoteHost = specific.RemoteHost
 		localPath = specific.LocalPath
@@ -66,15 +72,19 @@ func New(cfg *cpb.PluginConfig) (enricher.Enricher, error) {
 
 	return &Enricher{
 		zippedDBRemoteHost: remoteHost,
-
-		userAgent: userAgent,
-		localPath: localPath,
-		download:  download,
+		localPath:          localPath,
+		download:           download,
+		httpClient:         httpClient,
 	}, nil
 }
 
 func newForTesting(zippedDBRemoteHost string) enricher.Enricher {
-	return &Enricher{zippedDBRemoteHost, "", "", true}
+	return &Enricher{
+		zippedDBRemoteHost: zippedDBRemoteHost,
+		localPath:          "",
+		download:           true,
+		httpClient:         http.DefaultClient,
+	}
 }
 
 // Name of the Enricher.
@@ -89,8 +99,9 @@ func (Enricher) Version() int {
 
 // Requirements of the Enricher.
 // Needs network access if database downloading is enabled.
+// Otherwise, defaults to NetworkAny because this enricher does not require the whole scan to be offline.
 func (e Enricher) Requirements() *plugin.Capabilities {
-	network := plugin.NetworkOffline
+	network := plugin.NetworkAny
 
 	if e.download {
 		network = plugin.NetworkOnline
@@ -110,11 +121,14 @@ func (Enricher) RequiredPlugins() []string {
 
 // Enrich checks for vulnerabilities in the inventory packages using zip files exported by osv.dev
 func (e *Enricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inventory.Inventory) error {
+	if e.httpClient == nil {
+		return fmt.Errorf("client not configured for %s", Name)
+	}
 	dbs, err := newlocalMatcher(
 		e.localPath,
-		e.userAgent,
 		e.download,
 		e.zippedDBRemoteHost,
+		e.httpClient,
 	)
 
 	if err != nil {
@@ -125,7 +139,12 @@ func (e *Enricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inven
 		vulns, err := dbs.MatchVulnerabilities(ctx, pkg, inv.Packages)
 
 		if err != nil {
-			return err
+			// Abort immediately if the context was cancelled
+			// otherwise continue matching packages so one failed DB doesn't prevent us from matching other ecosystems.
+			if ctx.Err() != nil {
+				return err
+			}
+			continue
 		}
 
 		for _, vuln := range vulns {
@@ -141,6 +160,14 @@ func (e *Enricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inven
 	// It's possible for other enrichers/detectors to have already added the same vulnerability
 	// for the same package, so we deduplicate and merge the results.
 	inv.PackageVulns = dedupPackageVulns(inv.PackageVulns)
+
+	if len(dbs.failedDBs) > 0 {
+		errs := make([]error, 0, len(dbs.failedDBs))
+		for _, eco := range slices.Sorted(maps.Keys(dbs.failedDBs)) {
+			errs = append(errs, dbs.failedDBs[eco])
+		}
+		return errors.Join(errs...)
+	}
 
 	return nil
 }

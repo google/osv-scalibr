@@ -15,14 +15,16 @@
 package salesforceoauth2jwt_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/veles"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt"
+	"github.com/google/osv-scalibr/veles/velestest"
 )
 
 const (
@@ -57,6 +59,22 @@ Twanj5YBWrq2yV2fqWgvyz3LIqlhmDNW89ThWmk7XYtD0em9dnEXlpH0JTxdQpCF
 tGOp/d/V3F66yalNSTXNbkA=
 -----END PRIVATE KEY-----`
 )
+
+func TestAcceptValidator(t *testing.T) {
+	velestest.AcceptValidator(
+		t,
+		salesforceoauth2jwt.NewValidator(),
+		velestest.WithTrueNegatives(salesforceoauth2jwt.Credentials{
+			ID:         testClientID,
+			Username:   "invalid@example.com",
+			PrivateKey: testPrivateKeyPEM,
+		}),
+		velestest.WithBrokenTransport(func(v *salesforceoauth2jwt.Validator) {
+			v.HTTPC = velestest.BrokenClient
+		}),
+		velestest.WithoutOnline[salesforceoauth2jwt.Credentials](),
+	)
+}
 
 // mockTransport redirects login.salesforce.com to mock server
 type mockTransport struct {
@@ -110,9 +128,8 @@ func TestValidator(t *testing.T) {
 		username       string
 		privateKey     string
 		serverStatus   int
-		cancelContext  bool
 		expectedResult veles.ValidationStatus
-		expectError    bool
+		wantErr        error
 		useServer      bool
 	}{
 		{
@@ -134,16 +151,7 @@ func TestValidator(t *testing.T) {
 			username:       testUsername,
 			privateKey:     "NOT A KEY",
 			expectedResult: veles.ValidationInvalid,
-			expectError:    true,
-		},
-		{
-			name:           "ContextCancelled",
-			username:       testUsername,
-			privateKey:     testPrivateKeyPEM,
-			serverStatus:   http.StatusOK,
-			cancelContext:  true,
-			expectedResult: veles.ValidationFailed,
-			expectError:    true,
+			wantErr:        cmpopts.AnyError,
 		},
 		{
 			name:           "ServerError",
@@ -151,22 +159,14 @@ func TestValidator(t *testing.T) {
 			privateKey:     testPrivateKeyPEM,
 			serverStatus:   http.StatusInternalServerError,
 			expectedResult: veles.ValidationFailed,
-			expectError:    true,
+			wantErr:        cmpopts.AnyError,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
-
 			server := mockSalesforceServer(t, tt.serverStatus)
 			defer server.Close()
-
-			if tt.cancelContext {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithCancel(ctx)
-				cancel()
-			}
 
 			validator := salesforceoauth2jwt.NewValidator()
 			validator.HTTPC = &http.Client{
@@ -179,16 +179,14 @@ func TestValidator(t *testing.T) {
 				PrivateKey: tt.privateKey,
 			}
 
-			got, err := validator.Validate(ctx, creds)
+			got, err := validator.Validate(t.Context(), creds)
 
-			if tt.expectError && err == nil {
-				t.Fatalf("expected error, got nil")
+			if diff := cmp.Diff(tt.wantErr, err, cmpopts.EquateErrors()); diff != "" {
+				t.Errorf("Validate() error mismatch (-want +got):\n%s", diff)
 			}
-			if !tt.expectError && err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+
 			if got != tt.expectedResult {
-				t.Fatalf("expected %v, got %v", tt.expectedResult, got)
+				t.Fatalf("Validate(): expected %v, got %v", tt.expectedResult, got)
 			}
 		})
 	}
