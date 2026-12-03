@@ -17,6 +17,7 @@ package mavenutil
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -219,21 +220,43 @@ func ParentPOMPath(input *filesystem.ScanInput, currentPath, relativePath string
 
 // GetDependencyManagement returns managed dependencies in the specified Maven project by fetching remote pom.xml.
 func GetDependencyManagement(ctx context.Context, client *datasource.MavenRegistryAPIClient, groupID, artifactID, version maven.String) (maven.DependencyManagement, error) {
-	root := maven.Parent{ProjectKey: maven.ProjectKey{GroupID: groupID, ArtifactID: artifactID, Version: version}}
-	var result maven.Project
-	// To get dependency management from another project, we need the
-	// project with parents merged, so we call MergeParents by passing
-	// an empty project.
-	if err := MergeParents(ctx, root, &result, Options{
-		Client:             client,
-		AddRegistry:        false,
-		AllowLocal:         false,
-		InitialParentIndex: 0,
-	}); err != nil {
-		return maven.DependencyManagement{}, err
-	}
+	key := maven.ProjectKey{GroupID: groupID, ArtifactID: artifactID, Version: version}
+	return client.GetDependencyManagement(key, func() (maven.DependencyManagement, error) {
+		root := maven.Parent{ProjectKey: key}
+		var result maven.Project
+		// To get dependency management from another project, we need the
+		// project with parents merged, so we call MergeParents by passing
+		// an empty project.
+		if err := MergeParents(ctx, root, &result, Options{
+			Client:             client,
+			AddRegistry:        false,
+			AllowLocal:         false,
+			InitialParentIndex: 0,
+		}); err != nil {
+			return maven.DependencyManagement{}, err
+		}
 
-	return result.DependencyManagement, nil
+		return result.DependencyManagement, nil
+	})
+}
+
+// FinalizeDependencies dedupes the project's dependencies, imports dependency management from
+// remote BOMs, fills in managed versions, and checks that every dependency has a version.
+func FinalizeDependencies(ctx context.Context, client *datasource.MavenRegistryAPIClient, project *maven.Project) error {
+	var errs []error
+	project.ProcessDependencies(func(groupID, artifactID, version maven.String) (maven.DependencyManagement, error) {
+		dm, err := GetDependencyManagement(ctx, client, groupID, artifactID, version)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("failed to import BOM %s:%s:%s: %w", groupID, artifactID, version, err))
+		}
+		return dm, err
+	})
+	for _, d := range project.Dependencies {
+		if d.Version == "" {
+			errs = append(errs, fmt.Errorf("'dependencies.dependency.version' for %s:%s is missing", d.Name(), cmp.Or(string(d.Type), "jar")))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // CompareVersions compares two Maven semver versions with special behaviour for specific packages,

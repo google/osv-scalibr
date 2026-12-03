@@ -21,7 +21,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,11 +44,6 @@ import (
 )
 
 func TestFileRequired(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name             string
 		path             string
@@ -173,11 +168,6 @@ SUPPORT_END=2024-05-14
 VARIANT="Container Image"`
 
 func TestExtract(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name       string
 		path       string
@@ -544,7 +534,7 @@ func TestExtract(t *testing.T) {
 			e.(*rpm.Extractor).Stats = collector
 
 			input := &filesystem.ScanInput{
-				FS:   scalibrfs.DirFS(filepath.Dir(tmpPath)),
+				FS:   fakefs.DirFS(t, filepath.Dir(tmpPath)),
 				Path: filepath.Base(tmpPath),
 				Root: filepath.Dir(tmpPath),
 				Info: info,
@@ -560,7 +550,7 @@ func TestExtract(t *testing.T) {
 			}
 
 			pkgs := got.Packages
-			sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].Name < pkgs[j].Name })
+			slices.SortFunc(pkgs, func(a, b *extractor.Package) int { return strings.Compare(a.Name, b.Name) })
 			gotFirst3 := pkgs[:min(len(pkgs), 3)]
 			if diff := cmp.Diff(tt.wantPackages, gotFirst3); diff != "" {
 				t.Errorf("Extract(%s) (-want +got):\n%s", tmpPath, diff)
@@ -588,11 +578,6 @@ func TestExtract(t *testing.T) {
 }
 
 func TestExtract_VirtualFilesystem(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name       string
 		path       string
@@ -868,7 +853,7 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			}
 
 			input := &filesystem.ScanInput{
-				FS: scalibrfs.DirFS(d), Path: tt.path, Reader: r, Info: info,
+				FS: fakefs.DirFS(t, d), Path: tt.path, Reader: r, Info: info,
 			}
 
 			e, err := rpm.New(&cpb.PluginConfig{})
@@ -881,7 +866,7 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			}
 
 			pkgs := got.Packages
-			sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].Name < pkgs[j].Name })
+			slices.SortFunc(pkgs, func(a, b *extractor.Package) int { return strings.Compare(a.Name, b.Name) })
 			gotFirst3 := pkgs[:min(len(pkgs), 3)]
 			if diff := cmp.Diff(tt.wantPackages, gotFirst3); diff != "" {
 				t.Errorf("Extract(%s) (-want +got):\n%s", tt.path, diff)
@@ -947,4 +932,66 @@ func scalibrFilesInTmp(t *testing.T) []string {
 		}
 	}
 	return filenames
+}
+
+func TestExtract_SQLiteReadOnlyDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 0555 does not restrict directory writes on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("chmod 0555 does not restrict root")
+	}
+
+	filesInTmpWant := scalibrFilesInTmp(t)
+
+	root := t.TempDir()
+	rpmDir := filepath.Join(root, "var", "lib", "rpm")
+	if err := os.MkdirAll(rpmDir, 0o755); err != nil {
+		t.Fatalf("os.MkdirAll: %v", err)
+	}
+	dbBytes, err := os.ReadFile("testdata/rpmdb.sqlite")
+	if err != nil {
+		t.Fatalf("os.ReadFile: %v", err)
+	}
+	dbFile := filepath.Join(rpmDir, "rpmdb.sqlite")
+	if err := os.WriteFile(dbFile, dbBytes, 0o444); err != nil {
+		t.Fatalf("os.WriteFile: %v", err)
+	}
+	if err := os.Chmod(rpmDir, 0o555); err != nil {
+		t.Fatalf("os.Chmod(0555): %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(rpmDir, 0o755) })
+
+	relPath := "var/lib/rpm/rpmdb.sqlite"
+	info, err := os.Stat(dbFile)
+	if err != nil {
+		t.Fatalf("os.Stat: %v", err)
+	}
+	r, err := os.Open(dbFile)
+	if err != nil {
+		t.Fatalf("os.Open: %v", err)
+	}
+	defer func() { _ = r.Close() }()
+
+	e, err := rpm.New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("rpm.New: %v", err)
+	}
+	input := &filesystem.ScanInput{
+		FS:     scalibrfs.DirFS(root),
+		Root:   root,
+		Path:   relPath,
+		Info:   info,
+		Reader: r,
+	}
+	got, err := e.Extract(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Extract(%q) on 0555 dir failed: %v", relPath, err)
+	}
+	if len(got.Packages) == 0 {
+		t.Fatalf("Extract(%q) returned 0 packages, want non-empty", relPath)
+	}
+	if diff := cmp.Diff(filesInTmpWant, scalibrFilesInTmp(t), cmpopts.SortSlices(func(a, b string) bool { return a < b })); diff != "" {
+		t.Errorf("temporary files leaked (-want +got):\n%s", diff)
+	}
 }
