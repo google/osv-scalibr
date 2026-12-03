@@ -31,7 +31,9 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
 	archivemeta "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive/metadata"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/java/groupid"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
@@ -69,6 +71,7 @@ type Extractor struct {
 	maxOpenedBytes      int64
 	minZipBytes         int
 	extractFromFilename bool
+	extractFromPomXML   bool
 	hashJars            bool
 	Stats               stats.Collector
 }
@@ -83,6 +86,7 @@ func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 	maxOpenedBytes := defaultMaxZipBytes
 	minZipBytes := defaultMinZipBytes
 	extractFromFilename := true
+	extractFromPomXML := false
 	hashJars := true
 
 	specific := plugin.FindConfig(cfg, func(c *cpb.PluginSpecificConfig) *cpb.JavaArchiveConfig { return c.GetJavaArchive() })
@@ -102,6 +106,9 @@ func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 		if specific.ExtractFromFilename != nil {
 			extractFromFilename = specific.GetExtractFromFilename()
 		}
+		if specific.ExtractFromPomXml != nil {
+			extractFromPomXML = specific.GetExtractFromPomXml()
+		}
 		if specific.HashJars != nil {
 			hashJars = specific.GetHashJars()
 		}
@@ -113,6 +120,7 @@ func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 		maxOpenedBytes:      maxOpenedBytes,
 		minZipBytes:         minZipBytes,
 		extractFromFilename: extractFromFilename,
+		extractFromPomXML:   extractFromPomXML,
 		hashJars:            hashJars,
 	}, nil
 }
@@ -256,7 +264,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 
 		path := filepath.Join(input.Path, file.Name)
 		switch {
-		case filepath.Base(file.Name) == "pom.properties":
+		case !e.extractFromPomXML && isPomFile(file.Name, "pom.properties"):
 			pp, err := parsePomProps(file)
 			if err != nil {
 				log.Errorf("%s failed to extract from pom.properties at %q: %v", e.Name(), path, err)
@@ -264,6 +272,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 				continue
 			}
 			if pp.valid() {
+				descriptorLoc := location.FromPath(input.Path)
 				packagePom = append(packagePom, &extractor.Package{
 					Name:     fmt.Sprintf("%s:%s", pp.GroupID, pp.ArtifactID),
 					Version:  pp.Version,
@@ -273,9 +282,47 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 						GroupID:    pp.GroupID,
 						SHA1:       sha1,
 					},
-					Locations: []string{input.Path, path},
+					Location: extractor.PackageLocation{
+						Descriptor: &descriptorLoc,
+						Related:    []location.Location{location.FromPath(path)},
+					},
 				})
 			}
+
+		case e.extractFromPomXML && isPomFile(file.Name, "pom.xml"):
+			log.Debugf("Parsing pom.xml file %q", path)
+
+			project, err := ParsePomXML(file)
+			if err != nil {
+				log.Errorf("%s failed to parse pom.xml at %q: %v", e.Name(), path, err)
+				errs = append(errs, err)
+				continue
+			}
+
+			key := project.ProjectKey
+			if key.GroupID.ContainsProperty() || key.ArtifactID.ContainsProperty() {
+				continue // Skip, we can't determine the full package name.
+			}
+			if key.Version.ContainsProperty() {
+				key.Version = "" // Strip but leave the package, at least we have the name.
+			}
+			descriptorLoc := location.FromPath(input.Path)
+			packagePom = append(packagePom, &extractor.Package{
+				Name:     key.Name(),
+				Version:  string(key.Version),
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{
+					ArtifactID:   string(key.ArtifactID),
+					GroupID:      string(key.GroupID),
+					SHA1:         sha1,
+					Dependencies: project.Dependencies,
+					Parent:       &project.Parent.ProjectKey,
+				},
+				Location: extractor.PackageLocation{
+					Descriptor: &descriptorLoc,
+					Related:    []location.Location{location.FromPath(path)},
+				},
+			})
 
 		case isManifest(file.Name):
 			mf, err := parseManifest(file)
@@ -285,6 +332,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 				continue
 			}
 			if mf.valid() {
+				descriptorLoc := location.FromPath(input.Path)
 				packageManifest = append(packageManifest, &extractor.Package{
 					Name:     fmt.Sprintf("%s:%s", mf.GroupID, mf.ArtifactID),
 					Version:  mf.Version,
@@ -294,7 +342,10 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 						GroupID:    mf.GroupID,
 						SHA1:       sha1,
 					},
-					Locations: []string{input.Path, path},
+					Location: extractor.PackageLocation{
+						Descriptor: &descriptorLoc,
+						Related:    []location.Location{location.FromPath(path)},
+					},
 				})
 			}
 
@@ -314,7 +365,10 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 				subPackage, openedBytes, err = e.extractWithMax(ctx, subInput, depth+1, openedBytes)
 				// Prepend the current input path
 				for i := range subPackage {
-					subPackage[i].Locations = append([]string{input.Path}, subPackage[i].Locations...)
+					loc := &subPackage[i].Location
+					loc.Related = append([]location.Location{*loc.Descriptor}, loc.Related...)
+					newDesc := location.FromPath(input.Path)
+					loc.Descriptor = &newDesc
 				}
 				if err != nil {
 					log.Errorf("%s failed to extract %q: %v", e.Name(), path, err)
@@ -326,6 +380,13 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 		}
 	}
 
+	// Fallback to filename if the package is versionless, but only if only one manifest was found.
+	// Otherwise, we may be attributing the version of the main package to a bundled dependency.
+	if len(packagePom) == 1 && packagePom[0].Version == "" && e.extractFromFilename {
+		if p := ParseFilename(input.Path); p != nil {
+			packagePom[0].Version = p.Version
+		}
+	}
 	pkgs = append(pkgs, packagePom...)
 
 	// If there is no pom.properties, try combining MANIFEST.MF and filename.
@@ -356,6 +417,12 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 					packageManifest = nil
 				}
 			}
+			// Override with a known group ID when MANIFEST.MF omits a usable
+			// artifact ID (e.g. multi-word Bundle-Name or per-entry Name headers).
+			if newGroupID := groupid.FromArtifactID(p.ArtifactID); newGroupID != "" {
+				groupID = newGroupID
+				packageManifest = nil
+			}
 			packageFilename = append(packageFilename, &extractor.Package{
 				Name:     fmt.Sprintf("%s:%s", groupID, p.ArtifactID),
 				Version:  p.Version,
@@ -365,7 +432,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 					GroupID:    groupID,
 					SHA1:       sha1,
 				},
-				Locations: []string{input.Path},
+				Location: extractor.LocationFromPath(input.Path),
 			})
 		}
 	}
@@ -386,7 +453,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 				GroupID:    "unknown",
 				SHA1:       sha1,
 			},
-			Locations: []string{input.Path},
+			Location: extractor.LocationFromPath(input.Path),
 		})
 	}
 
@@ -426,4 +493,14 @@ func IsArchive(path string) bool {
 
 func isManifest(path string) bool {
 	return strings.ToLower(filepath.Base(path)) == "manifest.mf"
+}
+
+// isPomFile checks whether path is a Maven POM file (pom.properties or pom.xml).
+func isPomFile(path, base string) bool {
+	if filepath.Base(path) != base {
+		return false
+	}
+	slash := filepath.ToSlash(path)
+	// These filenames may appear in other locations. Only META-INF contains metadata in scope.
+	return strings.HasPrefix(slash, "META-INF/maven/") || !strings.Contains(slash, "/")
 }

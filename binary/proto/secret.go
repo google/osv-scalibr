@@ -26,6 +26,7 @@ import (
 	velesonepasswordconnecttoken "github.com/google/osv-scalibr/extractor/filesystem/secrets/onepasswordconnecttoken"
 	velespgpass "github.com/google/osv-scalibr/extractor/filesystem/secrets/pgpass"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/veles"
 	velesanthropicapikey "github.com/google/osv-scalibr/veles/secrets/anthropicapikey"
 	"github.com/google/osv-scalibr/veles/secrets/awsaccesskey"
@@ -55,6 +56,7 @@ import (
 	veleshashicorpvault "github.com/google/osv-scalibr/veles/secrets/hashicorpvault"
 	veleshashicorpcloudplatform "github.com/google/osv-scalibr/veles/secrets/hcp"
 	velesherokuplatformkey "github.com/google/osv-scalibr/veles/secrets/herokuplatformkey"
+	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
 	"github.com/google/osv-scalibr/veles/secrets/jwt"
 	velesmistralapikey "github.com/google/osv-scalibr/veles/secrets/mistralapikey"
@@ -140,9 +142,12 @@ func SecretToProto(s *inventory.Secret) (*spb.Secret, error) {
 		return nil, err
 	}
 	return &spb.Secret{
-		Secret:    sec,
-		Status:    res,
-		Locations: secretLocationToProto(s.Location),
+		Secret: sec,
+		Status: res,
+		// TODO(b/400910349) Remove once integrators no longer read this field.
+		//nolint:staticcheck // nolint:SA1019
+		Locations: []*spb.LocationLegacy{locationToLegacyProto(&s.Location)},
+		Location:  LocationToProto(&s.Location),
 	}, nil
 }
 
@@ -332,8 +337,57 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return squareOAuthApplicationSecretToProto(t), nil
 	case velesdiscordbottoken.DiscordBotToken:
 		return discordBotTokenToProto(t), nil
+	case veleshttp.BasicAuthCredentials:
+		return httpBasicAuthToProto(t), nil
+	case veleshttp.BearerToken:
+		return httpBearerToProto(t), nil
+	case veleshttp.CSRFToken:
+		return httpCSRFToProto(t), nil
+	case veleshttp.Cookie:
+		return httpCookieToProto(t), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s)
+	}
+}
+
+func httpBasicAuthToProto(s veleshttp.BasicAuthCredentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_HttpBasicAuth{
+			HttpBasicAuth: &spb.SecretData_HTTPBasicAuth{
+				Username: s.Username,
+				Password: s.Password,
+			},
+		},
+	}
+}
+
+func httpBearerToProto(s veleshttp.BearerToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_HttpBearer{
+			HttpBearer: &spb.SecretData_HTTPBearer{
+				Value: s.Value,
+			},
+		},
+	}
+}
+
+func httpCSRFToProto(s veleshttp.CSRFToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_HttpCsrfToken{
+			HttpCsrfToken: &spb.SecretData_HTTPCSRFToken{
+				Value: s.Value,
+			},
+		},
+	}
+}
+
+func httpCookieToProto(s veleshttp.Cookie) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_HttpCookie{
+			HttpCookie: &spb.SecretData_HTTPCookie{
+				Values: s.Values,
+			},
+		},
 	}
 }
 
@@ -1215,28 +1269,12 @@ func validationStatusToProto(s veles.ValidationStatus) (spb.SecretStatus_SecretS
 	return v, nil
 }
 
-func secretLocationToProto(filepath string) []*spb.Location {
-	return []*spb.Location{
-		{
-			Location: &spb.Location_Filepath{
-				Filepath: &spb.Filepath{
-					Path: filepath,
-				},
-			},
-		},
-	}
-}
-
 // --- Proto to Struct
 
 // SecretToStruct converts a proto Secret to its struct representation.
 func SecretToStruct(s *spb.Secret) (*inventory.Secret, error) {
 	if s == nil {
 		return nil, nil
-	}
-
-	if len(s.GetLocations()) > 1 {
-		return nil, ErrMultipleSecretLocations
 	}
 
 	sec, err := velesSecretToStruct(s.GetSecret())
@@ -1247,14 +1285,15 @@ func SecretToStruct(s *spb.Secret) (*inventory.Secret, error) {
 	if err != nil {
 		return nil, err
 	}
-	var path string
-	if len(s.GetLocations()) > 0 {
-		path = secretLocationToStruct(s.GetLocations()[0])
+
+	loc := location.Location{}
+	if l := LocationToStruct(s.GetLocation()); l != nil {
+		loc = *l
 	}
 
 	return &inventory.Secret{
 		Secret:     sec,
-		Location:   path,
+		Location:   loc,
 		Validation: res,
 	}, nil
 }
@@ -1554,6 +1593,24 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return velessquareapikey.SquareOAuthApplicationSecret{
 			Key: s.GetSquareOauthApplicationSecret().GetKey(),
 		}, nil
+	case *spb.SecretData_HttpBasicAuth:
+		creds := s.GetHttpBasicAuth()
+		return veleshttp.BasicAuthCredentials{
+			Username: creds.GetUsername(),
+			Password: creds.GetPassword(),
+		}, nil
+	case *spb.SecretData_HttpBearer:
+		return veleshttp.BearerToken{
+			Value: s.GetHttpBearer().GetValue(),
+		}, nil
+	case *spb.SecretData_HttpCsrfToken:
+		return veleshttp.CSRFToken{
+			Value: s.GetHttpCsrfToken().GetValue(),
+		}, nil
+	case *spb.SecretData_HttpCookie:
+		return veleshttp.Cookie{
+			Values: s.GetHttpCookie().GetValues(),
+		}, nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s.GetSecret())
 	}
@@ -1750,13 +1807,6 @@ func validationStatusToStruct(s spb.SecretStatus_SecretStatusEnum) (veles.Valida
 		return veles.ValidationUnspecified, fmt.Errorf("%w: %q", ErrUnsupportedValidationType, s)
 	}
 	return v, nil
-}
-
-func secretLocationToStruct(location *spb.Location) string {
-	if location.GetFilepath() != nil {
-		return location.GetFilepath().GetPath()
-	}
-	return ""
 }
 
 func hashicorpVaultTokenToStruct(tokenPB *spb.SecretData_HashiCorpVaultToken) veleshashicorpvault.Token {

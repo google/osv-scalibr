@@ -27,6 +27,7 @@ import (
 	"github.com/google/osv-scalibr/enricher/herokuexpiration"
 	"github.com/google/osv-scalibr/enricher/huggingfacemeta"
 	"github.com/google/osv-scalibr/enricher/license"
+	"github.com/google/osv-scalibr/enricher/os/ubuntu/binarytosource"
 	"github.com/google/osv-scalibr/enricher/packagedeprecation"
 	govcsource "github.com/google/osv-scalibr/enricher/reachability/go/source"
 	"github.com/google/osv-scalibr/enricher/reachability/java"
@@ -86,10 +87,20 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/urlcreds"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
+	"github.com/google/osv-scalibr/plugin/config"
 )
 
 // InitFn is the enricher initializer function.
-type InitFn func(cfg *cpb.PluginConfig) (enricher.Enricher, error)
+type InitFn func(cfg *config.PluginConfig) (enricher.Enricher, error)
+
+func protoCfg(f func(cfg *cpb.PluginConfig) (enricher.Enricher, error)) InitFn {
+	return func(cfg *config.PluginConfig) (enricher.Enricher, error) {
+		if cfg == nil || cfg.ProtoConfig == nil {
+			return f(&cpb.PluginConfig{})
+		}
+		return f(cfg.ProtoConfig)
+	}
+}
 
 // InitMap is a map of names to enricher initializer functions.
 type InitMap map[string][]InitFn
@@ -98,23 +109,30 @@ var (
 
 	// LayerDetails enrichers.
 	LayerDetails = InitMap{
-		baseimage.Name: {noCFG(baseimage.NewDefault)},
+		baseimage.Name: {baseimage.New},
 	}
 
 	// License enrichers.
 	License = InitMap{
-		license.Name: {noCFG(license.New)},
+		license.Name: {license.New},
+	}
+
+	// OSPackageMetadata enrichers fill in missing OS package metadata.
+	OSPackageMetadata = InitMap{
+		binarytosource.Name: {binarytosource.New},
 	}
 
 	// VulnMatching enrichers.
-	VulnMatching = InitMap{
-		osvdev.Name:   {noCFG(osvdev.NewDefault)},
+	// Includes the OSPackageMetadata enrichers since they fill in the package
+	// fields (e.g. source package names) used for matching.
+	VulnMatching = concat(OSPackageMetadata, InitMap{
+		osvdev.Name:   {osvdev.New},
 		osvlocal.Name: {osvlocal.New},
-	}
+	})
 
 	// VEX related enrichers.
 	VEX = InitMap{
-		filter.Name: {noCFG(filter.New)},
+		filter.Name: {protoCfg(filter.New)},
 	}
 
 	// SecretsValidate lists secret validators.
@@ -190,20 +208,20 @@ var (
 
 	// SecretsEnrich lists enrichers that add data to detected secrets.
 	SecretsEnrich = InitMap{
-		hcpidentity.Name:      {noCFG(hcpidentity.New)},
-		herokuexpiration.Name: {noCFG(herokuexpiration.New)},
+		hcpidentity.Name:      {hcpidentity.New},
+		herokuexpiration.Name: {herokuexpiration.New},
 	}
 
 	// HuggingfaceMeta enricher.
 	HuggingfaceMeta = InitMap{
-		huggingfacemeta.Name: {noCFG(huggingfacemeta.New)},
+		huggingfacemeta.Name: {huggingfacemeta.New},
 	}
 
 	// Reachability enrichers.
 	Reachability = InitMap{
-		java.Name:       {noCFG(java.NewDefault)},
-		govcsource.Name: {govcsource.New},
-		rust.Name:       {rust.New},
+		java.Name:       {java.New},
+		govcsource.Name: {protoCfg(govcsource.New)},
+		rust.Name:       {protoCfg(rust.New)},
 	}
 
 	// TransitiveDependency enrichers.
@@ -219,8 +237,8 @@ var (
 
 	// FFA enrichers.
 	FFA = InitMap{
-		baseimage.Name:     {noCFG(baseimage.NewDefault)},
-		baseimageattr.Name: {baseimageattr.New},
+		baseimage.Name:     {baseimage.New},
+		baseimageattr.Name: {protoCfg(baseimageattr.New)},
 	}
 
 	// Default enrichers.
@@ -229,6 +247,7 @@ var (
 	// All enrichers.
 	All = concat(
 		LayerDetails,
+		OSPackageMetadata,
 		VulnMatching,
 		VEX,
 		SecretsValidate,
@@ -244,6 +263,7 @@ var (
 	enricherNames = concat(All, InitMap{
 		"license":              vals(License),
 		"vex":                  vals(VEX),
+		"ospackagemetadata":    vals(OSPackageMetadata),
 		"vulnmatch":            vals(VulnMatching),
 		"layerdetails":         vals(LayerDetails),
 		"secretsvalidate":      vals(SecretsValidate),
@@ -272,14 +292,8 @@ func vals(initMap InitMap) []InitFn {
 	return slices.Concat(slices.AppendSeq(make([][]InitFn, 0, len(initMap)), maps.Values(initMap))...)
 }
 
-// Wraps initer functions that don't take any config value to initer functions that do.
-// TODO(b/400910349): Remove once all plugins take config values.
-func noCFG(f func() enricher.Enricher) InitFn {
-	return func(_ *cpb.PluginConfig) (enricher.Enricher, error) { return f(), nil }
-}
-
 // EnricherFromName returns a single enricher based on its exact name.
-func EnricherFromName(name string, cfg *cpb.PluginConfig) (enricher.Enricher, error) {
+func EnricherFromName(name string, cfg *config.PluginConfig) (enricher.Enricher, error) {
 	initers, ok := enricherNames[name]
 	if !ok {
 		return nil, fmt.Errorf("unknown enricher %q", name)
@@ -298,7 +312,7 @@ func EnricherFromName(name string, cfg *cpb.PluginConfig) (enricher.Enricher, er
 }
 
 // EnrichersFromName returns a list of enrichers from a name.
-func EnrichersFromName(name string, cfg *cpb.PluginConfig) ([]enricher.Enricher, error) {
+func EnrichersFromName(name string, cfg *config.PluginConfig) ([]enricher.Enricher, error) {
 	if initers, ok := enricherNames[name]; ok {
 		var result []enricher.Enricher
 		for _, initer := range initers {
@@ -320,14 +334,14 @@ type velesPlugin struct {
 
 func fromVeles[S veles.Secret](validator veles.Validator[S], name string, version int) velesPlugin {
 	return velesPlugin{
-		initFunc: noCFG(convert.FromVelesValidator(validator, name, version)),
+		initFunc: protoCfg(convert.FromVelesValidator(validator, name, version)),
 		name:     name,
 	}
 }
 
-func fromVelesWithCfg(initFunc InitFn, name string) velesPlugin {
+func fromVelesWithCfg(initFunc func(cfg *cpb.PluginConfig) (enricher.Enricher, error), name string) velesPlugin {
 	return velesPlugin{
-		initFunc: initFunc,
+		initFunc: protoCfg(initFunc),
 		name:     name,
 	}
 }

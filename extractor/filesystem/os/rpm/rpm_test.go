@@ -21,7 +21,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,11 +44,6 @@ import (
 )
 
 func TestFileRequired(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name             string
 		path             string
@@ -173,11 +168,6 @@ SUPPORT_END=2024-05-14
 VARIANT="Container Image"`
 
 func TestExtract(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name       string
 		path       string
@@ -198,10 +188,10 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "aaa_base",
-					Version:   "84.87+git20180409.04c9dae-150300.10.3.1",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "aaa_base",
+					Version:  "84.87+git20180409.04c9dae-150300.10.3.1",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "aaa_base",
 						Epoch:        0,
@@ -216,10 +206,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"GPL-2.0+"},
 				},
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "bash",
-					Version:   "4.4-150400.25.22",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "bash",
+					Version:  "4.4-150400.25.22",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "bash",
 						Epoch:        0,
@@ -234,10 +224,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"GPL-3.0-or-later"},
 				},
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "bash-sh",
-					Version:   "4.4-150400.25.22",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "bash-sh",
+					Version:  "4.4-150400.25.22",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "bash-sh",
 						Epoch:        0,
@@ -262,10 +252,10 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "acl",
-					Version:   "2.2.51-15.el7",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "acl",
+					Version:  "2.2.51-15.el7",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "acl",
 						Epoch:        0,
@@ -280,10 +270,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"GPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "audit-libs",
-					Version:   "2.8.5-4.el7",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "audit-libs",
+					Version:  "2.8.5-4.el7",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "audit-libs",
 						Epoch:        0,
@@ -298,10 +288,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"LGPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "basesystem",
-					Version:   "10.0-7.el7.centos",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "basesystem",
+					Version:  "10.0-7.el7.centos",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "basesystem",
 						Epoch:        0,
@@ -359,10 +349,10 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "alternatives",
-					Version:   "1.20-2.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "alternatives",
+					Version:  "1.20-2.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "alternatives",
 						Epoch:        0,
@@ -377,10 +367,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"GPLv2"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "audit-libs",
-					Version:   "3.0.7-103.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "audit-libs",
+					Version:  "3.0.7-103.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "audit-libs",
 						Epoch:        0,
@@ -395,10 +385,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"LGPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "basesystem",
-					Version:   "11-13.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "basesystem",
+					Version:  "11-13.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "basesystem",
 						Epoch:        0,
@@ -424,10 +414,10 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "alternatives",
-					Version:   "1.20-2.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "alternatives",
+					Version:  "1.20-2.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "alternatives",
 						Epoch:        0,
@@ -440,10 +430,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"GPLv2"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "audit-libs",
-					Version:   "3.0.7-103.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "audit-libs",
+					Version:  "3.0.7-103.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "audit-libs",
 						Epoch:        0,
@@ -456,10 +446,10 @@ func TestExtract(t *testing.T) {
 					Licenses: []string{"LGPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "basesystem",
-					Version:   "11-13.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "basesystem",
+					Version:  "11-13.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "basesystem",
 						Epoch:        0,
@@ -489,10 +479,10 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "hello",
-					Version:   "0.0.1-rls",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "hello",
+					Version:  "0.0.1-rls",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "hello",
 						Epoch:        1,
@@ -544,7 +534,7 @@ func TestExtract(t *testing.T) {
 			e.(*rpm.Extractor).Stats = collector
 
 			input := &filesystem.ScanInput{
-				FS:   scalibrfs.DirFS(filepath.Dir(tmpPath)),
+				FS:   fakefs.DirFS(t, filepath.Dir(tmpPath)),
 				Path: filepath.Base(tmpPath),
 				Root: filepath.Dir(tmpPath),
 				Info: info,
@@ -556,11 +546,11 @@ func TestExtract(t *testing.T) {
 
 			// Update location with the temp path.
 			for _, p := range tt.wantPackages {
-				p.Locations = []string{filepath.Base(tmpPath)}
+				p.Location = extractor.LocationFromPath(filepath.Base(tmpPath))
 			}
 
 			pkgs := got.Packages
-			sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].Name < pkgs[j].Name })
+			slices.SortFunc(pkgs, func(a, b *extractor.Package) int { return strings.Compare(a.Name, b.Name) })
 			gotFirst3 := pkgs[:min(len(pkgs), 3)]
 			if diff := cmp.Diff(tt.wantPackages, gotFirst3); diff != "" {
 				t.Errorf("Extract(%s) (-want +got):\n%s", tmpPath, diff)
@@ -588,11 +578,6 @@ func TestExtract(t *testing.T) {
 }
 
 func TestExtract_VirtualFilesystem(t *testing.T) {
-	// supported OSes
-	if runtime.GOOS == "windows" {
-		t.Skipf("Test skipped, OS unsupported: %v", runtime.GOOS)
-	}
-
 	tests := []struct {
 		name       string
 		path       string
@@ -611,10 +596,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			osrelease: fedora38,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "aaa_base",
-					Version:   "84.87+git20180409.04c9dae-150300.10.3.1",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "aaa_base",
+					Version:  "84.87+git20180409.04c9dae-150300.10.3.1",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "aaa_base",
 						Epoch:        0,
@@ -629,10 +614,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"GPL-2.0+"},
 				},
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "bash",
-					Version:   "4.4-150400.25.22",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "bash",
+					Version:  "4.4-150400.25.22",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "bash",
 						Epoch:        0,
@@ -647,10 +632,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"GPL-3.0-or-later"},
 				},
 				{
-					Locations: []string{"testdata/Packages.db"},
-					Name:      "bash-sh",
-					Version:   "4.4-150400.25.22",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages.db"),
+					Name:     "bash-sh",
+					Version:  "4.4-150400.25.22",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "bash-sh",
 						Epoch:        0,
@@ -674,10 +659,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			osrelease: fedora38,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "acl",
-					Version:   "2.2.51-15.el7",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "acl",
+					Version:  "2.2.51-15.el7",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "acl",
 						Epoch:        0,
@@ -692,10 +677,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"GPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "audit-libs",
-					Version:   "2.8.5-4.el7",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "audit-libs",
+					Version:  "2.8.5-4.el7",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "audit-libs",
 						Epoch:        0,
@@ -710,10 +695,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"LGPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/Packages"},
-					Name:      "basesystem",
-					Version:   "10.0-7.el7.centos",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages"),
+					Name:     "basesystem",
+					Version:  "10.0-7.el7.centos",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "basesystem",
 						Epoch:        0,
@@ -737,10 +722,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			osrelease: fedora38,
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "alternatives",
-					Version:   "1.20-2.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "alternatives",
+					Version:  "1.20-2.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "alternatives",
 						Epoch:        0,
@@ -755,10 +740,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"GPLv2"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "audit-libs",
-					Version:   "3.0.7-103.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "audit-libs",
+					Version:  "3.0.7-103.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "audit-libs",
 						Epoch:        0,
@@ -773,10 +758,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 					Licenses: []string{"LGPLv2+"},
 				},
 				{
-					Locations: []string{"testdata/rpmdb.sqlite"},
-					Name:      "basesystem",
-					Version:   "11-13.el9",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/rpmdb.sqlite"),
+					Name:     "basesystem",
+					Version:  "11-13.el9",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "basesystem",
 						Epoch:        0,
@@ -808,10 +793,10 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 
 			wantPackages: []*extractor.Package{
 				{
-					Locations: []string{"testdata/Packages_epoch"},
-					Name:      "hello",
-					Version:   "0.0.1-rls",
-					PURLType:  purl.TypeRPM,
+					Location: extractor.LocationFromPath("testdata/Packages_epoch"),
+					Name:     "hello",
+					Version:  "0.0.1-rls",
+					PURLType: purl.TypeRPM,
 					Metadata: &rpmmeta.Metadata{
 						PackageName:  "hello",
 						Epoch:        1,
@@ -868,7 +853,7 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			}
 
 			input := &filesystem.ScanInput{
-				FS: scalibrfs.DirFS(d), Path: tt.path, Reader: r, Info: info,
+				FS: fakefs.DirFS(t, d), Path: tt.path, Reader: r, Info: info,
 			}
 
 			e, err := rpm.New(&cpb.PluginConfig{})
@@ -881,7 +866,7 @@ func TestExtract_VirtualFilesystem(t *testing.T) {
 			}
 
 			pkgs := got.Packages
-			sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].Name < pkgs[j].Name })
+			slices.SortFunc(pkgs, func(a, b *extractor.Package) int { return strings.Compare(a.Name, b.Name) })
 			gotFirst3 := pkgs[:min(len(pkgs), 3)]
 			if diff := cmp.Diff(tt.wantPackages, gotFirst3); diff != "" {
 				t.Errorf("Extract(%s) (-want +got):\n%s", tt.path, diff)
@@ -947,4 +932,66 @@ func scalibrFilesInTmp(t *testing.T) []string {
 		}
 	}
 	return filenames
+}
+
+func TestExtract_SQLiteReadOnlyDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 0555 does not restrict directory writes on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("chmod 0555 does not restrict root")
+	}
+
+	filesInTmpWant := scalibrFilesInTmp(t)
+
+	root := t.TempDir()
+	rpmDir := filepath.Join(root, "var", "lib", "rpm")
+	if err := os.MkdirAll(rpmDir, 0o755); err != nil {
+		t.Fatalf("os.MkdirAll: %v", err)
+	}
+	dbBytes, err := os.ReadFile("testdata/rpmdb.sqlite")
+	if err != nil {
+		t.Fatalf("os.ReadFile: %v", err)
+	}
+	dbFile := filepath.Join(rpmDir, "rpmdb.sqlite")
+	if err := os.WriteFile(dbFile, dbBytes, 0o444); err != nil {
+		t.Fatalf("os.WriteFile: %v", err)
+	}
+	if err := os.Chmod(rpmDir, 0o555); err != nil {
+		t.Fatalf("os.Chmod(0555): %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(rpmDir, 0o755) })
+
+	relPath := "var/lib/rpm/rpmdb.sqlite"
+	info, err := os.Stat(dbFile)
+	if err != nil {
+		t.Fatalf("os.Stat: %v", err)
+	}
+	r, err := os.Open(dbFile)
+	if err != nil {
+		t.Fatalf("os.Open: %v", err)
+	}
+	defer func() { _ = r.Close() }()
+
+	e, err := rpm.New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("rpm.New: %v", err)
+	}
+	input := &filesystem.ScanInput{
+		FS:     scalibrfs.DirFS(root),
+		Root:   root,
+		Path:   relPath,
+		Info:   info,
+		Reader: r,
+	}
+	got, err := e.Extract(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Extract(%q) on 0555 dir failed: %v", relPath, err)
+	}
+	if len(got.Packages) == 0 {
+		t.Fatalf("Extract(%q) returned 0 packages, want non-empty", relPath)
+	}
+	if diff := cmp.Diff(filesInTmpWant, scalibrFilesInTmp(t), cmpopts.SortSlices(func(a, b string) bool { return a < b })); diff != "" {
+		t.Errorf("temporary files leaked (-want +got):\n%s", diff)
+	}
 }
