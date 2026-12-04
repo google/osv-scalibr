@@ -94,7 +94,10 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 
 	// At go 1.17 and above, the go command adds an indirect requirement for each module that provides any
 	// package imported (even indirectly) by a package or test in the main module or passed as an argument to go get.
-	if goVersion == "" || version.Compare("go"+goVersion, "go1.17") >= 0 {
+	// goVersion is that language version. A missing go directive means 1.16,
+	// and a toolchain line does not change it.
+	// https://go.dev/ref/mod#go-mod-file-go
+	if version.Compare("go"+goVersion, "go1.17") >= 0 {
 		return inventory.Inventory{Packages: slices.Collect(maps.Values(pkgs))}, nil
 	}
 
@@ -179,25 +182,31 @@ func (e Extractor) extractGoMod(input *filesystem.ScanInput) (map[pkgKey]*extrac
 		}
 	}
 
-	goVersion := ""
+	// moduleGoVersion is the language version from the go directive.
+	// A missing directive is go 1.16 (https://go.dev/ref/mod#go-mod-file-go).
+	// Indirect dependencies come from go.sum only below 1.17.
+	// A toolchain line selects the stdlib version and does not change it.
+	moduleGoVersion := "1.16"
+	stdlibVersion := ""
 	stdlibLine := 0
 	if parsedLockfile.Go != nil && parsedLockfile.Go.Version != "" {
-		goVersion = parsedLockfile.Go.Version
+		moduleGoVersion = parsedLockfile.Go.Version
+		stdlibVersion = moduleGoVersion
 		stdlibLine = parsedLockfile.Go.Syntax.Start.Line
 	}
 
-	// Give the toolchain version priority, if present
+	// Give the toolchain version priority for the stdlib package, if present.
 	if parsedLockfile.Toolchain != nil && parsedLockfile.Toolchain.Name != "" {
-		version, _, _ := strings.Cut(parsedLockfile.Toolchain.Name, "-")
-		goVersion = strings.TrimPrefix(version, "go")
+		toolchainVersion, _, _ := strings.Cut(parsedLockfile.Toolchain.Name, "-")
+		stdlibVersion = strings.TrimPrefix(toolchainVersion, "go")
 		stdlibLine = parsedLockfile.Toolchain.Syntax.Start.Line
 	}
 
 	// Add the Go stdlib as an explicit dependency when configured.
-	if e.includeStdlib && goVersion != "" {
+	if e.includeStdlib && stdlibVersion != "" {
 		packages[pkgKey{name: "stdlib"}] = &extractor.Package{
 			Name:     "stdlib",
-			Version:  goVersion,
+			Version:  stdlibVersion,
 			PURLType: purl.TypeGolang,
 			Location: extractor.PackageLocation{
 				Descriptor: &location.Location{
@@ -217,7 +226,7 @@ func (e Extractor) extractGoMod(input *filesystem.ScanInput) (map[pkgKey]*extrac
 		s := pkgKey{name: p.Name, version: p.Version}
 		dedupedPs[s] = p
 	}
-	return dedupedPs, goVersion, nil
+	return dedupedPs, moduleGoVersion, nil
 }
 
 var _ filesystem.Extractor = Extractor{}
