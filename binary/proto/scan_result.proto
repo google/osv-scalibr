@@ -962,6 +962,7 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
+    IBMCloudUserSecretKey ibm_cloud_secret_key = 93;
   }
 
   message GCPSAK {
@@ -1352,6 +1353,19 @@ message SecretData {
     // true
     google.protobuf.Duration expire_time = 1;
     bool never_expires = 2;
+  }
+
+  message IBMCloudUserSecretKey {
+    string key = 1;
+    // Optional enrichment fields populated when available
+    optional IBMCloudUserSecretKeyMetadata ibm_cloud_secret_key_metadata = 2;
+  }
+
+  message IBMCloudUserSecretKeyMetadata {
+    // expire_time is nil if the token doesn't expire, and never_expires becomes true
+    google.protobuf.Timestamp expire_time = 1;
+    bool never_expires = 2;
+
   }
 
   message TelegramBotToken {
