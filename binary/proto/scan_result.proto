@@ -962,6 +962,7 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
+    ClojarsDeployToken clojars_deploy_token = 93;
   }
 
   message GCPSAK {
@@ -987,6 +988,10 @@ message SecretData {
 
   message JWTToken {
     // a generic JWT token
+    string token = 1;
+  }
+
+  message ClojarsDeployToken {
     string token = 1;
   }
 
