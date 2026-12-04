@@ -64,6 +64,7 @@ func TestDetectorsFromName(t *testing.T) {
 				"dockersocket",
 				"misc/ldsopreload",
 				"misc/pammisconfig",
+				"misc/sshhole",
 			},
 		},
 		{

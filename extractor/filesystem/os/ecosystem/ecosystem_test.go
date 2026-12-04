@@ -23,6 +23,7 @@ import (
 	dpkgmeta "github.com/google/osv-scalibr/extractor/filesystem/os/dpkg/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/ecosystem"
 	flatpakmeta "github.com/google/osv-scalibr/extractor/filesystem/os/flatpak/metadata"
+	freebsdmeta "github.com/google/osv-scalibr/extractor/filesystem/os/freebsd/metadata"
 	nixmeta "github.com/google/osv-scalibr/extractor/filesystem/os/nix/metadata"
 	pacmanmeta "github.com/google/osv-scalibr/extractor/filesystem/os/pacman/metadata"
 	portagemeta "github.com/google/osv-scalibr/extractor/filesystem/os/portage/metadata"
@@ -105,6 +106,50 @@ func TestMakeEcosystemAPK(t *testing.T) {
 			},
 			want: "Chainguard",
 		},
+		{
+			desc: "MinimOS",
+			metadata: &apkmeta.Metadata{
+				OSID: "minimos",
+			},
+			want: "MinimOS",
+		},
+		{
+			desc: "MinimOS_version_not_used_as_suffix",
+			metadata: &apkmeta.Metadata{
+				OSID:        "minimos",
+				OSVersionID: "20241031",
+			},
+			want: "MinimOS",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.desc, func(t *testing.T) {
+			got := ecosystem.MakeEcosystem(tt.metadata)
+			if diff := cmp.Diff(tt.want, got.String()); diff != "" {
+				t.Errorf("ecosystem.MakeEcosystem(%v) (-want +got):\n%s", tt.metadata, diff)
+			}
+		})
+	}
+}
+
+func TestMakeEcosystemFreeBSD(t *testing.T) {
+	tests := []struct {
+		desc     string
+		metadata *freebsdmeta.Metadata
+		want     string
+	}{
+		{
+			desc: "with_version",
+			metadata: &freebsdmeta.Metadata{
+				OSVersionID: "14.0",
+			},
+			want: "FreeBSD:14.0",
+		},
+		{
+			desc:     "without_version",
+			metadata: &freebsdmeta.Metadata{},
+			want:     "FreeBSD",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.desc, func(t *testing.T) {
@@ -141,6 +186,21 @@ func TestMakeEcosystemDebian(t *testing.T) {
 				OSVersionID: "12",
 			},
 			want: "Debian:12",
+		},
+		{
+			desc: "Echo",
+			metadata: &dpkgmeta.Metadata{
+				OSID: "echo",
+			},
+			want: "Echo",
+		},
+		{
+			desc: "Echo_version_not_used_as_suffix",
+			metadata: &dpkgmeta.Metadata{
+				OSID:        "echo",
+				OSVersionID: "2.0",
+			},
+			want: "Echo",
 		},
 		{
 			desc: "OS_ID_present_(OpenWrt),_not_valid_ecosystem,_so_ecosystem_should_be_empty",
@@ -272,11 +332,45 @@ func TestEcosystemRPM(t *testing.T) {
 			want: "Red Hat:enterprise_linux:9::baseos",
 		},
 		{
-			desc: "rocky",
+			desc: "rocky_no_version",
 			metadata: &rpmmeta.Metadata{
 				OSID: "rocky",
 			},
 			want: "Rocky Linux",
+		},
+		{
+			desc: "rocky_8",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			// Real VERSION_ID from rockylinux:8 docker image is "8.10" not "8".
+			// OSV.dev RLSA advisories use "Rocky Linux:8" (major only).
+			desc: "rocky_8_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8.10",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			desc: "rocky_9",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9",
+			},
+			want: "Rocky Linux:9",
+		},
+		{
+			desc: "rocky_9_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9.5",
+			},
+			want: "Rocky Linux:9",
 		},
 		{
 			desc: "openEuler_base_version_from_pretty_name",

@@ -16,18 +16,20 @@
 package packagejson
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"deps.dev/util/semver"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/linefinder"
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
-	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/internal/linefinder"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson/metadata"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
@@ -50,18 +52,35 @@ const (
 )
 
 type packageJSON struct {
-	Version      string             `json:"version"`
-	Name         string             `json:"name"`
-	Engines      any                `json:"engines"`
-	Author       *metadata.Person   `json:"author"`
-	Maintainers  []*metadata.Person `json:"maintainers"`
-	Contributors []*metadata.Person `json:"contributors"`
+	Version      string           `json:"version"`
+	Name         string           `json:"name"`
+	Engines      any              `json:"engines"`
+	Author       *metadata.Person `json:"author"`
+	Maintainers  people           `json:"maintainers"`
+	Contributors people           `json:"contributors"`
 	// Not an NPM field but present for VSCode Extension Manifest files.
 	Contributes *struct {
 	} `json:"contributes"`
 	// Not an NPM field but present for Unity package files.
 	Unity        string            `json:"unity"`
 	Dependencies map[string]string `json:"dependencies"`
+}
+
+// people accepts the usual array of package.json people and the string form
+// used by some published packages. Other top-level JSON types remain errors.
+type people []*metadata.Person
+
+func (p *people) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '"' {
+		var parsed metadata.Person
+		if err := parsed.UnmarshalJSON(b); err != nil {
+			return err
+		}
+		*p = people{&parsed}
+		return nil
+	}
+	return json.Unmarshal(b, (*[]*metadata.Person)(p))
 }
 
 // Extractor extracts javascript packages from package.json files.
@@ -138,7 +157,7 @@ func (e Extractor) reportFileRequired(path string, fileSizeBytes int64, result s
 
 // Extract extracts packages from package.json files passed through the scan input.
 func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
-	pkgs, err := parse(input.Path, input.Reader, e.includeDependencies)
+	pkgs, err := e.parse(input.Path, input.Reader)
 	if err != nil {
 		e.reportFileExtracted(input.Path, input.Info, err)
 		return inventory.Inventory{}, fmt.Errorf("packagejson.parse: %w", err)
@@ -164,13 +183,13 @@ func (e Extractor) reportFileExtracted(path string, fileinfo fs.FileInfo, err er
 }
 
 // parse parses a package.json file and returns a list of packages.
-func parse(path string, r io.Reader, includeDependencies bool) ([]*extractor.Package, error) {
+func (e Extractor) parse(path string, r io.Reader) ([]*extractor.Package, error) {
 	content, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
 
-	finder := linefinder.NewJSONLineFinder(string(content))
+	finder := linefinder.NewJSONLineFinder(content)
 
 	var p packageJSON
 	if err := json.Unmarshal(content, &p); err != nil {
@@ -187,7 +206,7 @@ func parse(path string, r io.Reader, includeDependencies bool) ([]*extractor.Pac
 		log.Debugf("package.json file %s is a Visual Studio Code Extension Manifest, not an NPM package", path)
 		return nil, nil
 	}
-	if p.isUnityPackage() {
+	if p.isUnityPackage() || isInUnityPackageDir(path) {
 		log.Debugf("package.json file %s is a Unity package, not an NPM package", path)
 		return nil, nil
 	}
@@ -215,10 +234,11 @@ func parse(path string, r io.Reader, includeDependencies bool) ([]*extractor.Pac
 			Author:       p.Author,
 			Maintainers:  removeEmptyPersons(p.Maintainers),
 			Contributors: removeEmptyPersons(p.Contributors),
+			Dependencies: p.Dependencies,
 		},
 	})
 
-	if includeDependencies {
+	if e.includeDependencies {
 		for name, version := range p.Dependencies {
 			c, err := semver.NPM.ParseConstraint(version)
 			if err != nil {
@@ -282,10 +302,34 @@ func (p packageJSON) isUnityPackage() bool {
 	return p.Unity != ""
 }
 
+// unityPackageDirs are the directories where Unity's package manager keeps
+// installed and built-in packages. npm does not install packages into them.
+var unityPackageDirs = []string{
+	"Library/PackageCache",
+	"PackageManager/BuiltInPackages",
+}
+
+// isInUnityPackageDir returns true if path is the manifest at the root of a
+// package in one of unityPackageDirs, such as
+// Library/PackageCache/com.unity.modules.ai@1.0.0/package.json.
+//
+// Unity's built-in module manifests have no "unity" field, so isUnityPackage
+// misses them. Manifests nested deeper, such as a node_modules folder shipped
+// inside a Unity package, are still treated as npm packages.
+func isInUnityPackageDir(path string) bool {
+	dir := filepath.ToSlash(filepath.Dir(filepath.Dir(path)))
+	for _, d := range unityPackageDirs {
+		if dir == d || strings.HasSuffix(dir, "/"+d) {
+			return true
+		}
+	}
+	return false
+}
+
 func removeEmptyPersons(persons []*metadata.Person) []*metadata.Person {
 	var result []*metadata.Person
 	for _, p := range persons {
-		if p.Name != "" {
+		if p != nil && p.Name != "" {
 			result = append(result, p)
 		}
 	}

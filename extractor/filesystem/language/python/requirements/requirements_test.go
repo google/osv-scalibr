@@ -25,7 +25,6 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/requirements"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
-	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/purl"
@@ -244,17 +243,31 @@ func TestExtract(t *testing.T) {
 					Metadata: &requirements.Metadata{Requirement: "under_score==1.3"},
 				},
 				{
+					Name:     "pkg.dot.name",
+					Version:  "5.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 9),
+					Metadata: &requirements.Metadata{Requirement: "pkg.dot.name==5.0.0"},
+				},
+				{
+					Name:     "combination-._-.also_-._valid",
+					Version:  "3.5",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 10),
+					Metadata: &requirements.Metadata{VersionComparator: ">=", Requirement: "combination-._-.also_-._valid>=3.5"},
+				},
+				{
 					Name:     "yolo",
 					Version:  "1.0",
 					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 9),
+					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 11),
 					Metadata: &requirements.Metadata{VersionComparator: "===", Requirement: "yolo===1.0"},
 				},
 				{
 					Name:     "pkg",
 					Version:  "1.2.3",
 					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 10),
+					Location: extractor.LocationFromPathAndLine("testdata/with_versions.txt", 12),
 					Metadata: &requirements.Metadata{VersionComparator: "<=", Requirement: "pkg<=1.2.3"},
 				},
 			},
@@ -374,6 +387,58 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 		},
 		{
+			name: "quoted-r",
+			path: "testdata/quoted-r.txt",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "pandas",
+					Version:  "2.2.3",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 2}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/other-requirements.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pandas==2.2.3"},
+				},
+				{
+					Name:     "PyCrypto",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "PyCrypto"},
+				},
+				{
+					Name:     "GMPY2",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 2}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "GMPY2"},
+				},
+				{
+					Name:     "SymPy",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 3}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "SymPy"},
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
 			name: "extras",
 			path: "testdata/extras.txt",
 			wantPackages: []*extractor.Package{
@@ -475,7 +540,7 @@ func TestExtract(t *testing.T) {
 				{
 					// foo7==1.0 unexpected_text_before_options_stays_around --hash=sha256:123
 					Name:     "foo7",
-					Version:  "1.0unexpected_text_before_options_stays_around",
+					Version:  "1.0 unexpected_text_before_options_stays_around",
 					PURLType: purl.TypePyPi,
 					Location: extractor.LocationFromPathAndLine("testdata/per_req_options.txt", 13),
 					Metadata: &requirements.Metadata{HashCheckingModeValues: []string{"sha256:123"}, Requirement: "foo7==1.0 unexpected_text_before_options_stays_around"},
@@ -620,7 +685,7 @@ func TestExtract(t *testing.T) {
 			}
 			e.(*requirements.Extractor).Stats = collector
 
-			fsys := scalibrfs.DirFS(".")
+			fsys := fakefs.DirFS(t, fakefs.CopyTestData(t, "."))
 
 			r, err := fsys.Open(tt.path)
 			defer func() {
@@ -637,7 +702,7 @@ func TestExtract(t *testing.T) {
 				t.Fatalf("Stat(): %v", err)
 			}
 
-			input := &filesystem.ScanInput{FS: scalibrfs.DirFS("."), Path: tt.path, Info: info, Reader: r}
+			input := &filesystem.ScanInput{FS: fsys, Path: tt.path, Info: info, Reader: r}
 			got, err := e.Extract(t.Context(), input)
 			if err != nil {
 				t.Fatalf("Extract(%s): %v", tt.path, err)

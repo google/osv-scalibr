@@ -36,6 +36,7 @@ import (
 	"github.com/google/osv-scalibr/detector/misc/dockersocket"
 	"github.com/google/osv-scalibr/detector/misc/ldsopreload"
 	"github.com/google/osv-scalibr/detector/misc/pammisconfig"
+	"github.com/google/osv-scalibr/detector/misc/sshhole"
 	"github.com/google/osv-scalibr/detector/weakcredentials/codeserver"
 	"github.com/google/osv-scalibr/detector/weakcredentials/etcshadow"
 	"github.com/google/osv-scalibr/detector/weakcredentials/filebrowser"
@@ -103,6 +104,7 @@ var Misc = InitMap{
 	dockersocket.Name:   {protoCfg(dockersocket.New)},
 	ldsopreload.Name:    {protoCfg(ldsopreload.New)},
 	pammisconfig.Name:   {protoCfg(pammisconfig.New)},
+	sshhole.Name:        {protoCfg(sshhole.New)},
 }
 
 // CVE for vulnerabilities that have a CVE associated
