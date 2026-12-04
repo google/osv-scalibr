@@ -16,6 +16,7 @@ package ntuple_test
 
 import (
 	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -58,6 +59,11 @@ func mockSecretFromTuple(ms []ntuple.Match) (veles.Secret, bool) {
 // partial tuple converter
 func mockSecretFromPartial(m ntuple.Match) (veles.Secret, bool) {
 	return mockSecret{Value: string(m.Value)}, true
+}
+
+// partial tuple converter that records which Finder produced the match
+func mockSecretFromPartialWithIndex(m ntuple.Match) (veles.Secret, bool) {
+	return mockSecret{Value: strconv.Itoa(m.FinderIndex) + ":" + string(m.Value)}, true
 }
 
 func TestNTupleDetection(t *testing.T) {
@@ -109,6 +115,17 @@ func TestNTupleDetection(t *testing.T) {
 				mockSecret{Value: "a1"},
 			},
 			wantPos: []int{0},
+		},
+		{
+			name:        "partial_keeps_finder_index",
+			input:       "b1 c1",
+			maxDistance: 1000,
+			fromPartial: mockSecretFromPartialWithIndex,
+			want: []veles.Secret{
+				mockSecret{Value: "1:b1"},
+				mockSecret{Value: "2:c1"},
+			},
+			wantPos: []int{0, 3},
 		},
 		{
 			name:        "overlap_resolution",
