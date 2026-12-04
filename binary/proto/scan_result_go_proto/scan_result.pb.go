@@ -6877,6 +6877,7 @@ type SecretData struct {
 	//	*SecretData_HttpBearer
 	//	*SecretData_HttpCsrfToken
 	//	*SecretData_HttpCookie
+	//	*SecretData_QwenPat_
 	Secret        isSecretData_Secret `protobuf_oneof:"secret"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7747,6 +7748,15 @@ func (x *SecretData) GetHttpCookie() *SecretData_HTTPCookie {
 	return nil
 }
 
+func (x *SecretData) GetQwenPat() *SecretData_QwenPat {
+	if x != nil {
+		if x, ok := x.Secret.(*SecretData_QwenPat_); ok {
+			return x.QwenPat
+		}
+	}
+	return nil
+}
+
 type isSecretData_Secret interface {
 	isSecretData_Secret()
 }
@@ -8119,6 +8129,10 @@ type SecretData_HttpCookie struct {
 	HttpCookie *SecretData_HTTPCookie `protobuf:"bytes,92,opt,name=http_cookie,json=httpCookie,proto3,oneof"`
 }
 
+type SecretData_QwenPat_ struct {
+	QwenPat *SecretData_QwenPat `protobuf:"bytes,93,opt,name=qwen_pat,json=qwenPat,proto3,oneof"`
+}
+
 func (*SecretData_Gcpsak) isSecretData_Secret() {}
 
 func (*SecretData_AnthropicWorkspaceApiKey) isSecretData_Secret() {}
@@ -8302,6 +8316,8 @@ func (*SecretData_HttpBearer) isSecretData_Secret() {}
 func (*SecretData_HttpCsrfToken) isSecretData_Secret() {}
 
 func (*SecretData_HttpCookie) isSecretData_Secret() {}
+
+func (*SecretData_QwenPat_) isSecretData_Secret() {}
 
 type SecretStatus struct {
 	state         protoimpl.MessageState        `protogen:"open.v1"`
@@ -14181,6 +14197,50 @@ func (x *SecretData_SquareOAuthApplicationSecret) GetKey() string {
 	return ""
 }
 
+type SecretData_QwenPat struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pat           string                 `protobuf:"bytes,1,opt,name=pat,proto3" json:"pat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretData_QwenPat) Reset() {
+	*x = SecretData_QwenPat{}
+	mi := &file_proto_scan_result_proto_msgTypes[185]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretData_QwenPat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretData_QwenPat) ProtoMessage() {}
+
+func (x *SecretData_QwenPat) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_scan_result_proto_msgTypes[185]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretData_QwenPat.ProtoReflect.Descriptor instead.
+func (*SecretData_QwenPat) Descriptor() ([]byte, []int) {
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{71, 93}
+}
+
+func (x *SecretData_QwenPat) GetPat() string {
+	if x != nil {
+		return x.Pat
+	}
+	return ""
+}
+
 var File_proto_scan_result_proto protoreflect.FileDescriptor
 
 const file_proto_scan_result_proto_rawDesc = "" +
@@ -14740,7 +14800,7 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x06secret\x18\x01 \x01(\v2\x13.scalibr.SecretDataR\x06secret\x12-\n" +
 	"\x06status\x18\x02 \x01(\v2\x15.scalibr.SecretStatusR\x06status\x129\n" +
 	"\tlocations\x18\x03 \x03(\v2\x17.scalibr.LocationLegacyB\x02\x18\x01R\tlocations\x12-\n" +
-	"\blocation\x18\x04 \x01(\v2\x11.scalibr.LocationR\blocation\"\x8dv\n" +
+	"\blocation\x18\x04 \x01(\v2\x11.scalibr.LocationR\blocation\"\xe4v\n" +
 	"\n" +
 	"SecretData\x124\n" +
 	"\x06gcpsak\x18\x01 \x01(\v2\x1a.scalibr.SecretData.GCPSAKH\x00R\x06gcpsak\x12m\n" +
@@ -14847,7 +14907,8 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"httpBearer\x12K\n" +
 	"\x0fhttp_csrf_token\x18[ \x01(\v2!.scalibr.SecretData.HTTPCSRFTokenH\x00R\rhttpCsrfToken\x12A\n" +
 	"\vhttp_cookie\x18\\ \x01(\v2\x1e.scalibr.SecretData.HTTPCookieH\x00R\n" +
-	"httpCookie\x1a\xb0\x03\n" +
+	"httpCookie\x128\n" +
+	"\bqwen_pat\x18] \x01(\v2\x1b.scalibr.SecretData.QwenPatH\x00R\aqwenPat\x1a\xb0\x03\n" +
 	"\x06GCPSAK\x12$\n" +
 	"\x0eprivate_key_id\x18\x01 \x01(\tR\fprivateKeyId\x12!\n" +
 	"\fclient_email\x18\x02 \x01(\tR\vclientEmail\x12\x1c\n" +
@@ -15121,7 +15182,9 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x1a@\n" +
 	"\x1cSquareOAuthApplicationSecret\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
-	"\x03key\x18\x02 \x01(\tR\x03keyB\b\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x1a\x1b\n" +
+	"\aQwenPat\x12\x10\n" +
+	"\x03pat\x18\x01 \x01(\tR\x03patB\b\n" +
 	"\x06secret\"\xf8\x01\n" +
 	"\fSecretStatus\x12>\n" +
 	"\x06status\x18\x01 \x01(\x0e2&.scalibr.SecretStatus.SecretStatusEnumR\x06status\x12=\n" +
@@ -15832,6 +15895,7 @@ func file_proto_scan_result_proto_init() {
 		(*SecretData_HttpBearer)(nil),
 		(*SecretData_HttpCsrfToken)(nil),
 		(*SecretData_HttpCookie)(nil),
+		(*SecretData_QwenPat_)(nil),
 	}
 	file_proto_scan_result_proto_msgTypes[75].OneofWrappers = []any{
 		(*LocationLegacy_Filepath)(nil),
