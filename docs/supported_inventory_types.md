@@ -14,8 +14,8 @@ Plugins are grouped into the following categories:
 
 > [!TIP]
 > Learn how to contribute new plugins by reading the documentation
-> for [new extractors](/docs/new_extractor.md.md),
-> [new detectors](/docs/new_detector),
+> for [new extractors](/docs/new_extractor.md),
+> [new detectors](/docs/new_detector.md),
 > and [new enrichers](/docs/new_enricher.md).
 
 The following sections list all available plugins.
@@ -73,9 +73,11 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | Microsoft Build Engine (MSBuild) project files    | `dotnet/csproj`                      |
 |            | project.assets.json                               | `dotnet/projectassetsjson`           |
 | C++        | Conan packages                                    | `cpp/conanlock`                      |
+| Clojure    | project.clj (Leiningen)                           | `clojure/projectclj`                 |
 | Dart       | package_config.json                               | `dart/packageconfig`                 |
 | Dart       | pubspec.lock                                      | `dart/pubspec`                       |
 | Erlang     | mix.lock                                          | `erlang/mixlock`                     |
+|            | rebar.lock                                        | `erlang/rebarlock`                   |
 | Elixir     | mix.lock                                          | `elixir/mixlock`                     |
 | Gleam      | gleam.toml                                        | `gleam/gleamtoml`                    |
 | Go         | Go binaries                                       | `go/binary`                          |
@@ -93,6 +95,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Javascript | Installed NPM packages (package.json)             | `javascript/packagejson`             |
 |            | package-lock.json, npm-shrinkwrap.json            | `javascript/packagelockjson`         |
 |            | yarn.lock                                         | `javascript/yarnlock`                |
+|            | Yarn Plug'n'Play (.pnp.cjs, .pnp.data.json)       | `javascript/yarnpnp`                 |
 |            | pnpm-lock.yaml                                    | `javascript/pnpmlock`                |
 |            | bun.lock                                          | `javascript/bunlock`                 |
 |            | deno.json                                         | `javascript/denojson`                |
@@ -110,6 +113,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | Pipfile.lock                                      | `python/pipfilelock`                 |
 |            | pdm.lock                                          | `python/pdmlock`                     |
 |            | Conda packages                                    | `python/condameta`                   |
+|            | Conda environment.yml                             | `python/condaenv`                    |
 |            | setup.py                                          | `python/setup`                       |
 |            | setup.cfg                                         | `python/setupcfg`                    |
 |            | uv.lock                                           | `python/uvlock`                      |
@@ -129,13 +133,14 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Perl       | Perl CPAN packages                                | `perl/cpan`                          |
 | Zig        | Zig build.zig.zon packages                        | `zig/buildzigzon`                    |
 
-### Language runtime managers
+### Runtime managers
 
-| runtime | Details        | Extractor Plugin(s) |
-| ------- | -------------- | ------------------- |
-| asdf    | .tool-versions | `runtime/asdf`      |
-| mise    | mise.toml      | `runtime/mise`      |
-| nvm     | .nvmrc         | `runtime/nvm`       |
+| Manager     | Details        | Extractor Plugin(s)   |
+| ----------- | -------------- | --------------------- |
+| asdf        | .tool-versions | `runtime/asdf`        |
+| mise        | mise.toml      | `runtime/mise`        |
+| nodeversion | .node-version  | `runtime/nodeversion` |
+| nvm         | .nvmrc         | `runtime/nvm`         |
 
 ### Secrets
 
@@ -239,6 +244,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 ### Sensitive information
 | Type                                           | Extractor Plugin                       |
 | ---------------------------------------------- | -------------------------------------- |
+| Credit Card Number                             | `sensitiveinformation/creditcard`      |
 | International Bank Account Number              | `sensitiveinformation/iban`            |
 | US Adoption Taxpayer Identification Number     | `sensitiveinformation/atin`            |
 | US Individual Taxpayer Identification Number   | `secrets/itin`                         |
@@ -305,6 +311,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Checks for default credentials in File Browser.                              | `weakcredentials/filebrowser`            |
 | Checks for weak passwords for local Windows accounts.                        | `weakcredentials/winlocal`               |
 | Detects PAM misconfigurations that allow authentication bypass. (Linux-only) | `misc/pammisconfig`                      |
+| Detects CVE-2026-123158 OpenSSH + musl pre-authentication password bypass.   | `misc/sshhole`                           |
 
 ## Annotators
 

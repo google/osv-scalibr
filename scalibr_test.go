@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -1318,4 +1319,83 @@ func (a *containerMetaRecorder) Annotate(_ context.Context, _ *annotator.ScanInp
 		a.GotLayer = append(a.GotLayer, pkg.LayerMetadata)
 	}
 	return nil
+}
+
+type closeTrackingFS struct {
+	scalibrfs.FS
+
+	closeCount int
+}
+
+func (c *closeTrackingFS) Close() error {
+	c.closeCount++
+	if closer, ok := c.FS.(io.Closer); ok {
+		return closer.Close()
+	}
+	return nil
+}
+
+func TestScan_ClosesScanRoots(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		dir := t.TempDir()
+		tracked := &closeTrackingFS{FS: scalibrfs.DirFS(dir)}
+		cfg := &scalibr.ScanConfig{
+			ScanRoots: []*scalibrfs.ScanRoot{{FS: tracked, Path: dir}},
+		}
+		res := scalibr.New().Scan(t.Context(), cfg)
+		if res.Status.Status != plugin.ScanStatusSucceeded {
+			t.Fatalf("Scan failed: %s", res.Status.FailureReason)
+		}
+		if tracked.closeCount != 1 {
+			t.Errorf("Scan closeCount = %d, want 1", tracked.closeCount)
+		}
+	})
+
+	t.Run("early_validation_error", func(t *testing.T) {
+		dir1 := t.TempDir()
+		dir2 := t.TempDir()
+		tracked1 := &closeTrackingFS{FS: scalibrfs.DirFS(dir1)}
+		tracked2 := &closeTrackingFS{FS: scalibrfs.DirFS(dir2)}
+		cfg := &scalibr.ScanConfig{
+			ScanRoots: []*scalibrfs.ScanRoot{
+				{FS: tracked1, Path: dir1},
+				{FS: tracked2, Path: dir2},
+			},
+			PathsToExtract: []string{"file.txt"},
+		}
+		res := scalibr.New().Scan(t.Context(), cfg)
+		if res.Status.Status != plugin.ScanStatusFailed {
+			t.Fatalf("Scan status = %v, want %v", res.Status.Status, plugin.ScanStatusFailed)
+		}
+		if tracked1.closeCount != 1 || tracked2.closeCount != 1 {
+			t.Errorf("Scan closeCounts = (%d, %d), want (1, 1)", tracked1.closeCount, tracked2.closeCount)
+		}
+	})
+
+	t.Run("confined_scan_roots", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "confined")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := &scalibr.ScanConfig{
+			Plugins: []plugin.Plugin{
+				fe.New("test/ext", 1, []string{"file.txt"}, map[string]fe.NamesErr{"file.txt": {Names: []string{"pkg"}}}),
+			},
+			ScanRoots: scalibrfs.ConfinedScanRoots(dir),
+		}
+		res := scalibr.New().Scan(t.Context(), cfg)
+		if res.Status.Status != plugin.ScanStatusSucceeded {
+			t.Fatalf("Scan failed: %s", res.Status.FailureReason)
+		}
+		if len(res.Inventory.Packages) != 1 {
+			t.Fatalf("Scan got %d packages, want 1", len(res.Inventory.Packages))
+		}
+		// ConfinedDirFS's os.Root handle must be closed by Scan so dir can be deleted on all OSes.
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatalf("os.RemoveAll(%q) after Scan(): %v", dir, err)
+		}
+	})
 }

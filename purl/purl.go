@@ -113,9 +113,13 @@ const (
 	TypeGooget = "googet"
 	// TypeWordpress is pkg:wordpress purl
 	TypeWordpress = "wordpress"
-	// TypeAsdf is pkg:asdf purl
+	// TypeAsdf is a pkg:asdf purl.
+	//
+	// Deprecated: Use TypeGeneric instead.
 	TypeAsdf = "asdf"
-	// TypeMise is pkg:mise purl
+	// TypeMise is a pkg:mise purl.
+	//
+	// Deprecated: Use TypeGeneric instead.
 	TypeMise = "mise"
 	// TypeMacports is pkg:macports purl
 	TypeMacports = "macports"
@@ -272,6 +276,7 @@ const (
 	SourceRPM           = "sourcerpm"
 	BuildNumber         = "buildnumber"
 	PackageDependencies = "packagedependencies"
-	Classifier          = "classifier" // Maven specific qualifier
-	Type                = "type"       // Maven specific qualifier
+	Classifier          = "classifier"   // Maven specific qualifier
+	Type                = "type"         // Maven specific qualifier
+	ReplacePath         = "replace_path" // Go specific qualifier
 )
