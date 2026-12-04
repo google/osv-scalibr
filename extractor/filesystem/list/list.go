@@ -32,6 +32,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vdi"
 	"github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vmdk"
 	"github.com/google/osv-scalibr/extractor/filesystem/ffa/unknownbinariesextr"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/clojure/projectclj"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/cpp/conanlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dart/packageconfig"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dart/pubspec"
@@ -46,6 +47,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/projectassetsjson"
 	elixir "github.com/google/osv-scalibr/extractor/filesystem/language/elixir/mixlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/erlang/mixlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/erlang/rebarlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/gleam/gleamtoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gobinary"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gomod"
@@ -68,6 +70,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/vsix"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnpnp"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/manifesttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/projecttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/lua/luarocks"
@@ -75,6 +78,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/ocaml/opam"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/perl/cpan"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/php/composerlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/python/condaenv"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/condameta"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/ipythoninstall"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/pdmlock"
@@ -199,6 +203,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/urlcreds"
 	"github.com/google/osv-scalibr/veles/secrets/vapid"
 	"github.com/google/osv-scalibr/veles/sensitiveinformation/atin"
+	"github.com/google/osv-scalibr/veles/sensitiveinformation/creditcard"
 	"github.com/google/osv-scalibr/veles/sensitiveinformation/iban"
 	"github.com/google/osv-scalibr/veles/sensitiveinformation/itin"
 	"github.com/google/osv-scalibr/veles/sensitiveinformation/ssn"
@@ -256,6 +261,7 @@ var (
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
+		yarnpnp.Name:      {protoCfg(yarnpnp.New)},
 		packagejson.Name:  {protoCfg(packagejson.New)},
 		denojson.Name:     {protoCfg(denojson.New)},
 		electronasar.Name: {protoCfg(electronasar.New)},
@@ -271,6 +277,7 @@ var (
 		poetrylock.Name:     {protoCfg(poetrylock.New)},
 		pylock.Name:         {protoCfg(pylock.New)},
 		condameta.Name:      {protoCfg(condameta.New)},
+		condaenv.Name:       {protoCfg(condaenv.New)},
 		ipythoninstall.Name: {protoCfg(ipythoninstall.New)},
 		uvlock.Name:         {protoCfg(uvlock.New)},
 		pyprojecttoml.Name:  {protoCfg(pyprojecttoml.New)},
@@ -295,8 +302,13 @@ var (
 		packageconfig.Name: {protoCfg(packageconfig.New)},
 		pubspec.Name:       {protoCfg(pubspec.New)},
 	}
+	// ClojureSource extractors for Clojure.
+	ClojureSource = InitMap{projectclj.Name: {protoCfg(projectclj.New)}}
 	// ErlangSource extractors for Erlang.
-	ErlangSource = InitMap{mixlock.Name: {protoCfg(mixlock.New)}}
+	ErlangSource = InitMap{
+		mixlock.Name:   {protoCfg(mixlock.New)},
+		rebarlock.Name: {protoCfg(rebarlock.New)},
+	}
 	// GleamSource extractors for Gleam.
 	GleamSource = InitMap{gleamtoml.Name: {protoCfg(gleamtoml.New)}}
 	// NimSource extractors for Nim.
@@ -521,6 +533,7 @@ var (
 	})
 
 	SensitiveInformationDetectors = initMapFromVelesPlugins([]velesPlugin{
+		{creditcard.NewDetector(), "sensitiveinformation/creditcard", 0},
 		{atin.NewDetector(), "sensitiveinformation/atin", 0},
 		{iban.NewDetector(), "sensitiveinformation/iban", 0},
 		{itin.NewDetector(), "secrets/itin", 0},
@@ -578,6 +591,7 @@ var (
 		PythonSource,
 		GoSource,
 		DartSource,
+		ClojureSource,
 		ErlangSource,
 		ElixirSource,
 		GleamSource,
@@ -645,6 +659,7 @@ var (
 		"python":     vals(concat(PythonSource, PythonArtifact)),
 		"go":         vals(concat(GoSource, GoArtifact)),
 		"dart":       vals(DartSource),
+		"clojure":    vals(ClojureSource),
 		"erlang":     vals(ErlangSource),
 		"gleam":      vals(GleamSource),
 		"lua":        vals(LuaSource),

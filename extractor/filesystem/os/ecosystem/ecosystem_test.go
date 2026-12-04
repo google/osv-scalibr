@@ -188,6 +188,21 @@ func TestMakeEcosystemDebian(t *testing.T) {
 			want: "Debian:12",
 		},
 		{
+			desc: "Echo",
+			metadata: &dpkgmeta.Metadata{
+				OSID: "echo",
+			},
+			want: "Echo",
+		},
+		{
+			desc: "Echo_version_not_used_as_suffix",
+			metadata: &dpkgmeta.Metadata{
+				OSID:        "echo",
+				OSVersionID: "2.0",
+			},
+			want: "Echo",
+		},
+		{
 			desc: "OS_ID_present_(OpenWrt),_not_valid_ecosystem,_so_ecosystem_should_be_empty",
 			metadata: &dpkgmeta.Metadata{
 				OSID: "openwrt",
@@ -317,11 +332,45 @@ func TestEcosystemRPM(t *testing.T) {
 			want: "Red Hat:enterprise_linux:9::baseos",
 		},
 		{
-			desc: "rocky",
+			desc: "rocky_no_version",
 			metadata: &rpmmeta.Metadata{
 				OSID: "rocky",
 			},
 			want: "Rocky Linux",
+		},
+		{
+			desc: "rocky_8",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			// Real VERSION_ID from rockylinux:8 docker image is "8.10" not "8".
+			// OSV.dev RLSA advisories use "Rocky Linux:8" (major only).
+			desc: "rocky_8_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8.10",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			desc: "rocky_9",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9",
+			},
+			want: "Rocky Linux:9",
+		},
+		{
+			desc: "rocky_9_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9.5",
+			},
+			want: "Rocky Linux:9",
 		},
 		{
 			desc: "openEuler_base_version_from_pretty_name",
