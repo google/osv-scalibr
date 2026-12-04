@@ -199,6 +199,14 @@ func ecosystemEncodesEpoch(ecosystem string) bool {
 }
 
 func version(pkg *extractor.Package, name string, eco osvecosystem.Parsed) string {
+	// "UNKNOWN" is unspecified, same as an empty version. Leaving the
+	// literal in place makes OSV match it inside affected ranges
+	// (google/osv-scalibr#2570). Callers that skip empty versions then
+	// do not query it.
+	if IsUnknownVersion(pkg.Version) {
+		return ""
+	}
+
 	// Assume Go stdlib patch version as the latest version
 	//
 	// This is done because go1.20 and earlier do not support patch
@@ -228,6 +236,14 @@ func commit(pkg *extractor.Package) string {
 		return pkg.SourceCode.Commit
 	}
 	return ""
+}
+
+// IsUnknownVersion reports whether version is the missing-version
+// placeholder "UNKNOWN". Producers such as Syft write that stub into
+// CycloneDX components when they cannot determine a package version.
+// It is not an installed release.
+func IsUnknownVersion(version string) bool {
+	return version == "UNKNOWN"
 }
 
 // IsLocal checks if a package is marked as locally-installed or developed

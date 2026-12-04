@@ -83,7 +83,14 @@ func TestEnrich(t *testing.T) {
 				Source: jsmeta.Local,
 			},
 		}
-		dpkgSrcPkg = &extractor.Package{
+		// CycloneDX / Syft missing-version placeholder. The fake client has
+		// advisories for the literal version so a regression that queries it
+		// fails.
+		unknownNpmPkg = &extractor.Package{Name: "jsonwebtoken", Version: "UNKNOWN", PURLType: purl.TypeNPM}
+		emptyNpmPkg   = &extractor.Package{Name: "jsonwebtoken", Version: "", PURLType: purl.TypeNPM}
+		vulnNpmPkg    = &extractor.Package{Name: "jsonwebtoken", Version: "8.5.1", PURLType: purl.TypeNPM}
+		fixedNpmPkg   = &extractor.Package{Name: "jsonwebtoken", Version: "9.0.2", PURLType: purl.TypeNPM}
+		dpkgSrcPkg    = &extractor.Package{
 			Name:     "bash",
 			Version:  "5.1-6",
 			PURLType: purl.TypeDebian,
@@ -463,6 +470,8 @@ func TestEnrich(t *testing.T) {
 			}),
 		}
 		goStdlibVuln        = osvpb.Vulnerability{Id: "GO-STDLIB-VULN"}
+		jwtUnknownVuln      = osvpb.Vulnerability{Id: "GHSA-UNKNOWN-PLACEHOLDER"}
+		jwtVulnerableVuln   = osvpb.Vulnerability{Id: "GHSA-JWT-VULNERABLE"}
 		gitVuln             = osvpb.Vulnerability{Id: "GIT-VULN"}
 		gitCommitVuln       = osvpb.Vulnerability{Id: "GIT-COMMIT-VULN"}
 		dpkgSrcVuln         = osvpb.Vulnerability{Id: "DPKG-SRC-VULN"}
@@ -477,6 +486,8 @@ func TestEnrich(t *testing.T) {
 		fmt.Sprintf("%s:%s:", jsPkg.Name, jsPkg.Version): {&jsVuln1, &jsVuln2},
 		fmt.Sprintf("%s:%s:", pyPkg.Name, pyPkg.Version): {&pyPkgSameVulnAsFzf},
 		"stdlib:1.18.99:":                            {&goStdlibVuln},
+		"jsonwebtoken:UNKNOWN:":                      {&jwtUnknownVuln},
+		"jsonwebtoken:8.5.1:":                        {&jwtVulnerableVuln},
 		"github.com/some/repo:1.0.0:":                {&gitVuln},
 		"::68593b1bb80b302c2e552685dc8a029797ec832e": {&gitCommitVuln},
 		"bash-source:5.1-6:":                         {&dpkgSrcVuln},
@@ -655,6 +666,28 @@ func TestEnrich(t *testing.T) {
 		{
 			name:             "local_npm_package_skipped",
 			packages:         []*extractor.Package{localNpmPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:             "npm_UNKNOWN_version_not_matched",
+			packages:         []*extractor.Package{unknownNpmPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:             "npm_empty_version_not_matched",
+			packages:         []*extractor.Package{emptyNpmPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:     "npm_vulnerable_version_still_matched",
+			packages: []*extractor.Package{vulnNpmPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &jwtVulnerableVuln, Package: vulnNpmPkg, Plugins: []string{osvdev.Name}},
+			},
+		},
+		{
+			name:             "npm_fixed_version_not_matched",
+			packages:         []*extractor.Package{fixedNpmPkg},
 			wantPackageVulns: []*inventory.PackageVuln{},
 		},
 	}
