@@ -21,16 +21,16 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/linefinder"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denohelper"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
-	sitter "github.com/smacker/go-tree-sitter"
-	"github.com/smacker/go-tree-sitter/typescript/typescript"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
@@ -40,14 +40,22 @@ const (
 	Name = "javascript/denotssource"
 )
 
-// TypeScript file extensions to be processed
-var tsExtensions = map[string]bool{
-	".ts":   true,
-	".tsx":  true,
-	".mts":  true,
-	".cts":  true,
-	".d.ts": true,
-}
+var (
+	// TypeScript file extensions to be processed
+	tsExtensions = map[string]bool{
+		".ts":   true,
+		".tsx":  true,
+		".mts":  true,
+		".cts":  true,
+		".d.ts": true,
+	}
+
+	// Regexps for typescript import statements that capture imported package name.
+	// e.g. import {debounce} from "https://unpkg.com/lodash-es@4.17.21/lodash.js";
+	importRe = regexp.MustCompile(`\bimport\s*.*\s*from\s*"(.*)"`)
+	// e.g. await import("https://unpkg.com/lodash-es@4.17.22/lodash.js");
+	dynamicImportRe = regexp.MustCompile(`\bimport\(\s*"(.*)"\s*\)`)
+)
 
 // Extractor extracts Deno dependencies from TypeScript source files.
 type Extractor struct {
@@ -113,9 +121,6 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 		return inventory.Inventory{},
 			fmt.Errorf("error during parsing the typescript file: %w", err)
 	}
-	for _, p := range pkgs {
-		p.Locations = []string{inputPath}
-	}
 
 	return inventory.Inventory{Packages: pkgs}, nil
 }
@@ -148,14 +153,15 @@ func parseTypeScriptFile(ctx context.Context, inputPath string, reader io.Reader
 		log.Debugf("TypeScript file %s read failed: %v", inputPath, err)
 		return nil, fmt.Errorf("failed to read TypeScript file: %w", err)
 	}
-	pkgsStr, err := findImportPathsWithQuery(ctx, content)
+	importPaths, err := findImportPaths(ctx, content)
 	if err != nil {
 		return nil, err
 	}
 	var pkgs []*extractor.Package
-	for _, specifier := range pkgsStr {
-		pkg := denohelper.ParseImportSpecifier(specifier)
+	for _, ip := range importPaths {
+		pkg := denohelper.ParseImportSpecifier(ip.specifier)
 		if pkg != nil {
+			pkg.Location = extractor.LocationFromPathAndLine(inputPath, ip.line)
 			pkgs = append(pkgs, pkg)
 		}
 	}
@@ -164,52 +170,41 @@ func parseTypeScriptFile(ctx context.Context, inputPath string, reader io.Reader
 	return pkgs, nil
 }
 
-// findImportPathsWithQuery uses tree-sitter to find import paths in TypeScript source code.
-//
-// returns a slice of import paths found in the source code.
-func findImportPathsWithQuery(ctx context.Context, source []byte) ([]string, error) {
-	q, err := sitter.NewQuery([]byte(`
-		(import_statement source: (string) @import-source)
-		(call_expression function: (import) arguments: (arguments (string) @dynamic-import))
-	`), typescript.GetLanguage())
-	if err != nil {
-		return nil, fmt.Errorf("error while creating query for tree sitter: %w", err)
-	}
+// importPath represents a matched import and its line number.
+type importPath struct {
+	// specifier is the raw import specifier (e.g. "npm:cowsay@1.6.0").
+	specifier string
+	// line is the line number where this import was found.
+	line int
+}
 
-	// Parse the source
-	parser := sitter.NewParser()
-	parser.SetLanguage(typescript.GetLanguage())
+// findImportPaths uses regexps to find import paths in TypeScript source code.
+func findImportPaths(ctx context.Context, source []byte) ([]importPath, error) {
+	var results []importPath
+	finder := linefinder.NewOffsetFinder(source)
 
-	tree, err := parser.ParseCtx(context.WithoutCancel(ctx), nil, source)
-	if err != nil {
-		return nil, fmt.Errorf("error while parsing with tree sitter: %w", err)
-	}
-
-	// Create a query cursor
-	qc := sitter.NewQueryCursor()
-	qc.Exec(q, tree.RootNode())
-
-	// Iterate through matches
-	var packages []string
-	for {
-		// Return if canceled or exceeding the deadline.
-		if err := ctx.Err(); err != nil {
-			return packages, fmt.Errorf("tree-sitter halted due to context error: %w", err)
-		}
-		m, ok := qc.NextMatch()
-		if !ok {
-			break
-		}
-		// Process captures
-		for _, c := range m.Captures {
-			capturedText := c.Node.Content(source)
-			// Remove quotes from the string
-			if len(capturedText) >= 2 && (capturedText[0] == '"' || capturedText[0] == '\'') {
-				capturedText = capturedText[1 : len(capturedText)-1]
+	for _, re := range []*regexp.Regexp{importRe, dynamicImportRe} {
+		// Use FindAllSubmatchIndex to get [start, end, sub_start, sub_end]
+		//
+		// Example index mapping for: `import { cowsay } from "npm:cowsay@1.6.0";`
+		// - match[0] = 0, match[1] = 42 (entire statement bounds)
+		// - match[2] = 25, match[3] = 41 (specifier "npm:cowsay@1.6.0" bounds)
+		matches := re.FindAllSubmatchIndex(source, -1)
+		for _, match := range matches {
+			if err := ctx.Err(); err != nil {
+				return results, err
 			}
-			packages = append(packages, capturedText)
+			if len(match) < 4 {
+				continue
+			}
+			// match[2] and match[3] are the start and end byte offsets of the first capturing group (the import specifier).
+			specifier := string(source[match[2]:match[3]])
+			results = append(results, importPath{
+				specifier: specifier,
+				// match[0] is the start byte offset of the entire match (the "import" statement).
+				line: finder.LineOfOffset(match[0]),
+			})
 		}
 	}
-
-	return packages, nil
+	return results, nil
 }

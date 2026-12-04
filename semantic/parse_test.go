@@ -33,6 +33,8 @@ var ecosystems = []string{
 	"CRAN",
 	"crates.io",
 	"Debian",
+	"Docker Hardened Images",
+	"Echo",
 	"GHC",
 	"Go",
 	"Hex",
@@ -77,6 +79,21 @@ func TestParse_EcosystemWithSuffix(t *testing.T) {
 
 		if errors.Is(err, semantic.ErrUnsupportedEcosystem) {
 			t.Errorf("'%s' is not a supported ecosystem", ecosystem)
+		}
+	}
+}
+
+func TestParse_UnsupportedEcosystem(t *testing.T) {
+	ecosystems := []string{
+		"<unknown>",
+		"Echo:",
+		"Echo:unknown",
+		"Echo:Go",
+	}
+	for _, ecosystem := range ecosystems {
+		_, err := semantic.Parse("1.0.0", ecosystem)
+		if !errors.Is(err, semantic.ErrUnsupportedEcosystem) {
+			t.Errorf("Parse(%q, %q) got error %v, want %v", "1.0.0", ecosystem, err, semantic.ErrUnsupportedEcosystem)
 		}
 	}
 }

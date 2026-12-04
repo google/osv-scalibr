@@ -35,6 +35,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/internal"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/stats"
@@ -102,7 +103,7 @@ type Config struct {
 	// Optional: If the regex matches a directory, it will be skipped.
 	SkipDirRegex *regexp.Regexp
 	// Optional: If the regex matches a glob, it will be skipped.
-	SkipDirGlob glob.Glob
+	SkipDirGlob *glob.Pattern
 	// Optional: Skip files declared in .gitignore files in source repos.
 	UseGitignore bool
 	// Optional: stats allows to enter a metric hook. If left nil, no metrics will be recorded.
@@ -112,7 +113,7 @@ type Config struct {
 	// Optional: Limit for visited inodes. If 0, no limit is applied.
 	MaxInodes int
 	// Optional: Files larger than this size in bytes are skipped. If 0, no limit is applied.
-	MaxFileSize int
+	MaxFileSize int64
 	// Optional: If true, print a detailed analysis of the duration of each extractor.
 	PrintDurationAnalysis bool
 	// Optional: If true, fail the scan if any permission errors are encountered.
@@ -148,6 +149,9 @@ func Run(ctx context.Context, config *Config) (inventory.Inventory, []*plugin.St
 		}
 
 		for _, p := range newInv.Packages {
+			// We unconditionally set ScanRoot to the top-level scan root.
+			// This preserves the behavior where packages from embedded filesystems
+			// are also attributed to the top-level scan root.
 			p.ScanRoot = config.ScanRoots[i].Path
 		}
 
@@ -200,13 +204,34 @@ func runOnScanRoot(ctx context.Context, config *Config, scanRoot *scalibrfs.Scan
 			Path: "", // Virtual filesystem
 		}
 
-		// Reuse the existing config, updating only necessary fields
-		config.ScanRoots = []*scalibrfs.ScanRoot{newScanRoot}
+		// Create a copy of the config to avoid side effects.
+		recConfig := *config
+		recConfig.ScanRoots = []*scalibrfs.ScanRoot{newScanRoot}
 		// Clear PathsToExtract to scan entire mounted filesystem
-		config.PathsToExtract = []string{}
+		recConfig.PathsToExtract = []string{}
+
+		// Filter out extractors that require a running system.
+		// Note: If users explicitly specify extractors for a given path through ExtractorOverride we leave that unmodified.
+		var filteredExtractors []Extractor
+		for _, ex := range config.Extractors {
+			if !ex.Requirements().RunningSystem {
+				filteredExtractors = append(filteredExtractors, ex)
+			}
+		}
+		recConfig.Extractors = filteredExtractors
 
 		// Run extractors on the mounted filesystem using Run
-		mountedInv, mountedStatus, err := Run(ctx, config)
+		mountedInv, mountedStatus, err := Run(ctx, &recConfig)
+		// Collect temporary directories and raw files after traversal for removal,
+		// and close the mounted filesystem so open directory handles are released.
+		if c, ok := mountedFS.(common.CloserWithTmpPaths); ok {
+			embeddedFS.TempPaths = c.TempPaths()
+		}
+		if c, ok := mountedFS.(io.Closer); ok {
+			if closeErr := c.Close(); closeErr != nil {
+				log.Warnf("Failed to close mounted filesystem %s: %v", embeddedFS.Path, closeErr)
+			}
+		}
 		if err != nil {
 			status = append(status, &plugin.Status{
 				Name:    "EmbeddedFS",
@@ -219,22 +244,16 @@ func runOnScanRoot(ctx context.Context, config *Config, scanRoot *scalibrfs.Scan
 			continue
 		}
 
-		// Prepend embeddedFS.Path to Locations for all packages in mountedInv
+		// Prepend embeddedFS.Path to Locations for all packages in mountedInv.
 		for _, pkg := range mountedInv.Packages {
-			updatedLocations := make([]string, len(pkg.Locations))
-			for i, loc := range pkg.Locations {
-				updatedLocations[i] = fmt.Sprintf("%s:%s", embeddedFS.Path, loc)
+			prependEmbeddedFSPath(pkg.Location.Descriptor, embeddedFS)
+			for _, r := range pkg.Location.Related {
+				prependEmbeddedFSPath(&r, embeddedFS)
 			}
-			pkg.Locations = updatedLocations
 		}
 
 		additionalInv.Append(mountedInv)
 		status = plugin.DedupeStatuses(slices.Concat(status, mountedStatus))
-
-		// Collect temporary directories and raw files after traversal for removal.
-		if c, ok := mountedFS.(common.CloserWithTmpPaths); ok {
-			embeddedFS.TempPaths = c.TempPaths()
-		}
 	}
 
 	// Combine inventories
@@ -339,11 +358,11 @@ type walkContext struct {
 	ignoreSubDirs   bool
 	dirsToSkip      map[string]bool // Anything under these paths should be skipped.
 	skipDirRegex    *regexp.Regexp
-	skipDirGlob     glob.Glob
+	skipDirGlob     *glob.Pattern
 	useGitignore    bool
 	maxInodes       int
 	inodesVisited   int
-	maxFileSize     int // In bytes.
+	maxFileSize     int64 // In bytes.
 	dirsVisited     int
 	errorOnFSErrors bool
 
@@ -433,6 +452,7 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 	}
 
 	wc.fileAPI.currentPath = path
+	wc.fileAPI.currentEntry = d
 	wc.fileAPI.currentStatCalled = false
 
 	if d.Type().IsDir() {
@@ -510,7 +530,7 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 				if err != nil {
 					return fmt.Errorf("failed to get file size for %q: %w", path, err)
 				}
-				if fSize > int64(wc.maxFileSize) {
+				if fSize > wc.maxFileSize {
 					log.Debugf("Skipping file %q because it has size %d bytes and the maximum is %d bytes", path, fSize, wc.maxFileSize)
 					return nil
 				}
@@ -534,6 +554,7 @@ func (wc *walkContext) postHandleFile(path string, d fs.DirEntry) {
 type lazyFileAPI struct {
 	fs                scalibrfs.FS
 	currentPath       string
+	currentEntry      fs.DirEntry
 	currentFileInfo   fs.FileInfo
 	currentStatErr    error
 	currentStatCalled bool
@@ -545,7 +566,11 @@ func (api *lazyFileAPI) Path() string {
 func (api *lazyFileAPI) Stat() (fs.FileInfo, error) {
 	if !api.currentStatCalled {
 		api.currentStatCalled = true
-		api.currentFileInfo, api.currentStatErr = fs.Stat(api.fs, api.currentPath)
+		if api.currentEntry != nil && api.currentEntry.Type()&fs.ModeSymlink == 0 {
+			api.currentFileInfo, api.currentStatErr = api.currentEntry.Info()
+		} else {
+			api.currentFileInfo, api.currentStatErr = fs.Stat(api.fs, api.currentPath)
+		}
 	}
 	return api.currentFileInfo, api.currentStatErr
 }
@@ -626,7 +651,7 @@ func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
 func (wc *walkContext) PrepareNewScan(absRoot string, fs scalibrfs.FS) error {
 	wc.scanRoot = absRoot
 	wc.fs = fs
-	wc.fileAPI.fs = fs
+	wc.fileAPI = &lazyFileAPI{fs: fs}
 	wc.inventory = inventory.Inventory{}
 	return nil
 }
@@ -688,6 +713,9 @@ func stripFromAtLeastOnePrefix(path string, scanRoots []*scalibrfs.ScanRoot) (st
 		if err != nil {
 			return "", err
 		}
+		if !filepath.IsLocal(rel) {
+			continue
+		}
 
 		return rel, nil
 	}
@@ -747,12 +775,27 @@ func (wc *walkContext) printStatus() {
 	wc.lastExtracts = wc.extractCalls
 }
 
-// GetRealPath returns the real absolute path of the file on the scanning host's filesystem.
-// If the file is on a virtual filesystem (e.g. a remote container), it is first copied into a
-// temporary directory on the scanning host's filesystem. It's up to the caller to delete the
-// directory once they're done using it.
+// GetRealPath copies the file into an isolated temporary directory on the scanning host's
+// filesystem and returns its absolute path. It is up to the caller to delete the temporary
+// directory (filepath.Dir(realPath)) once they are done using it.
+//
+// Prefer OpenOSPath or OpenOSFile when an isolated copy is not always required.
 func (i *ScanInput) GetRealPath() (string, error) {
 	return scalibrfs.GetRealPath(&scalibrfs.ScanRoot{FS: i.FS, Path: i.Root}, i.Path, i.Reader)
+}
+
+// OpenOSPath returns a host filesystem path for the scanned file along with a cleanup function.
+// On unconfined real filesystems (DirFS / RealFSScanRoot) it returns the in-place path without
+// copying; on confined (ConfinedDirFS / ConfinedScanRoot) or virtual filesystems it copies the
+// file into an isolated temporary directory.
+func (i *ScanInput) OpenOSPath() (string, func() error, error) {
+	return scalibrfs.OpenOSPath(&scalibrfs.ScanRoot{FS: i.FS, Path: i.Root}, i.Path, i.Reader)
+}
+
+// OpenOSFile returns an *os.File handle for the scanned file along with a cleanup function.
+// On real filesystems it opens the file directly without copying it to a temporary directory.
+func (i *ScanInput) OpenOSFile() (*os.File, func() error, error) {
+	return scalibrfs.OpenOSFile(&scalibrfs.ScanRoot{FS: i.FS, Path: i.Root}, i.Path, i.Reader)
 }
 
 // TODO(b/380419487): This list is not exhaustive. We should add more extensions here.
@@ -853,4 +896,10 @@ func fileSize(file FileAPI) (int64, error) {
 		return 0, err
 	}
 	return info.Size(), nil
+}
+
+func prependEmbeddedFSPath(l *location.Location, embeddedFS *inventory.EmbeddedFS) {
+	if l != nil && l.File != nil {
+		l.File.Path = fmt.Sprintf("%s:%s", embeddedFS.Path, l.File.Path)
+	}
 }
