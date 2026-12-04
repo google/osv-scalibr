@@ -66,6 +66,11 @@ func TestFromArtifactID(t *testing.T) {
 			artifactID: "snappy-java",
 			want:       "org.xerial.snappy",
 		},
+		{
+			name:       "gradle_core",
+			artifactID: "gradle-core",
+			want:       "org.gradle",
+		},
 	}
 
 	for _, tt := range tests {
