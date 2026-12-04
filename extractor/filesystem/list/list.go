@@ -107,6 +107,8 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/githubactions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/gitrepo"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/netscaler"
+	"github.com/google/osv-scalibr/extractor/filesystem/misc/terraform"
+	"github.com/google/osv-scalibr/extractor/filesystem/misc/terraformlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/vscodeextensions"
 	wordpressplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/wordpress/plugins"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/apk"
@@ -551,6 +553,8 @@ var (
 		wordpressplugins.Name:  {protoCfg(wordpressplugins.New)},
 		browserextensions.Name: {protoCfg(browserextensions.New)},
 		netscaler.Name:         {protoCfg(netscaler.New)},
+		terraform.Name:         {terraform.New},
+		terraformlock.Name:     {terraformlock.New},
 	}
 
 	// MiscSource extractors for miscellaneous purposes.

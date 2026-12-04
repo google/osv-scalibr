@@ -272,6 +272,8 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | NetScaler installations              | `netscaler`          |
 | GitHub Actions workflow dependencies | `github/actions`     |
 | Git repositories (and submodules)    | `misc/gitrepo`       |
+| Terraform lock file                  | `misc/terraformlock` |
+| Terraform providers                  | `misc/terraform`     |
 
 ### EmbeddedFS
 

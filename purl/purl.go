@@ -131,6 +131,8 @@ const (
 	TypeLua = "lua"
 	// TypeChocolatey is pkg:chocolatey purl
 	TypeChocolatey = "chocolatey"
+	// TypeTerraform is pkg:terraform purl
+	TypeTerraform = "terraform"
 	// TypeSpack is pkg:spack purl
 	TypeSpack = "spack"
 	// TypeCPAN is pkg:cpan purl
@@ -252,6 +254,7 @@ func validType(t string) bool {
 		TypeMacports:   true,
 		TypeWinget:     true,
 		TypeChocolatey: true,
+		TypeTerraform:  true,
 		TypeMise:       true,
 		TypeCPAN:       true,
 		TypeDHI:        true,

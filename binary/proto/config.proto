@@ -123,6 +123,8 @@ message PluginSpecificConfig {
     HaskellCabalProjectFreezeConfig haskell_cabal_project_freeze = 86;
     HaskellCabalConfConfig haskell_cabal_conf = 87;
     GoWorkConfig go_work = 88;
+    Terraform terraform = 89;
+    TerraformLock terraform_lock = 90;
   }
 }
 
@@ -672,11 +674,26 @@ message QCOW2Config {
   string password = 2;
 }
 
+message Terraform {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+}
+
 message ContainerdRuntimeConfig {
   // The local path to the containerd socket.
   string socket_addr = 1;
 }
+
 message FreeBSDConfig {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+}
+
+message TerraformLock {
   // The maximum file size the plugin will process.
   // If set, this overrides the global max_file_size_bytes configuration
   // for this specific plugin.
