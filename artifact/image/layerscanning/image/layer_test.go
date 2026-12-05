@@ -317,6 +317,12 @@ func TestChainFSOpen(t *testing.T) {
 			},
 		},
 		{
+			name:    "open whiteout file",
+			chainfs: populatedChainFS,
+			path:    "/wh.foobar",
+			wantErr: fs.ErrNotExist,
+		},
+		{
 			name:    "error opening symlink due to nonexistent target",
 			chainfs: populatedChainFS,
 			path:    "/symlink-to-nonexistent-file",
