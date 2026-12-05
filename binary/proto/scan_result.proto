@@ -962,6 +962,7 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
+    JDBCURLCredentials jdbc_url_credentials = 92;
   }
 
   message GCPSAK {
@@ -1431,6 +1432,11 @@ message SecretData {
 
   message URLCredentials {
     string url = 1;
+  }
+  
+  message JDBCURLCredentials {
+    string url = 1;
+    bool is_local_database = 2;
   }
 
   message SquarePersonalAccessToken {
