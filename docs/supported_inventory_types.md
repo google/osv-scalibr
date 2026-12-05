@@ -35,7 +35,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Inventory Type     | Details                        | Extractor Plugin                             |
 |--------------------| ------------------------------ |----------------------------------------------|
 | Alpine             | APK                            | `os/apk`                                     |
-| Browser extensions |                                | `browser/extensions`                         |
+| Browser extensions | Chrome, Chromium, Edge, Firefox; Brave and Thorium on macOS | `browser/extensions`                         |
 | COS                | cos-package-info.json          | `os/cos`                                     |
 | DPKG               | e.g. Debian, Ubuntu            | `os/dpkg`                                    |
 | Chisel             |                                | `os/chisel`                                  |
@@ -266,7 +266,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |--------------------------------------|----------------------|
 | Wordpress plugins                    | `wordpress/plugins`  |
 | VSCode extensions                    | `vscode/extensions`  |
-| Browser extensions                   | `browser/extensions` |
+| Browser extensions (Chrome, Chromium, Edge, Firefox; Brave and Thorium on macOS) | `browser/extensions` |
 | Maven entries in Bazel build files   | `os/bazelmaven`      |
 | Bazel build graph targets            | `bazel/aspect` *     |
 | NetScaler installations              | `netscaler`          |
