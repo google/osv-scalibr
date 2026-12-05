@@ -96,10 +96,16 @@ func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
 	}
 
 	stackRoot := e.stackRoot
-	// Strip leading "~" from "~/"
+
+	// Strip leading "~/" from stackRoot.
+	// This gives the user freedom to supply paths with leading "~/" prefix.
 	if strings.HasPrefix(stackRoot, "~/") {
-		stackRoot = filePath[1:]
+		stackRoot = stackRoot[2:]
 	}
+
+	// If user supplied stack root is an abosolute path, we must strip the leading "/" prefix
+	// because paths returned by FileAPI:Path() doesn't contain a leading slash.
+	stackRoot = strings.TrimPrefix(stackRoot, "/")
 
 	if !strings.Contains(filePath, stackRoot) {
 		return false
