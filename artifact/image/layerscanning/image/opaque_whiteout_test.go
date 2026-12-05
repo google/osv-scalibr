@@ -56,7 +56,7 @@ type chainFSWant struct {
 
 func jinjaLayer() []*tarEntry {
 	return []*tarEntry{
-		testDirEntry(sitePackages),
+		testDirEntry(),
 		testFileEntry(jinjaMeta, jinjaBody),
 		testFileEntry(osRelease, osBody),
 	}
@@ -64,14 +64,14 @@ func jinjaLayer() []*tarEntry {
 
 func flaskLayer() []*tarEntry {
 	return []*tarEntry{
-		testDirEntry(sitePackages),
+		testDirEntry(),
 		testFileEntry(flaskMeta, flaskBody),
 	}
 }
 
 func requestsLayer() []*tarEntry {
 	return []*tarEntry{
-		testDirEntry(sitePackages),
+		testDirEntry(),
 		testFileEntry(requestsMeta, requestsBody),
 	}
 }
@@ -235,7 +235,7 @@ func TestOpaqueWhiteoutHidesLowerLayerFiles(t *testing.T) {
 			name: "successive_opaque_layers_keep_only_top_layer_package",
 			layers: [][]*tarEntry{
 				{
-					testDirEntry(sitePackages),
+					testDirEntry(),
 					testFileEntry(jinjaMeta, jinjaBody),
 				},
 				concatEntries([]*tarEntry{testOpaqueEntry(sitePackages)}, flaskLayer()),
@@ -494,11 +494,10 @@ func testFileEntry(name, content string) *tarEntry {
 	}
 }
 
-func testDirEntry(name string) *tarEntry {
-	name = strings.TrimSuffix(name, "/") + "/"
+func testDirEntry() *tarEntry {
 	return &tarEntry{
 		Header: &tar.Header{
-			Name:     name,
+			Name:     sitePackages + "/",
 			Mode:     0755,
 			Typeflag: tar.TypeDir,
 		},
