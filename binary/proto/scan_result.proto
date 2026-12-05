@@ -962,6 +962,7 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
+    AlibabaAccessKey alibaba_access_key = 93;
   }
 
   message GCPSAK {
@@ -1304,6 +1305,17 @@ message SecretData {
   message AwsAccessKeyCredentials {
     string access_id = 1;
     string secret = 2;
+  }
+
+  message AlibabaAccessKey {
+    string access_id = 1;
+    string secret = 2;
+
+    // True if this is a RAM user, False if it is the Root account
+    bool is_ram_user = 3;
+
+    // The specific name of the user (e.g., "alice-dev" or "root")
+    string principal_name = 4;
   }
 
   message ReCaptchaKey {
