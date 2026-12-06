@@ -51,6 +51,7 @@ require (
 	github.com/package-url/packageurl-go v0.1.7
 	github.com/pandatix/go-cvss v0.6.4
 	github.com/pierrec/lz4/v4 v4.1.30
+	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/rust-secure-code/go-rustaudit v0.0.0-20250226111315-e20ec32e963c
 	github.com/saferwall/pe v1.6.5
 	github.com/shirou/gopsutil/v3 v3.24.5

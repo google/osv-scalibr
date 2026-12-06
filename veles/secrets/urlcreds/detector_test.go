@@ -36,7 +36,53 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/veles"
 	"github.com/google/osv-scalibr/veles/secrets/urlcreds"
+	"github.com/google/osv-scalibr/veles/velestest"
 )
+
+func TestAcceptDetectorAMQP(t *testing.T) {
+	for _, example := range []string{
+		"amqp://user:pass@host/",
+		"amqps://user:pass@[::1]",
+	} {
+		t.Run(example, func(t *testing.T) {
+			velestest.AcceptDetector(t, urlcreds.NewDetector(), example, urlcreds.Credentials{FullURL: example})
+		})
+	}
+}
+
+func TestDetectorAMQP(t *testing.T) {
+	positive := []string{
+		"amqp://user:pass@host:10000/vhost",
+		"amqp://user:passw%23rd@host:10000/vhost",
+		"amqp://user%61:%61pass@ho%61st:10000/v%2fhost",
+		"amqps://user:pass@host/%2F",
+		"amqp://user:pass@[::1]:5672/vhost",
+	}
+	negative := []string{
+		"amqp://", "amqp://:@/", "amqp://user@", "amqp://user:pass@",
+		"amqp://host", "amqp://:10000", "amqp:///vhost", "amqp://host/",
+		"amqp://host/%2f", "amqp://[::1]", "amqp://host/?heartbeat=0",
+		"amqps://host/?connection_timeout=1000&cacertfile=ca.pem",
+		"amqp://user:pass@host/vhost/extra",
+	}
+	d := urlcreds.NewDetector()
+	for _, input := range positive {
+		t.Run(input, func(t *testing.T) {
+			got, _ := d.Detect([]byte(input))
+			if diff := cmp.Diff([]veles.Secret{urlcreds.Credentials{FullURL: input}}, got); diff != "" {
+				t.Errorf("Detect() diff (-want +got):\n%s", diff)
+			}
+		})
+	}
+	for _, input := range negative {
+		t.Run(input, func(t *testing.T) {
+			got, _ := d.Detect([]byte(input))
+			if len(got) != 0 {
+				t.Errorf("Detect() = %v, want no secrets", got)
+			}
+		})
+	}
+}
 
 func TestDetector_truePositives(t *testing.T) {
 	engine, err := veles.NewDetectionEngine([]veles.Detector{urlcreds.NewDetector()})
