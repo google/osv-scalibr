@@ -123,7 +123,7 @@ func TestExtractor_Extract(t *testing.T) {
 				{
 					Name:     "regex",
 					Version:  "1.5.4",
-					PURLType: purl.TypeCargo,
+					PURLType: purl.TypeGit,
 					Location: extractor.LocationFromPathAndLine("testdata/commits.lock", 2),
 					SourceCode: &extractor.SourceCodeIdentifier{
 						Repo:   "https://github.com/rust-lang/regex",
@@ -133,7 +133,7 @@ func TestExtractor_Extract(t *testing.T) {
 				{
 					Name:     "regex-syntax",
 					Version:  "0.6.25",
-					PURLType: purl.TypeCargo,
+					PURLType: purl.TypeGit,
 					Location: extractor.LocationFromPathAndLine("testdata/commits.lock", 12),
 					SourceCode: &extractor.SourceCodeIdentifier{
 						Repo:   "https://github.com/rust-lang/regex",
@@ -241,7 +241,7 @@ func TestExtractor_Extract(t *testing.T) {
 				{
 					Name:     "syn",
 					Version:  "1.0.73",
-					PURLType: purl.TypeCargo,
+					PURLType: purl.TypeGit,
 					Location: extractor.LocationFromPathAndLine("testdata/package-with-comments.lock", 13),
 					SourceCode: &extractor.SourceCodeIdentifier{
 						Repo:   "https://github.com/rust-lang/cargo",
