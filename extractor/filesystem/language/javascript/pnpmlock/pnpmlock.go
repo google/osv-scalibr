@@ -28,7 +28,7 @@ import (
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
-	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/internal/commitextractor"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/commitextractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/osv"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
@@ -112,6 +112,11 @@ func extractPnpmPackageNameAndVersion(dependencyPath string, lockfileVersion flo
 		dependencyPath, isScoped := strings.CutPrefix(dependencyPath, "@")
 
 		name, version, _ := strings.Cut(dependencyPath, "@")
+
+		// v9 lockfiles don't track the version of file dependencies, so just bail
+		if strings.HasPrefix(version, "file:") {
+			return "", "", nil
+		}
 
 		if isScoped {
 			name = "@" + name

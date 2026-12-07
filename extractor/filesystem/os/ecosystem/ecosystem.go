@@ -20,6 +20,7 @@ import (
 
 	apkmeta "github.com/google/osv-scalibr/extractor/filesystem/os/apk/metadata"
 	dpkgmeta "github.com/google/osv-scalibr/extractor/filesystem/os/dpkg/metadata"
+	freebsdmeta "github.com/google/osv-scalibr/extractor/filesystem/os/freebsd/metadata"
 	modulemeta "github.com/google/osv-scalibr/extractor/filesystem/os/kernel/module/metadata"
 	vmlinuzmeta "github.com/google/osv-scalibr/extractor/filesystem/os/kernel/vmlinuz/metadata"
 	pacmanmeta "github.com/google/osv-scalibr/extractor/filesystem/os/pacman/metadata"
@@ -73,6 +74,11 @@ func MakeEcosystem(metadata any) osvecosystem.Parsed {
 		return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemAlpine, Suffix: m.TrimDistroVersion(version)}
 
 	case *dpkgmeta.Metadata:
+		// Echo advisories are published under a single unversioned ecosystem on
+		// OSV.dev, so the VERSION_ID is not used as a suffix.
+		if m.OSID == "echo" {
+			return osvecosystem.FromEcosystem(osvconstants.EcosystemEcho)
+		}
 		namespace = m.ToNamespace()
 		osVersionID = m.OSVersionID
 
@@ -84,7 +90,12 @@ func MakeEcosystem(metadata any) osvecosystem.Parsed {
 			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemRedHat, Suffix: suffix}
 		}
 		if m.OSID == "rocky" {
-			return osvecosystem.FromEcosystem(osvconstants.EcosystemRockyLinux)
+			// OSV.dev keys RLSA advisories by major version only (e.g. "Rocky Linux:8").
+			// VERSION_ID in /etc/os-release is a full point release (e.g. "8.10"),
+			// so trim to the major version only. A bare major such as "8" is returned
+			// unchanged by strings.Cut (found=false, before=full string).
+			majorVersion, _, _ := strings.Cut(m.OSVersionID, ".")
+			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemRockyLinux, Suffix: majorVersion}
 		}
 		if m.OSID == "openEuler" {
 			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemOpenEuler, Suffix: m.OpenEulerEcosystemSuffix()}
@@ -138,6 +149,9 @@ func MakeEcosystem(metadata any) osvecosystem.Parsed {
 	case *modulemeta.Metadata:
 		namespace = m.ToNamespace()
 		osVersionID = m.OSVersionID
+
+	case *freebsdmeta.Metadata:
+		return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemFreeBSD, Suffix: m.OSVersionID}
 
 	case *spdxmeta.Metadata:
 		// TODO(#2213): This is temporary while we work on a more unified solution.

@@ -64,7 +64,7 @@ func (v *Validator) Validate(ctx context.Context, creds Credentials) (veles.Vali
 	jti := strconv.FormatInt(time.Now().UnixNano(), 10)
 
 	claim := fmt.Sprintf(
-		`{"iss":"%s","sub":"%s","aud":"https://login.salesforce.com","exp":%d,"jti":"%s"}`,
+		`{"iss":%q,"sub":%q,"aud":"https://login.salesforce.com","exp":%d,"jti":%q}`,
 		creds.ID,
 		creds.Username,
 		exp,

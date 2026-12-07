@@ -53,6 +53,32 @@ func TestExtractor_Extract_v1(t *testing.T) {
 			},
 		},
 		{
+			Name: "patch_tag",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/patch-tag.v1.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "balanced-match",
+					Version:  "1.0.2",
+					Location: extractor.LocationFromPathAndLine("testdata/patch-tag.v1.lock", 3),
+					PURLType: purl.TypeNPM,
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "concat-map",
+					Version:  "0.0.1",
+					Location: extractor.LocationFromPathAndLine("testdata/patch-tag.v1.lock", 8),
+					PURLType: purl.TypeNPM,
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+			},
+		},
+		{
 			Name: "package with no version in header",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/no-version.v1.lock",
@@ -575,6 +601,51 @@ func TestExtractor_Extract_v1(t *testing.T) {
 					Version:  "5.0.1",
 					PURLType: purl.TypeNPM,
 					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 5),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "@babel/helper-validator-identifier",
+					Version:  "8.0.6",
+					PURLType: purl.TypeNPM,
+					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 20),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "safe-buffer",
+					Version:  "5.2.1",
+					PURLType: purl.TypeNPM,
+					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 25),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "7zip-bin",
+					Version:  "5.2.0",
+					PURLType: purl.TypeNPM,
+					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 30),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "JSONStream",
+					Version:  "1.3.5",
+					PURLType: purl.TypeNPM,
+					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 35),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "",
+					},
+				},
+				{
+					Name:     "@nicolo-ribaudo/chokidar-2",
+					Version:  "2.1.8-no-fsevents.3",
+					PURLType: purl.TypeNPM,
+					Location: extractor.LocationFromPathAndLine("testdata/with-aliases.v1.lock", 43),
 					SourceCode: &extractor.SourceCodeIdentifier{
 						Commit: "",
 					},

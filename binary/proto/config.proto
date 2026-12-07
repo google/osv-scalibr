@@ -88,7 +88,7 @@ message PluginSpecificConfig {
     SwiftPodfileLockConfig swift_podfile_lock = 34;
     ElixirMixLockConfig elixir_mix_lock = 35;
     HaskellStacklockConfig haskell_stacklock = 36;
-    HaskellCabalConfig haskell_cabal = 37;
+    HaskellCabalConfig haskell_cabal = 37 [deprecated = true];
     JavaArchiveConfig java_archive = 38;
     JavascriptPackageJsonConfig javascript_package_json = 39;
     JavascriptPackageLockJsonConfig javascript_package_lock_json = 40;
@@ -119,7 +119,11 @@ message PluginSpecificConfig {
     RubyGemConfig ruby_gem = 82;
     ZigBuildZigZonConfig buildzigzon = 83;
     UbuntuBinaryToSourceConfig ubuntu_binary_to_source = 84;
-    HaskellStackConfig haskell_stack = 85;
+    FreeBSDConfig freebsd = 85;
+    HaskellCabalProjectFreezeConfig haskell_cabal_project_freeze = 86;
+    HaskellCabalConfConfig haskell_cabal_conf = 87;
+    GoWorkConfig go_work = 88;
+    HaskellStackConfig haskell_stack = 89;
   }
 }
 
@@ -133,6 +137,8 @@ message BazelAspectConfig {
 message GoBinaryConfig {
   // Enables extracting the module version from the Go binary content.
   bool version_from_content = 1;
+  // Enables extracting the module dependency relations from the Go binary.
+  bool extract_dependency_relations = 2;
 }
 
 message GovulncheckConfig {
@@ -464,7 +470,7 @@ message RubyGemConfig {
   bool include_dependencies = 2;
 }
 
-message ZigBuildZigZonConfig{
+message ZigBuildZigZonConfig {
   // The maximum file size the plugin will process.
   // If set, this overrides the global max_file_size_bytes configuration
   // for this specific plugin.
@@ -510,6 +516,22 @@ message HaskellStacklockConfig {
 }
 
 message HaskellCabalConfig {
+  option deprecated = true;
+
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+}
+
+message HaskellCabalProjectFreezeConfig {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+}
+
+message HaskellCabalConfConfig {
   // The maximum file size the plugin will process.
   // If set, this overrides the global max_file_size_bytes configuration
   // for this specific plugin.
@@ -596,6 +618,11 @@ message PythonWheelEggConfig {
 message GoModConfig {
   // Excludes indirect dependencies from the extraction.
   bool exclude_indirect = 1;
+  // Includes the Go standard library (stdlib) version from the go or toolchain
+  // directive as a dependency.
+  // Off by default: the go/toolchain directive is a minimum Go version, not the
+  // build toolchain, so matching it yields stdlib false positives.
+  bool include_stdlib = 2;
 }
 
 message WordpressPluginsConfig {
@@ -657,4 +684,18 @@ message QCOW2Config {
 message ContainerdRuntimeConfig {
   // The local path to the containerd socket.
   string socket_addr = 1;
+}
+message FreeBSDConfig {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+}
+
+message GoWorkConfig {
+  // Includes the Go standard library (stdlib) version from the go or toolchain
+  // directive as a dependency.
+  // Off by default: the go/toolchain directive is a minimum Go version, not the
+  // build toolchain, so matching it yields stdlib false positives.
+  bool include_stdlib = 1;
 }
