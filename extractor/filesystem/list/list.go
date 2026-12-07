@@ -55,6 +55,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/vendormodules"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/cabalconf"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/cabalprojectfreeze"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/stack"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/stacklock"
 	javaarchive "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/java/gradlelockfile"
@@ -327,6 +328,7 @@ var (
 	// HaskellArtifact extractors for Haskell.
 	HaskellArtifact = InitMap{
 		cabalconf.Name: {protoCfg(cabalconf.New)},
+		stack.Name:     {protoCfg(stack.New)},
 	}
 	// RSource extractors for R source extractors
 	RSource = InitMap{

@@ -85,6 +85,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | go.work / go.work.sum                             | `go/gowork`                          |
 |            | vendor/modules.txt                                | `go/vendormodules`                   |
 | Haskell    | stack.yaml.lock                                   | `haskell/stacklock`                  |
+|            | Installed stack packages                          | `haskell/stack`                      |
 |            | cabal Installed packages                          | `haskell/cabalconf`                  |
 |            | cabal.project.freeze                              | `haskell/cabalprojectfreeze`         |
 | Java       | Java archives                                     | `java/archive`                       |
