@@ -22,6 +22,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cpy/cpy"
 	"github.com/google/osv-scalibr/binary/proto"
+	"github.com/google/osv-scalibr/extractor/filesystem/secrets/nugetconfig"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/veles"
@@ -140,6 +141,30 @@ var (
 			},
 		},
 	}
+	secretNuGetProxyCredentialStruct = &inventory.Secret{
+		Secret: nugetconfig.ProxyCredential{
+			ProxyURL: "http://proxy.example.com:8080",
+			Username: "proxyuser",
+			Password: "proxypass123",
+		},
+		Location: location.FromPath("/foo/bar/NuGet.config"),
+	}
+	secretNuGetProxyCredentialProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_NugetProxyCredential{
+				NugetProxyCredential: &spb.SecretData_NuGetProxyCredential{
+					ProxyUrl: "http://proxy.example.com:8080",
+					Username: "proxyuser",
+					Password: "proxypass123",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/NuGet.config",
+			},
+		},
+	}
 )
 
 // --- Struct to Proto
@@ -192,6 +217,11 @@ func TestSecretToProto(t *testing.T) {
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialStruct,
+			want: secretNuGetProxyCredentialProto,
 		},
 	}
 
@@ -272,6 +302,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFProto,
 			want: secretHTTPCSRFStruct,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialProto,
+			want: secretNuGetProxyCredentialStruct,
 		},
 	}
 

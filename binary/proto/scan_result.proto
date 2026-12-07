@@ -962,7 +962,10 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
-    QwenPat qwen_pat = 93;
+    NuGetAPIKey nuget_api_key = 93;
+    NuGetProxyCredential nuget_proxy_credential = 94;
+    NuGetPackageSourceCredential nuget_package_source_credential = 95;
+    QwenPat qwen_pat = 96;
   }
 
   message GCPSAK {
@@ -1065,6 +1068,19 @@ message SecretData {
 
   message DenoPat {
     string pat = 1;
+  }
+
+  message NuGetProxyCredential {
+    string proxy_url = 1;
+    string username = 2;
+    string password = 3;
+  }
+
+  message NuGetPackageSourceCredential {
+    string source_name = 1;
+    string username = 2;
+    string clear_text_password = 3;
+    string encrypted_password = 4;
   }
 
   message GitlabPat {
@@ -1438,6 +1454,9 @@ message SecretData {
     string key = 1;
   }
 
+  message NuGetAPIKey {
+    string key = 1;
+  }
   message SquareOAuthApplicationSecret {
     string id = 1;   // OAuth Application ID (prefix: sq0idp-)
     string key = 2;  // OAuth Application Secret (prefix: sq0csp-)
