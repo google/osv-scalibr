@@ -46,14 +46,16 @@ const (
 
 	// defaultMaxFileSizeBytes is the maximum file size this extractor will process.
 	// Set to 300 MiB to cover large bundled-SDK plugins (e.g. aws-java-sdk ~299 MiB).
-	// The extractor only reads the ZIP central directory + MANIFEST.MF (~35 KB) via
-	// io.ReaderAt, so the limit guards against pathological non-ZIP content, not
-	// memory usage from reading the full file.
+	// The extractor normally only reads the ZIP central directory + MANIFEST.MF
+	// (~35 KB) via io.ReaderAt, so the limit mostly guards against pathological
+	// non-ZIP content. It also caps the bytes buffered in memory when the reader
+	// does not implement io.ReaderAt.
 	defaultMaxFileSizeBytes = 300 * units.MiB
 
-	// defaultGroupID is the Maven groupId inherited from the Jenkins plugin-pom,
-	// used when the manifest does not specify one.
-	defaultGroupID = "org.jenkins-ci.plugins"
+	// maxManifestSizeBytes caps the uncompressed size of META-INF/MANIFEST.MF that
+	// is read into memory. Real plugin manifests are a few KB; the limit guards
+	// against decompression bombs.
+	maxManifestSizeBytes = 1 * units.MiB
 )
 
 // Extractor extracts Jenkins plugin packages from .jpi and .hpi archive files.
@@ -147,10 +149,20 @@ func (e *Extractor) extract(_ context.Context, input *filesystem.ScanInput) (inv
 		size = input.Info.Size()
 	}
 	if !ok {
-		log.Debugf("jenkins/plugins: Reader for %s does not implement ReaderAt, reading into memory", input.Path)
-		b, err := io.ReadAll(input.Reader)
+		log.Debugf("jenkins/plugins: Reader for %q does not implement ReaderAt, reading into memory", input.Path)
+		// Stat() may under-report the number of bytes the reader yields (e.g. when
+		// scanning a compressed layer), so enforce the size limit on the read too.
+		limit := e.maxFileSizeBytes
+		if limit <= 0 {
+			limit = defaultMaxFileSizeBytes
+		}
+		b, err := io.ReadAll(io.LimitReader(input.Reader, limit+1))
 		if err != nil {
 			return inventory.Inventory{}, fmt.Errorf("jenkins/plugins: failed to read %q: %w", input.Path, err)
+		}
+		if int64(len(b)) > limit {
+			return inventory.Inventory{}, fmt.Errorf("%w: %s read more than %d bytes from %q",
+				filesystem.ErrExtractorMemoryLimitExceeded, e.Name(), limit, input.Path)
 		}
 		r = bytes.NewReader(b)
 		size = int64(len(b))
@@ -197,7 +209,7 @@ func (e *Extractor) extract(_ context.Context, input *filesystem.ScanInput) (inv
 	// inherited from the Jenkins plugin-pom.
 	groupID := firstNonEmpty(attrs, "Group-Id", "Implementation-Vendor-Id")
 	if groupID == "" {
-		groupID = defaultGroupID
+		groupID = "org.jenkins-ci.plugins"
 	}
 	groupID = strings.ToLower(groupID)
 
@@ -228,9 +240,14 @@ func readManifest(zr *zip.Reader) (textproto.MIMEHeader, error) {
 		}
 		defer rc.Close()
 
-		b, err := io.ReadAll(rc)
+		// The size declared in the ZIP header is not trustworthy, so bound the
+		// decompressed bytes that are actually read.
+		b, err := io.ReadAll(io.LimitReader(rc, maxManifestSizeBytes+1))
 		if err != nil {
 			return nil, fmt.Errorf("failed to read MANIFEST.MF: %w", err)
+		}
+		if int64(len(b)) > maxManifestSizeBytes {
+			return nil, fmt.Errorf("MANIFEST.MF exceeds size limit of %d bytes", maxManifestSizeBytes)
 		}
 
 		// textproto.ReadMIMEHeader requires a blank line at the end; Jenkins

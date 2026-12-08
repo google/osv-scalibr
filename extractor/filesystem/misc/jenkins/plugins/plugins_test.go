@@ -17,8 +17,11 @@ package plugins_test
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
+	"io"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -292,6 +295,15 @@ func TestExtract(t *testing.T) {
 			name: "invalid_zip_emits_nothing",
 			data: []byte("not a zip file"),
 		},
+		{
+			// The manifest is otherwise valid, but larger than the extractor is
+			// willing to read into memory.
+			name: "oversized_manifest_emits_nothing",
+			data: makeJPI(t, "Manifest-Version: 1.0\r\n"+
+				"Short-Name: git\r\n"+
+				"Plugin-Version: 5.2.1\r\n"+
+				"X-Padding: "+strings.Repeat("a", 1024*1024)+"\r\n\r\n"),
+		},
 	}
 
 	for _, tt := range tests {
@@ -314,6 +326,86 @@ func TestExtract(t *testing.T) {
 			got, err := e.Extract(t.Context(), input)
 			if err != nil {
 				t.Fatalf("%s.Extract(%q) unexpected error: %v", e.Name(), tt.name, err)
+			}
+
+			want := inventory.Inventory{Packages: tt.wantPackages}
+			if diff := cmp.Diff(want, got, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", e.Name(), tt.name, diff)
+			}
+		})
+	}
+}
+
+// readerOnly hides every method but Read, so that the extractor cannot use
+// io.ReaderAt and has to buffer the archive in memory.
+type readerOnly struct{ io.Reader }
+
+func TestExtract_ReaderWithoutReaderAt(t *testing.T) {
+	data := makeJPI(t, "Manifest-Version: 1.0\r\n"+
+		"Short-Name: git\r\n"+
+		"Plugin-Version: 5.2.1\r\n"+
+		"Group-Id: org.jenkins-ci.plugins\r\n\r\n")
+	size := int64(len(data))
+
+	tests := []struct {
+		name             string
+		maxFileSizeBytes int64
+		// reportedSize is the size returned by Stat(), which is not necessarily the
+		// number of bytes the reader yields.
+		reportedSize int64
+		wantPackages []*extractor.Package
+		wantErr      error
+	}{
+		{
+			name:             "default_limit",
+			maxFileSizeBytes: 0,
+			reportedSize:     size,
+			wantPackages: []*extractor.Package{
+				jenkinsPackage("org.jenkins-ci.plugins", "git", "5.2.1"),
+			},
+		},
+		{
+			name:             "content_exactly_at_limit",
+			maxFileSizeBytes: size,
+			reportedSize:     size,
+			wantPackages: []*extractor.Package{
+				jenkinsPackage("org.jenkins-ci.plugins", "git", "5.2.1"),
+			},
+		},
+		{
+			name:             "content_larger_than_limit",
+			maxFileSizeBytes: size - 1,
+			reportedSize:     size,
+			wantErr:          filesystem.ErrExtractorMemoryLimitExceeded,
+		},
+		{
+			name:             "content_larger_than_limit_and_reported_size",
+			maxFileSizeBytes: size - 1,
+			reportedSize:     1,
+			wantErr:          filesystem.ErrExtractorMemoryLimitExceeded,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e, err := plugins.New(&cpb.PluginConfig{MaxFileSizeBytes: tt.maxFileSizeBytes})
+			if err != nil {
+				t.Fatalf("plugins.New() failed: %v", err)
+			}
+
+			input := &filesystem.ScanInput{
+				Path:   testPath,
+				Reader: readerOnly{bytes.NewReader(data)},
+				Info: fakefs.FakeFileInfo{
+					FileName: filepath.Base(testPath),
+					FileMode: fs.ModePerm,
+					FileSize: tt.reportedSize,
+				},
+			}
+
+			got, err := e.Extract(t.Context(), input)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("%s.Extract(%q) error: got %v, want %v", e.Name(), tt.name, err, tt.wantErr)
 			}
 
 			want := inventory.Inventory{Packages: tt.wantPackages}
