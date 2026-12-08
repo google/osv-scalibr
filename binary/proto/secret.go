@@ -34,6 +34,7 @@ import (
 	velesazuretoken "github.com/google/osv-scalibr/veles/secrets/azuretoken"
 	"github.com/google/osv-scalibr/veles/secrets/bitwardenoauth2access"
 	velescircleci "github.com/google/osv-scalibr/veles/secrets/circleci"
+	clojarsdeploytoken "github.com/google/osv-scalibr/veles/secrets/clojarsdeploytoken"
 	"github.com/google/osv-scalibr/veles/secrets/cloudflareapitoken"
 	"github.com/google/osv-scalibr/veles/secrets/cratesioapitoken"
 	velescursorapikey "github.com/google/osv-scalibr/veles/secrets/cursorapikey"
@@ -174,6 +175,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return pypiAPITokenToProto(t), nil
 	case cratesioapitoken.CratesIOAPItoken:
 		return cratesioAPITokenToProto(t), nil
+	case clojarsdeploytoken.ClojarsDeployToken:
+		return clojarsDeployTokenToProto(t), nil
 	case npmjsaccesstoken.NpmJsAccessToken:
 		return npmJSAccessTokenToProto(t), nil
 	case velesslacktoken.SlackAppConfigAccessToken:
@@ -618,6 +621,17 @@ func npmJSAccessTokenToProto(s npmjsaccesstoken.NpmJsAccessToken) *spb.SecretDat
 		Secret: &spb.SecretData_NpmjsAccessToken{
 			NpmjsAccessToken: &spb.SecretData_NpmJsAccessToken{
 				Token: s.Token,
+			},
+		},
+	}
+}
+
+func clojarsDeployTokenToProto(s clojarsdeploytoken.ClojarsDeployToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_ClojarsDeployToken_{
+			ClojarsDeployToken: &spb.SecretData_ClojarsDeployToken{
+				Token:    s.Token,
+				Username: s.Username,
 			},
 		},
 	}
@@ -1337,6 +1351,8 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return pypiAPITokenToStruct(s.GetPypi()), nil
 	case *spb.SecretData_CratesIoApiToken:
 		return cratesioAPITokenToStruct(s.GetCratesIoApiToken()), nil
+	case *spb.SecretData_ClojarsDeployToken_:
+		return clojarsDeployTokenToStruct(s.GetClojarsDeployToken()), nil
 	case *spb.SecretData_NpmjsAccessToken:
 		return npmJSAccessTokenToStruct(s.GetNpmjsAccessToken()), nil
 	case *spb.SecretData_SlackAppConfigRefreshToken_:
@@ -1986,6 +2002,13 @@ func packagistConductorUpdateTokenToProto(s velespackagist.ConductorUpdateToken)
 				Token: s.Token,
 			},
 		},
+	}
+}
+
+func clojarsDeployTokenToStruct(kPB *spb.SecretData_ClojarsDeployToken) clojarsdeploytoken.ClojarsDeployToken {
+	return clojarsdeploytoken.ClojarsDeployToken{
+		Token:    kPB.GetToken(),
+		Username: kPB.GetUsername(),
 	}
 }
 

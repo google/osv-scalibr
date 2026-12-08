@@ -966,6 +966,7 @@ message SecretData {
     NuGetProxyCredential nuget_proxy_credential = 94;
     NuGetPackageSourceCredential nuget_package_source_credential = 95;
     QwenPat qwen_pat = 96;
+    ClojarsDeployToken clojars_deploy_token = 97;
   }
 
   message GCPSAK {
@@ -992,6 +993,11 @@ message SecretData {
   message JWTToken {
     // a generic JWT token
     string token = 1;
+  }
+
+  message ClojarsDeployToken {
+    string token = 1;
+    string username = 2;
   }
 
   message AnthropicWorkspaceAPIKey {
