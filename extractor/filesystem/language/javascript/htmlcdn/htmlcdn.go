@@ -56,29 +56,8 @@ const (
 )
 
 var (
-	jsDelivrPathRegex    = regexp.MustCompile(`^/npm/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
-	unpkgPathRegex       = regexp.MustCompile(`^/((?:@[\w.~-]+/)?[\w.~-]+)(?:@([^@/]+))?(/[^@]*)?$`)
-	likelyHTMLExtensions = []string{
-		// Go templates
-		".tmpl",
-		".tpl",
-		// Common Python templating languages
-		".jinja",
-		".jinja2",
-		".j2",
-		// PHP
-		".php",
-		// Common C# HTML extensions
-		".asp",
-		".aspx",
-		".ascx",
-		".razor",
-		".master",
-		// JSP
-		".jsp",
-		".jspx",
-		".jspf",
-	}
+	jsDelivrPathRegex = regexp.MustCompile(`^/npm/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
+	unpkgPathRegex    = regexp.MustCompile(`^/((?:@[\w.~-]+/)?[\w.~-]+)(?:@([^@/]+))?(/[^@]*)?$`)
 )
 
 // Extractor extracts javascript packages from CDN URLs in HTML files.
@@ -112,7 +91,22 @@ func (e Extractor) Requirements() *plugin.Capabilities { return &plugin.Capabili
 func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
 	path := api.Path()
 
-	if !isLikelyHTMLExtension(filepath.Ext(path)) {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case
+		// HTML
+		".htm", ".html", ".xhtml",
+		// Go templates
+		".tmpl", ".gohtml", ".tpl",
+		// Python templating languages
+		".jinja", ".jinja2", ".j2",
+		// PHP
+		".php",
+		// C#
+		".asp", ".aspx", ".ascx", ".razor", ".master", ".cshtml",
+		// JSP
+		".jsp", ".jspx", ".jspf":
+		// File extension matches, continue
+	default:
 		return false
 	}
 
@@ -127,12 +121,6 @@ func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
 
 	e.reportFileRequired(path, fileinfo.Size(), stats.FileRequiredResultOK)
 	return true
-}
-
-func isLikelyHTMLExtension(extension string) bool {
-	extension = strings.ToLower(extension)
-
-	return strings.Contains(extension, "htm") || slices.Contains(likelyHTMLExtensions, extension)
 }
 
 func (e Extractor) reportFileRequired(path string, fileSizeBytes int64, result stats.FileRequiredResult) {
