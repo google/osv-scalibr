@@ -220,9 +220,7 @@ func parseScriptTag(filePath string, token *html.Token, tokenizer *html.Tokenize
 						return []*extractor.Package{}, nil
 					}
 					return []*extractor.Package{}, err
-				case html.EndTagToken:
-				case html.StartTagToken:
-				case html.SelfClosingTagToken:
+				case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 					return []*extractor.Package{}, nil
 				case html.TextToken:
 					token := tokenizer.Token()
