@@ -107,6 +107,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/zig/buildzigzon"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/bazelmaven"
 	browserextensions "github.com/google/osv-scalibr/extractor/filesystem/misc/browser/extensions"
+	"github.com/google/osv-scalibr/extractor/filesystem/misc/elfbinary"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/githubactions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/gitrepo"
 	jenkinsplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/jenkins/plugins"
@@ -590,6 +591,7 @@ var (
 		browserextensions.Name: {protoCfg(browserextensions.New)},
 		netscaler.Name:         {protoCfg(netscaler.New)},
 		jenkinsplugins.Name:    {protoCfg(jenkinsplugins.New)},
+		elfbinary.Name:         {protoCfg(elfbinary.New)},
 	}
 
 	// MiscSource extractors for miscellaneous purposes.
