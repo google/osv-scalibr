@@ -26,6 +26,7 @@ import (
 	"github.com/google/osv-scalibr/enricher/hcpidentity"
 	"github.com/google/osv-scalibr/enricher/herokuexpiration"
 	"github.com/google/osv-scalibr/enricher/huggingfacemeta"
+	"github.com/google/osv-scalibr/enricher/ibmcloudexpiration"
 	"github.com/google/osv-scalibr/enricher/license"
 	"github.com/google/osv-scalibr/enricher/os/ubuntu/binarytosource"
 	"github.com/google/osv-scalibr/enricher/packagedeprecation"
@@ -65,6 +66,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/hcp"
 	"github.com/google/osv-scalibr/veles/secrets/herokuplatformkey"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
+	"github.com/google/osv-scalibr/veles/secrets/ibmclouduserkey"
 	"github.com/google/osv-scalibr/veles/secrets/mistralapikey"
 	"github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken"
 	"github.com/google/osv-scalibr/veles/secrets/nugetapikey"
@@ -208,12 +210,14 @@ var (
 		fromVeles(salesforceoauth2jwt.NewValidator(), "secrets/salesforceoauth2jwtvalidate", 0),
 		fromVeles(cursorapikey.NewValidator(), "secrets/cursorapikeyvalidate", 0),
 		fromVeles(qwenpat.NewValidator(), "secrets/qwenpatvalidate", 0),
+		fromVeles(ibmclouduserkey.NewValidator(), "secrets/ibmclouduserkeyvalidate", 0),
 	})
 
 	// SecretsEnrich lists enrichers that add data to detected secrets.
 	SecretsEnrich = InitMap{
-		hcpidentity.Name:      {hcpidentity.New},
-		herokuexpiration.Name: {herokuexpiration.New},
+		hcpidentity.Name:        {hcpidentity.New},
+		herokuexpiration.Name:   {herokuexpiration.New},
+		ibmcloudexpiration.Name: {ibmcloudexpiration.New},
 	}
 
 	// HuggingfaceMeta enricher.
