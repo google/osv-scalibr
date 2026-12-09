@@ -16,6 +16,7 @@
 package htmlcdn
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -292,6 +293,10 @@ func parseImportMap(filePath string, importmap string) []*extractor.Package {
 			packages = slices.Concat(packages, parseSrcURL(filePath, scope, true))
 		}
 	}
+
+	slices.SortFunc(packages, func(lhs, rhs *extractor.Package) int {
+		return cmp.Compare(lhs.Metadata.(*Metadata).FullURL, rhs.Metadata.(*Metadata).FullURL)
+	})
 
 	return packages
 }
