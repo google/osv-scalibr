@@ -959,6 +959,9 @@ func TestExtractCancelled(t *testing.T) {
 		},
 	}
 	e, err := htmlcdn.New(cfg)
+	if err != nil {
+		t.Fatalf("htmlcdn.New: %v", err)
+	}
 
 	path := "testdata/jsdelivr/latest.html"
 
