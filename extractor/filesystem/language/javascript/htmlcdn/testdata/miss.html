@@ -46,3 +46,13 @@
 
 <!-- HIT: Add dummy file to ensure above URLs were properly ignored --dummy file to ensure above URLs were properly ignored -->
 <script src="https://cdn.jsdelivr.net/npm/should-be-the-only-package@0.0.0/index.js"></script>
+
+
+<!-- MISS: /combine is not supported for jsDelivr -->
+<script src="https://cdn.jsdelivr.net/combine/npm/lodash@4.17.21/lodash.min.js,npm/jquery@3.6.0/dist/jquery.min.js"></script>
+
+
+<!-- MISS: ensure URL is anchored to `/` -->
+<script src="https://unpkg.com/!/cookie-parser@1.4"></script>
+<script src="https://unpkg.com/incorrect-base/cookie-parser@1.4"></script>
+<script src="https://unpkg.com/@user/pkg@invalid@1.2.3"></script>

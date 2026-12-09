@@ -56,8 +56,8 @@ const (
 )
 
 var (
-	jsDelivrPathRegex    = regexp.MustCompile(`/npm/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
-	unpkgPathRegex       = regexp.MustCompile(`/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
+	jsDelivrPathRegex    = regexp.MustCompile(`^/npm/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
+	unpkgPathRegex       = regexp.MustCompile(`^/((?:@[\w.~-]+/)?[\w.~-]+)(?:@([^@/]+))?(/[^@]*)?$`)
 	likelyHTMLExtensions = []string{
 		// Go templates
 		".tmpl",
@@ -325,12 +325,12 @@ func parseUnpkgCdnPath(filePath string, url *url.URL, isInsideImportMap bool) []
 
 	matches := unpkgPathRegex.FindStringSubmatch(url.Path)
 
-	if len(matches) != 4 {
+	if len(matches) < 2 {
 		return []*extractor.Package{}
 	}
 
 	packageName := matches[1]
-	version := matches[3]
+	version := matches[2]
 
 	return parseNpmVersion(filePath, url, packageName, version)
 }
