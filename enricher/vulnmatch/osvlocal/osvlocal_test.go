@@ -94,6 +94,7 @@ func TestEnrich(t *testing.T) {
 		pyPkg      = &extractor.Package{Name: "requests", Version: "1.63.0", PURLType: purl.TypePyPi}
 		rustPkg    = &extractor.Package{Name: "serde", Version: "1.0.0", PURLType: purl.TypeCargo} // missing db
 		unknownPkg = &extractor.Package{Name: "unknown", PURLType: purl.TypeGolang}
+		versionPkg = &extractor.Package{Version: "1.0.0"}
 		gitPkg     = &extractor.Package{
 			Name:     "some-git-dep",
 			Version:  "",
@@ -623,7 +624,7 @@ func TestEnrich(t *testing.T) {
 		},
 		{
 			name:     "git_package_with_tag_matches_local_db",
-			packages: []*extractor.Package{gitPkgWithTag},
+			packages: []*extractor.Package{gitPkgWithTag, versionPkg},
 			wantPackageVulns: []*inventory.PackageVuln{
 				{Vulnerability: &gitVuln1, Package: gitPkgWithTag, Plugins: []string{Name}},
 			},
