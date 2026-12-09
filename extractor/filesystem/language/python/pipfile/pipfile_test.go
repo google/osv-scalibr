@@ -15,6 +15,7 @@
 package pipfile_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -37,27 +38,27 @@ func TestExtractor_FileRequired(t *testing.T) {
 		want      bool
 	}{
 		{
-			name:      "Empty path",
+			name:      "empty_path",
 			inputPath: "",
 			want:      false,
 		},
 		{
-			name:      "Just Pipfile",
+			name:      "just_pipfile",
 			inputPath: "Pipfile",
 			want:      true,
 		},
 		{
-			name:      "Nested Pipfile",
+			name:      "nested_pipfile",
 			inputPath: "path/to/my/Pipfile",
 			want:      true,
 		},
 		{
-			name:      "Pipfile.lock should be ignored",
+			name:      "pipfile_lock_ignored",
 			inputPath: "path/to/my/Pipfile.lock",
 			want:      false,
 		},
 		{
-			name:      "Not a Pipfile",
+			name:      "not_a_pipfile",
 			inputPath: "path/to/my/otherfile",
 			want:      false,
 		},
@@ -69,126 +70,234 @@ func TestExtractor_FileRequired(t *testing.T) {
 				t.Fatalf("pipfile.New(): %v", err)
 			}
 			if got := e.FileRequired(simplefileapi.New(tt.inputPath, nil)); got != tt.want {
-				t.Errorf("FileRequired(%s) = %v, want %v", tt.inputPath, got, tt.want)
+				t.Errorf("FileRequired(%q) = %v, want %v", tt.inputPath, got, tt.want)
 			}
 		})
 	}
 }
 
 func TestExtractor_Extract(t *testing.T) {
-	tests := []extracttest.TestTableEntry{
+	tests := []struct {
+		extracttest.TestTableEntry
+
+		cancelCtx bool
+	}{
 		{
-			Name: "valid Pipfile",
-			InputConfig: extracttest.ScanInputMockConfig{
-				Path: "testdata/valid.toml",
-			},
-			WantPackages: []*extractor.Package{
-				{
-					Name:     "anyio",
-					Version:  "4.0.0",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "anyio==4.0.0",
-						VersionComparator: "==", // bare version — equality inferred
-					},
+			TestTableEntry: extracttest.TestTableEntry{
+				Name: "valid_pipfile",
+				InputConfig: extracttest.ScanInputMockConfig{
+					Path: "testdata/valid.toml",
 				},
-				{
-					Name:     "black",
-					Version:  "",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{"dev"},
-						Requirement:       "black",
-						VersionComparator: "",
+				WantPackages: []*extractor.Package{
+					{
+						Name:     "anyio",
+						Version:  "4.0.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "anyio==4.0.0",
+							VersionComparator: "==", // bare version — equality inferred
+						},
 					},
-				},
-				{
-					Name:     "django",
-					Version:  "4.2.0",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "django~=4.2.0",
-						VersionComparator: "~=",
+					{
+						Name:     "black",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{"dev"},
+							Requirement:       "black",
+							VersionComparator: "",
+						},
 					},
-				},
-				{
-					Name:     "flask",
-					Version:  "",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "flask",
-						VersionComparator: "",
+					{
+						Name:     "compound-pkg",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "compound-pkg>=1.0,<2.0",
+							VersionComparator: "",
+						},
 					},
-				},
-				{
-					Name:     "pytest",
-					Version:  "7.4.3",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{"dev"},
-						Requirement:       "pytest==7.4.3",
-						VersionComparator: "==",
+					{
+						Name:     "django",
+						Version:  "4.2.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "django~=4.2.0",
+							VersionComparator: "~=",
+						},
 					},
-				},
-				// Single-char package name — must not be silently dropped (fix #3).
-				{
-					Name:     "r",
-					Version:  "1.0",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "r==1.0",
-						VersionComparator: "==",
+					{
+						Name:     "editable-pypi",
+						Version:  "1.5.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "editable-pypi==1.5.0",
+							VersionComparator: "==",
+						},
 					},
-				},
-				{
-					Name:     "requests",
-					Version:  "2.31.0",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "requests==2.31.0",
-						VersionComparator: "==",
+					{
+						Name:     "flask",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "flask",
+							VersionComparator: "",
+						},
 					},
-				},
-				{
-					Name:     "urllib3",
-					Version:  "2.0.7",
-					PURLType: purl.TypePyPi,
-					Location: extractor.LocationFromPath("testdata/valid.toml"),
-					Metadata: &requirements.Metadata{
-						DepGroupVals:      []string{},
-						Requirement:       "urllib3==2.0.7",
-						VersionComparator: "==",
+					{
+						Name:     "gt-pkg",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "gt-pkg>2.0.0",
+							VersionComparator: "",
+						},
 					},
+					{
+						Name:     "ne-pkg",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "ne-pkg!=1.5.0",
+							VersionComparator: "",
+						},
+					},
+					{
+						Name:     "pytest",
+						Version:  "7.4.3",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{"dev"},
+							Requirement:       "pytest==7.4.3",
+							VersionComparator: "==",
+						},
+					},
+					{
+						Name:     "pywin32",
+						Version:  "306",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "pywin32==306; sys_platform == 'win32'",
+							VersionComparator: "==",
+						},
+					},
+					// Single-char package name — must not be silently dropped.
+					{
+						Name:     "r",
+						Version:  "1.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "r==1.0",
+							VersionComparator: "==",
+						},
+					},
+					{
+						Name:     "requests",
+						Version:  "2.31.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "requests==2.31.0",
+							VersionComparator: "==",
+						},
+					},
+					{
+						Name:     "some-pkg-name",
+						Version:  "1.2.3",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "some-pkg-name==1.2.3",
+							VersionComparator: "==",
+						},
+					},
+					{
+						Name:     "unversioned-extras",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "unversioned-extras[socks]",
+							VersionComparator: "",
+						},
+					},
+					{
+						Name:     "urllib3",
+						Version:  "2.0.7",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "urllib3[socks]==2.0.7",
+							VersionComparator: "==",
+						},
+					},
+					{
+						Name:     "yolo",
+						Version:  "1.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "yolo===1.0",
+							VersionComparator: "===",
+						},
+					},
+					// -bad-name, mypkg, locallib, urilib, devtool, vcs-plain, url-plain,
+					// path-plain, env-var-plain, bad-int, bad-bool must NOT appear.
 				},
-				// mypkg (git), locallib (path), devtool (editable) must NOT appear —
-				// they are VCS/local deps, not PyPI packages (fix #1).
 			},
 		},
 		{
-			Name: "empty Pipfile",
-			InputConfig: extracttest.ScanInputMockConfig{
-				Path: "testdata/empty.toml",
+			TestTableEntry: extracttest.TestTableEntry{
+				Name: "empty_pipfile",
+				InputConfig: extracttest.ScanInputMockConfig{
+					Path: "testdata/empty.toml",
+				},
+				WantPackages: nil,
 			},
-			WantPackages: nil,
 		},
 		{
-			Name: "invalid Pipfile",
-			InputConfig: extracttest.ScanInputMockConfig{
-				Path: "testdata/invalid.toml",
+			TestTableEntry: extracttest.TestTableEntry{
+				Name: "invalid_pipfile",
+				InputConfig: extracttest.ScanInputMockConfig{
+					Path: "testdata/invalid.toml",
+				},
+				WantErr: extracttest.ContainsErrStr{Str: "could not extract"},
 			},
-			WantErr: cmpopts.AnyError,
+		},
+		{
+			TestTableEntry: extracttest.TestTableEntry{
+				Name: "cancelled_context",
+				InputConfig: extracttest.ScanInputMockConfig{
+					Path: "testdata/valid.toml",
+				},
+				WantErr: context.Canceled,
+			},
+			cancelCtx: true,
 		},
 	}
 
@@ -202,7 +311,14 @@ func TestExtractor_Extract(t *testing.T) {
 			scanInput := extracttest.GenerateScanInputMock(t, tt.InputConfig)
 			defer extracttest.CloseTestScanInput(t, scanInput)
 
-			got, err := extr.Extract(t.Context(), &scanInput)
+			ctx := t.Context()
+			if tt.cancelCtx {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			}
+
+			got, err := extr.Extract(ctx, &scanInput)
 
 			if diff := cmp.Diff(tt.WantErr, err, cmpopts.EquateErrors()); diff != "" {
 				t.Errorf("%s.Extract(%q) error diff (-want +got):\n%s", extr.Name(), tt.InputConfig.Path, diff)
@@ -210,7 +326,7 @@ func TestExtractor_Extract(t *testing.T) {
 			}
 
 			wantInv := inventory.Inventory{Packages: tt.WantPackages}
-			if diff := cmp.Diff(wantInv, got, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+			if diff := cmp.Diff(wantInv, got); diff != "" {
 				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.InputConfig.Path, diff)
 			}
 		})

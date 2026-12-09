@@ -6,17 +6,36 @@ name = "pypi"
 [packages]
 requests = "==2.31.0"
 urllib3 = {version = "==2.0.7", extras = ["socks"]}
+unversioned-extras = {extras = ["socks"]}
+editable-pypi = {version = "==1.5.0", editable = false}
+"Some_Pkg.Name" = "==1.2.3"
 django = "~=4.2.0"
 flask = "*"
 anyio = "4.0.0"
+yolo = "===1.0"
+compound-pkg = ">=1.0,<2.0"
+gt-pkg = ">2.0.0"
+ne-pkg = "!=1.5.0"
+pywin32 = "==306; sys_platform == 'win32'"
 # single-char package name — must not be silently dropped
 r = "==1.0"
-# VCS/path/editable entries — must be skipped, not emitted as PyPI
+# invalid package name — must be skipped
+"-bad-name" = "==1.0"
+# VCS/path/URI/editable=true entries — must be skipped, not emitted as PyPI
 mypkg = {git = "https://github.com/x/mypkg.git", ref = "main"}
 locallib = {path = "../vendor/locallib"}
+urilib = {uri = "https://example.com/urilib.whl"}
 devtool = {editable = true, path = "."}
+# non-PyPI plain-string specs and unsupported TOML types — must be skipped
+vcs-plain = "git+https://user:token@github.com/org/repo.git"
+url-plain = "https://example.com/pkg.whl"
+path-plain = "./local/pkg"
+env-var-plain = "==${ENV_VAR}"
+bad-int = 123
+bad-bool = true
 
 [dev-packages]
 pytest = "==7.4.3"
-requests = "==2.31.0"
+# Different version from [packages] to verify production precedence
+requests = "==1.0.0"
 black = {version = "*"}

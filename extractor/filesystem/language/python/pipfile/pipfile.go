@@ -16,6 +16,7 @@
 package pipfile
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -77,72 +78,28 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 	}
 
 	details := make(map[string]*extractor.Package)
-	addPackages(details, doc.Packages, "", input.Path)
-	addPackages(details, doc.DevPackages, "dev", input.Path)
+	addPackages(details, doc.Packages, []string{}, input.Path)
+	addPackages(details, doc.DevPackages, []string{"dev"}, input.Path)
 
 	return inventory.Inventory{Packages: sortedPackages(details)}, nil
 }
 
-// vcsKeys are inline-table keys that indicate a non-PyPI dependency.
-// Entries containing any of these keys are skipped rather than emitted
-// as an unknown PyPI package with an empty version.
-var vcsKeys = map[string]bool{
-	"git":      true,
-	"hg":       true,
-	"svn":      true,
-	"bzr":      true,
-	"path":     true,
-	"file":     true,
-	"url":      true,
-	"editable": true,
-}
-
-// extractSpecOK retrieves the raw version spec string from a Pipfile dependency
-// value, which may be a plain string (e.g. "==2.31.0") or a TOML inline table
-// with a "version" key (e.g. {version = "==2.0.7", extras = ["socks"]}).
-// It returns (spec, false) on success, or ("", true) when the entry should be
-// skipped — e.g. VCS, path, or editable dependencies that are not PyPI packages.
-func extractSpecOK(val any) (spec string, skip bool) {
-	switch v := val.(type) {
-	case string:
-		return strings.TrimSpace(v), false
-	case map[string]any:
-		// Skip entries that declare a source other than PyPI.
-		for k := range v {
-			if vcsKeys[strings.ToLower(k)] {
-				return "", true
-			}
-		}
-		if ver, ok := v["version"].(string); ok {
-			return strings.TrimSpace(ver), false
-		}
-	}
-	return "", false
-}
-
-func addPackages(details map[string]*extractor.Package, packages map[string]any, group, path string) {
+func addPackages(details map[string]*extractor.Package, packages map[string]any, groups []string, path string) {
 	for rawName, val := range packages {
 		name := pyinternal.NormalizeName(rawName)
-		if name == "" || !pyinternal.IsValidName(name) {
-			continue
-		}
-
-		rawSpec, skip := extractSpecOK(val)
-		if skip {
-			continue
-		}
-		version, comparator := pyinternal.ParseVersionSpec(rawSpec)
-		requirement := pyinternal.BuildRequirement(name, rawSpec)
-
 		// Production packages take precedence over dev packages with the same name.
-		if _, exists := details[name]; exists {
+		if details[name] != nil || !pyinternal.IsValidName(name) {
 			continue
 		}
 
-		groupSlice := []string{}
-		if group != "" {
-			groupSlice = []string{group}
+		rawSpec, extras, ok := extractSpec(val)
+		if !ok {
+			continue
 		}
+
+		verPart, _, _ := strings.Cut(rawSpec, ";")
+		version, comparator := pyinternal.ParseVersionSpec(verPart)
+		requirement := pyinternal.BuildRequirement(name, extras, rawSpec)
 
 		details[name] = &extractor.Package{
 			Name:     name,
@@ -150,7 +107,7 @@ func addPackages(details map[string]*extractor.Package, packages map[string]any,
 			PURLType: purl.TypePyPi,
 			Location: extractor.LocationFromPath(path),
 			Metadata: &requirements.Metadata{
-				DepGroupVals:      groupSlice,
+				DepGroupVals:      groups,
 				Requirement:       requirement,
 				VersionComparator: comparator,
 			},
@@ -158,13 +115,107 @@ func addPackages(details map[string]*extractor.Package, packages map[string]any,
 	}
 }
 
+// extractSpec retrieves the raw version spec string and any extras from a
+// Pipfile dependency value (a plain string or TOML inline table).
+// It returns ok=true for PyPI dependencies and ok=false for VCS, path, URI,
+// editable=true, env-var, or unsupported TOML value types that must be skipped.
+func extractSpec(val any) (string, []string, bool) {
+	switch v := val.(type) {
+	case string:
+		spec := strings.TrimSpace(v)
+		if isNonPyPISpec(spec) {
+			return "", nil, false
+		}
+		return spec, nil, true
+	case map[string]any:
+		// Skip entries that declare a non-PyPI source or editable = true.
+		for k, attr := range v {
+			switch strings.ToLower(k) {
+			case "git", "hg", "svn", "bzr", "path", "file", "url", "uri":
+				return "", nil, false
+			case "editable":
+				if editable, isBool := attr.(bool); isBool && editable {
+					return "", nil, false
+				}
+			}
+		}
+		extras := extractExtras(v["extras"])
+		verVal, hasVer := v["version"]
+		if !hasVer {
+			return "", extras, true
+		}
+		ver, isStr := verVal.(string)
+		if !isStr {
+			return "", nil, false
+		}
+		spec := strings.TrimSpace(ver)
+		if isNonPyPISpec(spec) {
+			return "", nil, false
+		}
+		return spec, extras, true
+	}
+	return "", nil, false
+}
+
+func isNonPyPISpec(spec string) bool {
+	verPart, _, _ := strings.Cut(spec, ";")
+	verPart = strings.TrimSpace(verPart)
+	if verPart == "" || verPart == "*" {
+		return false
+	}
+	if strings.ContainsAny(spec, "$@") || strings.Contains(verPart, "://") ||
+		strings.ContainsAny(verPart, `/\:`) {
+		return true
+	}
+	lower := strings.ToLower(verPart)
+	for _, prefix := range []string{"git+", "hg+", "svn+", "bzr+", "file:", "."} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	for clause := range strings.SplitSeq(verPart, ",") {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
+			return true
+		}
+		for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", ">", "<"} {
+			if after, ok := strings.CutPrefix(clause, sep); ok {
+				clause = strings.TrimSpace(after)
+				break
+			}
+		}
+		if strings.ContainsAny(clause, " \t") {
+			return true
+		}
+	}
+	return false
+}
+
+func extractExtras(raw any) []string {
+	var extras []string
+	switch v := raw.(type) {
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				if trimmed := strings.TrimSpace(s); trimmed != "" {
+					extras = append(extras, trimmed)
+				}
+			}
+		}
+	case []string:
+		for _, s := range v {
+			if trimmed := strings.TrimSpace(s); trimmed != "" {
+				extras = append(extras, trimmed)
+			}
+		}
+	}
+	return extras
+}
+
 func sortedPackages(packages map[string]*extractor.Package) []*extractor.Package {
 	pkgs := slices.Collect(maps.Values(packages))
 	slices.SortFunc(pkgs, func(a, b *extractor.Package) int {
-		if c := strings.Compare(a.Name, b.Name); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Version, b.Version)
+		return cmp.Compare(a.Name, b.Name)
 	})
 	return pkgs
 }

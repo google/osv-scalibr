@@ -192,6 +192,7 @@ func TestScanResultToProtoAndBack(t *testing.T) {
 			HashCheckingModeValues: []string{"sha256:123"},
 			VersionComparator:      ">=",
 			Requirement:            "foo>=1.0",
+			DepGroupVals:           []string{"dev"},
 		},
 	}
 	purlJavascriptPackage := &extractor.Package{
@@ -330,6 +331,7 @@ func TestScanResultToProtoAndBack(t *testing.T) {
 				HashCheckingModeValues: []string{"sha256:123"},
 				VersionComparator:      ">=",
 				Requirement:            "foo>=1.0",
+				DepGroupVals:           []string{"dev"},
 			},
 		},
 	}
