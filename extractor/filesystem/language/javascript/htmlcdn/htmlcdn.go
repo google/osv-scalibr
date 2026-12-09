@@ -230,13 +230,13 @@ func parseScriptTag(filePath string, token *html.Token, tokenizer *html.Tokenize
 				}
 			}
 		} else if attr.Key == "src" {
-			return parseSrcURL(filePath, attr.Val), nil
+			return parseSrcURL(filePath, attr.Val, false), nil
 		}
 	}
 	return []*extractor.Package{}, nil
 }
 
-func parseSrcURL(filePath string, src string) []*extractor.Package {
+func parseSrcURL(filePath string, src string, isInsideImportMap bool) []*extractor.Package {
 	scriptURL, err := url.Parse(src)
 
 	if err != nil {
@@ -255,13 +255,13 @@ func parseSrcURL(filePath string, src string) []*extractor.Package {
 	}
 
 	if scriptURL.Host == "cdn.jsdelivr.net" {
-		return parseJsDelivrCdnPath(filePath, scriptURL)
+		return parseJsDelivrCdnPath(filePath, scriptURL, isInsideImportMap)
 	}
 	if scriptURL.Host == "esm.run" {
-		return parseEsmRunCdnPath(filePath, scriptURL)
+		return parseEsmRunCdnPath(filePath, scriptURL, isInsideImportMap)
 	}
 	if slices.Contains([]string{"unpkg.com", "esm.unpkg.com"}, scriptURL.Host) {
-		return parseUnpkgCdnPath(filePath, scriptURL)
+		return parseUnpkgCdnPath(filePath, scriptURL, isInsideImportMap)
 	}
 	return []*extractor.Package{}
 }
@@ -284,20 +284,20 @@ func parseImportMap(filePath string, importmap string) []*extractor.Package {
 	packages := make([]*extractor.Package, 0)
 
 	for _, url := range data.Imports {
-		packages = slices.Concat(packages, parseSrcURL(filePath, url))
+		packages = slices.Concat(packages, parseSrcURL(filePath, url, true))
 	}
 
 	for _, scopes := range data.Scopes {
 		for _, scope := range scopes {
-			packages = slices.Concat(packages, parseSrcURL(filePath, scope))
+			packages = slices.Concat(packages, parseSrcURL(filePath, scope, true))
 		}
 	}
 
 	return packages
 }
 
-func parseJsDelivrCdnPath(filePath string, url *url.URL) []*extractor.Package {
-	if strings.HasSuffix(url.Path, "/") {
+func parseJsDelivrCdnPath(filePath string, url *url.URL, isInsideImportMap bool) []*extractor.Package {
+	if !isInsideImportMap && strings.HasSuffix(url.Path, "/") {
 		return []*extractor.Package{}
 	}
 
@@ -313,8 +313,8 @@ func parseJsDelivrCdnPath(filePath string, url *url.URL) []*extractor.Package {
 	return parseNpmVersion(filePath, url, packageName, version)
 }
 
-func parseUnpkgCdnPath(filePath string, url *url.URL) []*extractor.Package {
-	if strings.HasSuffix(url.Path, "/") {
+func parseUnpkgCdnPath(filePath string, url *url.URL, isInsideImportMap bool) []*extractor.Package {
+	if !isInsideImportMap && strings.HasSuffix(url.Path, "/") {
 		return []*extractor.Package{}
 	}
 
@@ -330,9 +330,9 @@ func parseUnpkgCdnPath(filePath string, url *url.URL) []*extractor.Package {
 	return parseNpmVersion(filePath, url, packageName, version)
 }
 
-func parseEsmRunCdnPath(filePath string, url *url.URL) []*extractor.Package {
+func parseEsmRunCdnPath(filePath string, url *url.URL, isInsideImportMap bool) []*extractor.Package {
 	// Because esm.run and unpkg.com use the same file path syntax, we can reuse the same function.
-	return parseUnpkgCdnPath(filePath, url)
+	return parseUnpkgCdnPath(filePath, url, isInsideImportMap)
 }
 
 func parseNpmVersion(filePath string, url *url.URL, packageName string, rawVersion string) []*extractor.Package {

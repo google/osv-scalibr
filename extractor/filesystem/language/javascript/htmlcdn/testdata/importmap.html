@@ -45,3 +45,19 @@
 
 <!-- Properly handle minified HTML -->
 <script type="importmap">{}</script><script type="importmap">{"imports":{"imports-only":"https://cdn.jsdelivr.net/npm/minified-html@0.0.0"}}</script>
+
+
+<!-- Allow trailing slashes in URLs, but only in import maps -->
+<script type="importmap">
+{
+  "imports": {
+    "esm.run/": "https://esm.run/@material/web/",
+    "jsdeliver/": "https://cdn.jsdelivr.net/npm/@material/web/",
+    "unpkg/": "https://unpkg.com/@material/web/"
+  }
+}
+</script>
+<!-- This will be ignored due to trailing slash -->
+<script src="https://esm.run/@material/web/"></script>
+<script src="https://cdn.jsdelivr.net/npm/@material/web/"></script>
+<script src="https://unpkg.com/@material/web/"></script>
