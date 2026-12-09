@@ -350,14 +350,14 @@ func parseNpmVersion(filePath string, url *url.URL, packageName string, rawVersi
 	constraint, err := semver.NPM.ParseConstraint(version)
 
 	if err != nil {
-		log.Debugf("failed to parse NPM version %s for dependency %s in %s: %v", version, packageName, filePath, err)
+		log.Debugf("failed to parse NPM version %q for dependency %q in %q: %v", version, packageName, filePath, err)
 		return []*extractor.Package{}
 	}
 
 	npmVersion, err := constraint.CalculateMinVersion()
 
 	if err != nil {
-		log.Debugf("failed to parse NPM version constraint %s for dependency %s in %s: %v", version, packageName, filePath, err)
+		log.Debugf("failed to parse NPM version constraint %q for dependency %q in %q: %v", version, packageName, filePath, err)
 		return []*extractor.Package{}
 	}
 
