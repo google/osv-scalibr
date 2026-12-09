@@ -20,6 +20,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/osv-scalibr/extractor"
 	javascriptmeta "github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson/metadata"
+	cppbinarymeta "github.com/google/osv-scalibr/extractor/filesystem/misc/cppbinary/metadata"
 	dpkgmeta "github.com/google/osv-scalibr/extractor/filesystem/os/dpkg/metadata"
 	freebsdmeta "github.com/google/osv-scalibr/extractor/filesystem/os/freebsd/metadata"
 	cdxmeta "github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx/metadata"
@@ -267,6 +268,26 @@ func TestToPURL(t *testing.T) {
 				Name:      "checkout",
 				Version:   "v4",
 			},
+		},
+		{
+			name: "cppbinary_chrome_purl",
+			pkg: &extractor.Package{
+				Name:     "chrome",
+				Version:  "131.0.6778.85",
+				PURLType: purl.TypeGeneric,
+				Metadata: &cppbinarymeta.Metadata{
+					Vendor:  "google",
+					Product: "chrome",
+				},
+				Location: extractor.LocationFromPath("opt/google/chrome/chrome"),
+			},
+			want: &purl.PackageURL{
+				Type:      purl.TypeGeneric,
+				Namespace: "google",
+				Name:      "chrome",
+				Version:   "131.0.6778.85",
+			},
+			wantStr: "pkg:generic/google/chrome@131.0.6778.85",
 		},
 	}
 

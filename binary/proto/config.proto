@@ -125,6 +125,7 @@ message PluginSpecificConfig {
     GoWorkConfig go_work = 88;
     HaskellStackConfig haskell_stack = 89;
     SBT sbt = 90;
+    CppBinaryConfig cpp_binary = 91;
   }
 }
 
@@ -705,4 +706,12 @@ message GoWorkConfig {
   // Off by default: the go/toolchain directive is a minimum Go version, not the
   // build toolchain, so matching it yields stdlib false positives.
   bool include_stdlib = 1;
+}
+
+// Configuration for the misc/cppbinary ELF .rodata/.data extractor.
+message CppBinaryConfig {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
 }
