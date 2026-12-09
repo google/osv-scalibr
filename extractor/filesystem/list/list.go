@@ -108,6 +108,7 @@ import (
 	browserextensions "github.com/google/osv-scalibr/extractor/filesystem/misc/browser/extensions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/githubactions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/gitrepo"
+	jenkinsplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/jenkins/plugins"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/netscaler"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/vscodeextensions"
 	wordpressplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/wordpress/plugins"
@@ -566,6 +567,7 @@ var (
 		wordpressplugins.Name:  {protoCfg(wordpressplugins.New)},
 		browserextensions.Name: {protoCfg(browserextensions.New)},
 		netscaler.Name:         {protoCfg(netscaler.New)},
+		jenkinsplugins.Name:    {protoCfg(jenkinsplugins.New)},
 	}
 
 	// MiscSource extractors for miscellaneous purposes.
