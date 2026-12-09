@@ -852,14 +852,14 @@ func TestExtract(t *testing.T) {
 					Version:  "0.0.0",
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					PURLType: "npm",
-					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/@material/web/"},
+					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@material/web/"},
 				},
 				{
 					Name:     "@material/web",
 					Version:  "0.0.0",
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					PURLType: "npm",
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@material/web/"},
+					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/@material/web/"},
 				},
 				{
 					Name:     "@material/web",
