@@ -81,13 +81,13 @@ var (
 	}
 )
 
-// Extractor extracts javascript packages from package.json files.
+// Extractor extracts javascript packages from CDN URLs in HTML files.
 type Extractor struct {
 	Stats            stats.Collector
 	maxFileSizeBytes int64
 }
 
-// New returns a package.json extractor.
+// New returns a javascript CDN URL extractor.
 func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 	maxFileSizeBytes := defaultMaxFileSizeBytes
 	if cfg.GetMaxFileSizeBytes() > 0 {
@@ -146,7 +146,7 @@ func (e Extractor) reportFileRequired(path string, fileSizeBytes int64, result s
 	})
 }
 
-// Extract extracts packages from package.json files passed through the scan input.
+// Extract extracts packages from HTML files passed through the scan input.
 func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
 	packages, err := parse(input.Path, input.Reader)
 
