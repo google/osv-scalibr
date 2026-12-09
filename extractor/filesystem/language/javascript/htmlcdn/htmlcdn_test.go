@@ -15,6 +15,8 @@
 package htmlcdn_test
 
 import (
+	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -940,5 +942,48 @@ func TestExtract(t *testing.T) {
 				t.Errorf("Extract(%s) recorded file size %v, want file size %v", tt.path, gotFileSizeMetric, info.Size())
 			}
 		})
+	}
+}
+
+func TestExtractCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	cfg := &cpb.PluginConfig{
+		PluginSpecific: []*cpb.PluginSpecificConfig{
+			{Config: &cpb.PluginSpecificConfig_JavascriptPackageJson{
+				JavascriptPackageJson: &cpb.JavascriptPackageJsonConfig{
+					IncludeDependencies: true,
+				},
+			}},
+		},
+	}
+	e, err := htmlcdn.New(cfg)
+
+	path := "testdata/jsdelivr/latest.html"
+
+	r, err := os.Open(path)
+	defer func() {
+		if err = r.Close(); err != nil {
+			t.Errorf("Close(): %v", err)
+		}
+	}()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	input := &filesystem.ScanInput{
+		FS:     scalibrfs.DirFS("."),
+		Path:   path,
+		Reader: r,
+	}
+
+	packages, err := e.Extract(ctx, input)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Extract(): got %v, want context.Canceled", err)
+	}
+	if !packages.IsEmpty() {
+		t.Errorf("Extract(): empty slice expected")
 	}
 }

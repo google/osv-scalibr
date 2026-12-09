@@ -148,7 +148,7 @@ func (e Extractor) reportFileRequired(path string, fileSizeBytes int64, result s
 
 // Extract extracts packages from HTML files passed through the scan input.
 func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
-	packages, err := parse(input.Path, input.Reader)
+	packages, err := parse(ctx, input.Path, input.Reader)
 
 	if err != nil {
 		e.reportFileExtracted(input.Path, input.Info, err)
@@ -178,11 +178,15 @@ func (e Extractor) reportFileExtracted(path string, fileinfo fs.FileInfo, err er
 	})
 }
 
-func parse(path string, r io.Reader) ([]*extractor.Package, error) {
+func parse(ctx context.Context, path string, r io.Reader) ([]*extractor.Package, error) {
 	packages := make([]*extractor.Package, 0)
 	tokenizer := html.NewTokenizer(r)
 
 	for {
+		if err := ctx.Err(); err != nil {
+			return packages, err
+		}
+
 		switch tokenizer.Next() {
 		case html.ErrorToken:
 			err := tokenizer.Err()
