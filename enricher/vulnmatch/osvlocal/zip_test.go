@@ -481,6 +481,34 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT}}},
 				},
 			},
+			"GHSA-10.json": {
+				Id: "GHSA-10",
+				Affected: []*osvpb.Affected{
+					{
+						Ranges: []*osvpb.Range{
+							{Type: osvpb.Range_SEMVER},
+							{Type: osvpb.Range_GIT, Repo: "https://github.com/org/repo"},
+						},
+					},
+				},
+			},
+			"GHSA-11.json": {
+				Id: "GHSA-11",
+				Affected: []*osvpb.Affected{
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_SEMVER}}},
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "git://github.com/org/repo.git"}}},
+				},
+			},
+			"GHSA-12.json": {
+				Id: "GHSA-12",
+				Affected: []*osvpb.Affected{
+					{
+						Ranges: []*osvpb.Range{
+							{Type: osvpb.Range_GIT, Repo: "https://github.com/anotherorg/anotherrepo"},
+						},
+					},
+				},
+			},
 		})
 	})
 
@@ -499,6 +527,7 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 				PURLType:   purl.TypeGit,
 				SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/some/repo"},
 			},
+			{Name: "https://github.com/org/repo"},
 		},
 		http.DefaultClient,
 	)
@@ -532,6 +561,22 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 			Id: "GHSA-7",
 			Affected: []*osvpb.Affected{
 				{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "https://github.com/some/repo.git"}}},
+			},
+		},
+		{
+			Id: "GHSA-10",
+			Affected: []*osvpb.Affected{
+				{Ranges: []*osvpb.Range{
+					{Type: osvpb.Range_SEMVER},
+					{Type: osvpb.Range_GIT, Repo: "https://github.com/org/repo"},
+				}},
+			},
+		},
+		{
+			Id: "GHSA-11",
+			Affected: []*osvpb.Affected{
+				{Ranges: []*osvpb.Range{{Type: osvpb.Range_SEMVER}}},
+				{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "git://github.com/org/repo.git"}}},
 			},
 		},
 	})
