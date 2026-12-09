@@ -29,11 +29,13 @@ var (
 		HashCheckingModeValues: []string{"hash-checking-mode-value"},
 		VersionComparator:      "version-comparator",
 		Requirement:            "requirement",
+		DepGroupVals:           []string{"dev"},
 	}
 	metadataProto1 = &pb.PythonRequirementsMetadata{
 		HashCheckingModeValues: []string{"hash-checking-mode-value"},
 		VersionComparator:      "version-comparator",
 		Requirement:            "requirement",
+		DepGroupVals:           []string{"dev"},
 	}
 )
 
