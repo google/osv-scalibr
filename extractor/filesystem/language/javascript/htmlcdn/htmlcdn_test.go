@@ -847,6 +847,27 @@ func TestExtract(t *testing.T) {
 					PURLType: "npm",
 					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://cdn.jsdelivr.net/npm/minified-html@0.0.0"},
 				},
+				{
+					Name:     "@material/web",
+					Version:  "0.0.0",
+					Location: extractor.LocationFromPath("testdata/importmap.html"),
+					PURLType: "npm",
+					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/@material/web/"},
+				},
+				{
+					Name:     "@material/web",
+					Version:  "0.0.0",
+					Location: extractor.LocationFromPath("testdata/importmap.html"),
+					PURLType: "npm",
+					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@material/web/"},
+				},
+				{
+					Name:     "@material/web",
+					Version:  "0.0.0",
+					Location: extractor.LocationFromPath("testdata/importmap.html"),
+					PURLType: "npm",
+					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@material/web/"},
+				},
 			},
 		},
 	}
