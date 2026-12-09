@@ -840,6 +840,13 @@ func TestExtract(t *testing.T) {
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://cdn.jsdelivr.net/npm/scopes-only@0.0.0"},
 				},
+				{
+					Name:     "minified-html",
+					Version:  "0.0.0",
+					Location: extractor.LocationFromPath("testdata/importmap.html"),
+					PURLType: "npm",
+					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://cdn.jsdelivr.net/npm/minified-html@0.0.0"},
+				},
 			},
 		},
 	}
