@@ -6882,6 +6882,7 @@ type SecretData struct {
 	//	*SecretData_NugetPackageSourceCredential
 	//	*SecretData_QwenPat_
 	//	*SecretData_ClojarsDeployToken_
+	//	*SecretData_IbmCloudSecretKey
 	Secret        isSecretData_Secret `protobuf_oneof:"secret"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7797,6 +7798,15 @@ func (x *SecretData) GetClojarsDeployToken() *SecretData_ClojarsDeployToken {
 	return nil
 }
 
+func (x *SecretData) GetIbmCloudSecretKey() *SecretData_IBMCloudUserSecretKey {
+	if x != nil {
+		if x, ok := x.Secret.(*SecretData_IbmCloudSecretKey); ok {
+			return x.IbmCloudSecretKey
+		}
+	}
+	return nil
+}
+
 type isSecretData_Secret interface {
 	isSecretData_Secret()
 }
@@ -8189,6 +8199,10 @@ type SecretData_ClojarsDeployToken_ struct {
 	ClojarsDeployToken *SecretData_ClojarsDeployToken `protobuf:"bytes,97,opt,name=clojars_deploy_token,json=clojarsDeployToken,proto3,oneof"`
 }
 
+type SecretData_IbmCloudSecretKey struct {
+	IbmCloudSecretKey *SecretData_IBMCloudUserSecretKey `protobuf:"bytes,98,opt,name=ibm_cloud_secret_key,json=ibmCloudSecretKey,proto3,oneof"`
+}
+
 func (*SecretData_Gcpsak) isSecretData_Secret() {}
 
 func (*SecretData_AnthropicWorkspaceApiKey) isSecretData_Secret() {}
@@ -8382,6 +8396,8 @@ func (*SecretData_NugetPackageSourceCredential) isSecretData_Secret() {}
 func (*SecretData_QwenPat_) isSecretData_Secret() {}
 
 func (*SecretData_ClojarsDeployToken_) isSecretData_Secret() {}
+
+func (*SecretData_IbmCloudSecretKey) isSecretData_Secret() {}
 
 type SecretStatus struct {
 	state         protoimpl.MessageState        `protogen:"open.v1"`
@@ -13610,6 +13626,113 @@ func (x *SecretData_HerokuSecretKeyMetadata) GetNeverExpires() bool {
 	return false
 }
 
+type SecretData_IBMCloudUserSecretKey struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Optional enrichment fields populated when available
+	IbmCloudSecretKeyMetadata *SecretData_IBMCloudUserSecretKeyMetadata `protobuf:"bytes,2,opt,name=ibm_cloud_secret_key_metadata,json=ibmCloudSecretKeyMetadata,proto3,oneof" json:"ibm_cloud_secret_key_metadata,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *SecretData_IBMCloudUserSecretKey) Reset() {
+	*x = SecretData_IBMCloudUserSecretKey{}
+	mi := &file_proto_scan_result_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretData_IBMCloudUserSecretKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretData_IBMCloudUserSecretKey) ProtoMessage() {}
+
+func (x *SecretData_IBMCloudUserSecretKey) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_scan_result_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretData_IBMCloudUserSecretKey.ProtoReflect.Descriptor instead.
+func (*SecretData_IBMCloudUserSecretKey) Descriptor() ([]byte, []int) {
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 79}
+}
+
+func (x *SecretData_IBMCloudUserSecretKey) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *SecretData_IBMCloudUserSecretKey) GetIbmCloudSecretKeyMetadata() *SecretData_IBMCloudUserSecretKeyMetadata {
+	if x != nil {
+		return x.IbmCloudSecretKeyMetadata
+	}
+	return nil
+}
+
+type SecretData_IBMCloudUserSecretKeyMetadata struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// expire_time is nil if the token doesn't expire, and never_expires becomes
+	// true
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	NeverExpires  bool                   `protobuf:"varint,2,opt,name=never_expires,json=neverExpires,proto3" json:"never_expires,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretData_IBMCloudUserSecretKeyMetadata) Reset() {
+	*x = SecretData_IBMCloudUserSecretKeyMetadata{}
+	mi := &file_proto_scan_result_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretData_IBMCloudUserSecretKeyMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretData_IBMCloudUserSecretKeyMetadata) ProtoMessage() {}
+
+func (x *SecretData_IBMCloudUserSecretKeyMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_scan_result_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretData_IBMCloudUserSecretKeyMetadata.ProtoReflect.Descriptor instead.
+func (*SecretData_IBMCloudUserSecretKeyMetadata) Descriptor() ([]byte, []int) {
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 80}
+}
+
+func (x *SecretData_IBMCloudUserSecretKeyMetadata) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+func (x *SecretData_IBMCloudUserSecretKeyMetadata) GetNeverExpires() bool {
+	if x != nil {
+		return x.NeverExpires
+	}
+	return false
+}
+
 type SecretData_TelegramBotToken struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
@@ -13619,7 +13742,7 @@ type SecretData_TelegramBotToken struct {
 
 func (x *SecretData_TelegramBotToken) Reset() {
 	*x = SecretData_TelegramBotToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[174]
+	mi := &file_proto_scan_result_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13631,7 +13754,7 @@ func (x *SecretData_TelegramBotToken) String() string {
 func (*SecretData_TelegramBotToken) ProtoMessage() {}
 
 func (x *SecretData_TelegramBotToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[174]
+	mi := &file_proto_scan_result_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13644,7 +13767,7 @@ func (x *SecretData_TelegramBotToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_TelegramBotToken.ProtoReflect.Descriptor instead.
 func (*SecretData_TelegramBotToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 79}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 81}
 }
 
 func (x *SecretData_TelegramBotToken) GetToken() string {
@@ -13664,7 +13787,7 @@ type SecretData_SalesforceOAuth2AccessToken struct {
 
 func (x *SecretData_SalesforceOAuth2AccessToken) Reset() {
 	*x = SecretData_SalesforceOAuth2AccessToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[175]
+	mi := &file_proto_scan_result_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13676,7 +13799,7 @@ func (x *SecretData_SalesforceOAuth2AccessToken) String() string {
 func (*SecretData_SalesforceOAuth2AccessToken) ProtoMessage() {}
 
 func (x *SecretData_SalesforceOAuth2AccessToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[175]
+	mi := &file_proto_scan_result_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13689,7 +13812,7 @@ func (x *SecretData_SalesforceOAuth2AccessToken) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use SecretData_SalesforceOAuth2AccessToken.ProtoReflect.Descriptor instead.
 func (*SecretData_SalesforceOAuth2AccessToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 80}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 82}
 }
 
 func (x *SecretData_SalesforceOAuth2AccessToken) GetToken() string {
@@ -13708,7 +13831,7 @@ type SecretData_SendGridAPIKey struct {
 
 func (x *SecretData_SendGridAPIKey) Reset() {
 	*x = SecretData_SendGridAPIKey{}
-	mi := &file_proto_scan_result_proto_msgTypes[176]
+	mi := &file_proto_scan_result_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13720,7 +13843,7 @@ func (x *SecretData_SendGridAPIKey) String() string {
 func (*SecretData_SendGridAPIKey) ProtoMessage() {}
 
 func (x *SecretData_SendGridAPIKey) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[176]
+	mi := &file_proto_scan_result_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13733,7 +13856,7 @@ func (x *SecretData_SendGridAPIKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_SendGridAPIKey.ProtoReflect.Descriptor instead.
 func (*SecretData_SendGridAPIKey) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 81}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 83}
 }
 
 func (x *SecretData_SendGridAPIKey) GetKey() string {
@@ -13757,7 +13880,7 @@ type SecretData_SalesforceOAuth2ClientCredentials struct {
 
 func (x *SecretData_SalesforceOAuth2ClientCredentials) Reset() {
 	*x = SecretData_SalesforceOAuth2ClientCredentials{}
-	mi := &file_proto_scan_result_proto_msgTypes[177]
+	mi := &file_proto_scan_result_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13769,7 +13892,7 @@ func (x *SecretData_SalesforceOAuth2ClientCredentials) String() string {
 func (*SecretData_SalesforceOAuth2ClientCredentials) ProtoMessage() {}
 
 func (x *SecretData_SalesforceOAuth2ClientCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[177]
+	mi := &file_proto_scan_result_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13782,7 +13905,7 @@ func (x *SecretData_SalesforceOAuth2ClientCredentials) ProtoReflect() protorefle
 
 // Deprecated: Use SecretData_SalesforceOAuth2ClientCredentials.ProtoReflect.Descriptor instead.
 func (*SecretData_SalesforceOAuth2ClientCredentials) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 82}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 84}
 }
 
 func (x *SecretData_SalesforceOAuth2ClientCredentials) GetId() string {
@@ -13820,7 +13943,7 @@ type SecretData_SalesforceOAuth2RefreshCredentials struct {
 
 func (x *SecretData_SalesforceOAuth2RefreshCredentials) Reset() {
 	*x = SecretData_SalesforceOAuth2RefreshCredentials{}
-	mi := &file_proto_scan_result_proto_msgTypes[178]
+	mi := &file_proto_scan_result_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13832,7 +13955,7 @@ func (x *SecretData_SalesforceOAuth2RefreshCredentials) String() string {
 func (*SecretData_SalesforceOAuth2RefreshCredentials) ProtoMessage() {}
 
 func (x *SecretData_SalesforceOAuth2RefreshCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[178]
+	mi := &file_proto_scan_result_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13845,7 +13968,7 @@ func (x *SecretData_SalesforceOAuth2RefreshCredentials) ProtoReflect() protorefl
 
 // Deprecated: Use SecretData_SalesforceOAuth2RefreshCredentials.ProtoReflect.Descriptor instead.
 func (*SecretData_SalesforceOAuth2RefreshCredentials) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 83}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 85}
 }
 
 func (x *SecretData_SalesforceOAuth2RefreshCredentials) GetId() string {
@@ -13883,7 +14006,7 @@ type SecretData_SalesforceOAuth2JWTCredentials struct {
 
 func (x *SecretData_SalesforceOAuth2JWTCredentials) Reset() {
 	*x = SecretData_SalesforceOAuth2JWTCredentials{}
-	mi := &file_proto_scan_result_proto_msgTypes[179]
+	mi := &file_proto_scan_result_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13895,7 +14018,7 @@ func (x *SecretData_SalesforceOAuth2JWTCredentials) String() string {
 func (*SecretData_SalesforceOAuth2JWTCredentials) ProtoMessage() {}
 
 func (x *SecretData_SalesforceOAuth2JWTCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[179]
+	mi := &file_proto_scan_result_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13908,7 +14031,7 @@ func (x *SecretData_SalesforceOAuth2JWTCredentials) ProtoReflect() protoreflect.
 
 // Deprecated: Use SecretData_SalesforceOAuth2JWTCredentials.ProtoReflect.Descriptor instead.
 func (*SecretData_SalesforceOAuth2JWTCredentials) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 84}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 86}
 }
 
 func (x *SecretData_SalesforceOAuth2JWTCredentials) GetId() string {
@@ -13943,7 +14066,7 @@ type SecretData_BitwardenOAuth2AccessToken struct {
 
 func (x *SecretData_BitwardenOAuth2AccessToken) Reset() {
 	*x = SecretData_BitwardenOAuth2AccessToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[180]
+	mi := &file_proto_scan_result_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13955,7 +14078,7 @@ func (x *SecretData_BitwardenOAuth2AccessToken) String() string {
 func (*SecretData_BitwardenOAuth2AccessToken) ProtoMessage() {}
 
 func (x *SecretData_BitwardenOAuth2AccessToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[180]
+	mi := &file_proto_scan_result_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13968,7 +14091,7 @@ func (x *SecretData_BitwardenOAuth2AccessToken) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use SecretData_BitwardenOAuth2AccessToken.ProtoReflect.Descriptor instead.
 func (*SecretData_BitwardenOAuth2AccessToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 85}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 87}
 }
 
 func (x *SecretData_BitwardenOAuth2AccessToken) GetClientId() string {
@@ -13995,7 +14118,7 @@ type SecretData_HTTPBasicAuth struct {
 
 func (x *SecretData_HTTPBasicAuth) Reset() {
 	*x = SecretData_HTTPBasicAuth{}
-	mi := &file_proto_scan_result_proto_msgTypes[181]
+	mi := &file_proto_scan_result_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14007,7 +14130,7 @@ func (x *SecretData_HTTPBasicAuth) String() string {
 func (*SecretData_HTTPBasicAuth) ProtoMessage() {}
 
 func (x *SecretData_HTTPBasicAuth) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[181]
+	mi := &file_proto_scan_result_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14020,7 +14143,7 @@ func (x *SecretData_HTTPBasicAuth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_HTTPBasicAuth.ProtoReflect.Descriptor instead.
 func (*SecretData_HTTPBasicAuth) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 86}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 88}
 }
 
 func (x *SecretData_HTTPBasicAuth) GetUsername() string {
@@ -14046,7 +14169,7 @@ type SecretData_HTTPBearer struct {
 
 func (x *SecretData_HTTPBearer) Reset() {
 	*x = SecretData_HTTPBearer{}
-	mi := &file_proto_scan_result_proto_msgTypes[182]
+	mi := &file_proto_scan_result_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14058,7 +14181,7 @@ func (x *SecretData_HTTPBearer) String() string {
 func (*SecretData_HTTPBearer) ProtoMessage() {}
 
 func (x *SecretData_HTTPBearer) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[182]
+	mi := &file_proto_scan_result_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14071,7 +14194,7 @@ func (x *SecretData_HTTPBearer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_HTTPBearer.ProtoReflect.Descriptor instead.
 func (*SecretData_HTTPBearer) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 87}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 89}
 }
 
 func (x *SecretData_HTTPBearer) GetValue() string {
@@ -14090,7 +14213,7 @@ type SecretData_HTTPCSRFToken struct {
 
 func (x *SecretData_HTTPCSRFToken) Reset() {
 	*x = SecretData_HTTPCSRFToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[183]
+	mi := &file_proto_scan_result_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14102,7 +14225,7 @@ func (x *SecretData_HTTPCSRFToken) String() string {
 func (*SecretData_HTTPCSRFToken) ProtoMessage() {}
 
 func (x *SecretData_HTTPCSRFToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[183]
+	mi := &file_proto_scan_result_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14115,7 +14238,7 @@ func (x *SecretData_HTTPCSRFToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_HTTPCSRFToken.ProtoReflect.Descriptor instead.
 func (*SecretData_HTTPCSRFToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 88}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 90}
 }
 
 func (x *SecretData_HTTPCSRFToken) GetValue() string {
@@ -14134,7 +14257,7 @@ type SecretData_HTTPCookie struct {
 
 func (x *SecretData_HTTPCookie) Reset() {
 	*x = SecretData_HTTPCookie{}
-	mi := &file_proto_scan_result_proto_msgTypes[184]
+	mi := &file_proto_scan_result_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14146,7 +14269,7 @@ func (x *SecretData_HTTPCookie) String() string {
 func (*SecretData_HTTPCookie) ProtoMessage() {}
 
 func (x *SecretData_HTTPCookie) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[184]
+	mi := &file_proto_scan_result_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14159,7 +14282,7 @@ func (x *SecretData_HTTPCookie) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_HTTPCookie.ProtoReflect.Descriptor instead.
 func (*SecretData_HTTPCookie) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 89}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 91}
 }
 
 func (x *SecretData_HTTPCookie) GetValues() map[string]string {
@@ -14178,7 +14301,7 @@ type SecretData_CursorAPIKey struct {
 
 func (x *SecretData_CursorAPIKey) Reset() {
 	*x = SecretData_CursorAPIKey{}
-	mi := &file_proto_scan_result_proto_msgTypes[185]
+	mi := &file_proto_scan_result_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14190,7 +14313,7 @@ func (x *SecretData_CursorAPIKey) String() string {
 func (*SecretData_CursorAPIKey) ProtoMessage() {}
 
 func (x *SecretData_CursorAPIKey) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[185]
+	mi := &file_proto_scan_result_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14203,7 +14326,7 @@ func (x *SecretData_CursorAPIKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_CursorAPIKey.ProtoReflect.Descriptor instead.
 func (*SecretData_CursorAPIKey) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 90}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 92}
 }
 
 func (x *SecretData_CursorAPIKey) GetKey() string {
@@ -14222,7 +14345,7 @@ type SecretData_CircleCIPersonalAccessToken struct {
 
 func (x *SecretData_CircleCIPersonalAccessToken) Reset() {
 	*x = SecretData_CircleCIPersonalAccessToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[186]
+	mi := &file_proto_scan_result_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14234,7 +14357,7 @@ func (x *SecretData_CircleCIPersonalAccessToken) String() string {
 func (*SecretData_CircleCIPersonalAccessToken) ProtoMessage() {}
 
 func (x *SecretData_CircleCIPersonalAccessToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[186]
+	mi := &file_proto_scan_result_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14247,7 +14370,7 @@ func (x *SecretData_CircleCIPersonalAccessToken) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use SecretData_CircleCIPersonalAccessToken.ProtoReflect.Descriptor instead.
 func (*SecretData_CircleCIPersonalAccessToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 91}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 93}
 }
 
 func (x *SecretData_CircleCIPersonalAccessToken) GetToken() string {
@@ -14266,7 +14389,7 @@ type SecretData_CircleCIProjectToken struct {
 
 func (x *SecretData_CircleCIProjectToken) Reset() {
 	*x = SecretData_CircleCIProjectToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[187]
+	mi := &file_proto_scan_result_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14278,7 +14401,7 @@ func (x *SecretData_CircleCIProjectToken) String() string {
 func (*SecretData_CircleCIProjectToken) ProtoMessage() {}
 
 func (x *SecretData_CircleCIProjectToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[187]
+	mi := &file_proto_scan_result_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14291,7 +14414,7 @@ func (x *SecretData_CircleCIProjectToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_CircleCIProjectToken.ProtoReflect.Descriptor instead.
 func (*SecretData_CircleCIProjectToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 92}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 94}
 }
 
 func (x *SecretData_CircleCIProjectToken) GetToken() string {
@@ -14310,7 +14433,7 @@ type SecretData_URLCredentials struct {
 
 func (x *SecretData_URLCredentials) Reset() {
 	*x = SecretData_URLCredentials{}
-	mi := &file_proto_scan_result_proto_msgTypes[188]
+	mi := &file_proto_scan_result_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14322,7 +14445,7 @@ func (x *SecretData_URLCredentials) String() string {
 func (*SecretData_URLCredentials) ProtoMessage() {}
 
 func (x *SecretData_URLCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[188]
+	mi := &file_proto_scan_result_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14335,7 +14458,7 @@ func (x *SecretData_URLCredentials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_URLCredentials.ProtoReflect.Descriptor instead.
 func (*SecretData_URLCredentials) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 93}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 95}
 }
 
 func (x *SecretData_URLCredentials) GetUrl() string {
@@ -14354,7 +14477,7 @@ type SecretData_SquarePersonalAccessToken struct {
 
 func (x *SecretData_SquarePersonalAccessToken) Reset() {
 	*x = SecretData_SquarePersonalAccessToken{}
-	mi := &file_proto_scan_result_proto_msgTypes[189]
+	mi := &file_proto_scan_result_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14366,7 +14489,7 @@ func (x *SecretData_SquarePersonalAccessToken) String() string {
 func (*SecretData_SquarePersonalAccessToken) ProtoMessage() {}
 
 func (x *SecretData_SquarePersonalAccessToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[189]
+	mi := &file_proto_scan_result_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14379,7 +14502,7 @@ func (x *SecretData_SquarePersonalAccessToken) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use SecretData_SquarePersonalAccessToken.ProtoReflect.Descriptor instead.
 func (*SecretData_SquarePersonalAccessToken) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 94}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 96}
 }
 
 func (x *SecretData_SquarePersonalAccessToken) GetKey() string {
@@ -14398,7 +14521,7 @@ type SecretData_NuGetAPIKey struct {
 
 func (x *SecretData_NuGetAPIKey) Reset() {
 	*x = SecretData_NuGetAPIKey{}
-	mi := &file_proto_scan_result_proto_msgTypes[190]
+	mi := &file_proto_scan_result_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14410,7 +14533,7 @@ func (x *SecretData_NuGetAPIKey) String() string {
 func (*SecretData_NuGetAPIKey) ProtoMessage() {}
 
 func (x *SecretData_NuGetAPIKey) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[190]
+	mi := &file_proto_scan_result_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14423,7 +14546,7 @@ func (x *SecretData_NuGetAPIKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_NuGetAPIKey.ProtoReflect.Descriptor instead.
 func (*SecretData_NuGetAPIKey) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 95}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 97}
 }
 
 func (x *SecretData_NuGetAPIKey) GetKey() string {
@@ -14443,7 +14566,7 @@ type SecretData_SquareOAuthApplicationSecret struct {
 
 func (x *SecretData_SquareOAuthApplicationSecret) Reset() {
 	*x = SecretData_SquareOAuthApplicationSecret{}
-	mi := &file_proto_scan_result_proto_msgTypes[191]
+	mi := &file_proto_scan_result_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14455,7 +14578,7 @@ func (x *SecretData_SquareOAuthApplicationSecret) String() string {
 func (*SecretData_SquareOAuthApplicationSecret) ProtoMessage() {}
 
 func (x *SecretData_SquareOAuthApplicationSecret) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[191]
+	mi := &file_proto_scan_result_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14468,7 +14591,7 @@ func (x *SecretData_SquareOAuthApplicationSecret) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use SecretData_SquareOAuthApplicationSecret.ProtoReflect.Descriptor instead.
 func (*SecretData_SquareOAuthApplicationSecret) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 96}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 98}
 }
 
 func (x *SecretData_SquareOAuthApplicationSecret) GetId() string {
@@ -14494,7 +14617,7 @@ type SecretData_QwenPat struct {
 
 func (x *SecretData_QwenPat) Reset() {
 	*x = SecretData_QwenPat{}
-	mi := &file_proto_scan_result_proto_msgTypes[192]
+	mi := &file_proto_scan_result_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14506,7 +14629,7 @@ func (x *SecretData_QwenPat) String() string {
 func (*SecretData_QwenPat) ProtoMessage() {}
 
 func (x *SecretData_QwenPat) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_scan_result_proto_msgTypes[192]
+	mi := &file_proto_scan_result_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14519,7 +14642,7 @@ func (x *SecretData_QwenPat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretData_QwenPat.ProtoReflect.Descriptor instead.
 func (*SecretData_QwenPat) Descriptor() ([]byte, []int) {
-	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 97}
+	return file_proto_scan_result_proto_rawDescGZIP(), []int{73, 99}
 }
 
 func (x *SecretData_QwenPat) GetPat() string {
@@ -15088,7 +15211,7 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x06secret\x18\x01 \x01(\v2\x13.scalibr.SecretDataR\x06secret\x12-\n" +
 	"\x06status\x18\x02 \x01(\v2\x15.scalibr.SecretStatusR\x06status\x129\n" +
 	"\tlocations\x18\x03 \x03(\v2\x17.scalibr.LocationLegacyB\x02\x18\x01R\tlocations\x12-\n" +
-	"\blocation\x18\x04 \x01(\v2\x11.scalibr.LocationR\blocation\"\xf7|\n" +
+	"\blocation\x18\x04 \x01(\v2\x11.scalibr.LocationR\blocation\"\xa1\x80\x01\n" +
 	"\n" +
 	"SecretData\x124\n" +
 	"\x06gcpsak\x18\x01 \x01(\v2\x1a.scalibr.SecretData.GCPSAKH\x00R\x06gcpsak\x12m\n" +
@@ -15200,7 +15323,8 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x16nuget_proxy_credential\x18^ \x01(\v2(.scalibr.SecretData.NuGetProxyCredentialH\x00R\x14nugetProxyCredential\x12y\n" +
 	"\x1fnuget_package_source_credential\x18_ \x01(\v20.scalibr.SecretData.NuGetPackageSourceCredentialH\x00R\x1cnugetPackageSourceCredential\x128\n" +
 	"\bqwen_pat\x18` \x01(\v2\x1b.scalibr.SecretData.QwenPatH\x00R\aqwenPat\x12Z\n" +
-	"\x14clojars_deploy_token\x18a \x01(\v2&.scalibr.SecretData.ClojarsDeployTokenH\x00R\x12clojarsDeployToken\x1a\xb0\x03\n" +
+	"\x14clojars_deploy_token\x18a \x01(\v2&.scalibr.SecretData.ClojarsDeployTokenH\x00R\x12clojarsDeployToken\x12\\\n" +
+	"\x14ibm_cloud_secret_key\x18b \x01(\v2).scalibr.SecretData.IBMCloudUserSecretKeyH\x00R\x11ibmCloudSecretKey\x1a\xb0\x03\n" +
 	"\x06GCPSAK\x12$\n" +
 	"\x0eprivate_key_id\x18\x01 \x01(\tR\fprivateKeyId\x12!\n" +
 	"\fclient_email\x18\x02 \x01(\tR\vclientEmail\x12\x1c\n" +
@@ -15438,6 +15562,14 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x17HerokuSecretKeyMetadata\x12:\n" +
 	"\vexpire_time\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\n" +
 	"expireTime\x12#\n" +
+	"\rnever_expires\x18\x02 \x01(\bR\fneverExpires\x1a\xc5\x01\n" +
+	"\x15IBMCloudUserSecretKey\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12x\n" +
+	"\x1dibm_cloud_secret_key_metadata\x18\x02 \x01(\v21.scalibr.SecretData.IBMCloudUserSecretKeyMetadataH\x00R\x19ibmCloudSecretKeyMetadata\x88\x01\x01B \n" +
+	"\x1e_ibm_cloud_secret_key_metadata\x1a\x81\x01\n" +
+	"\x1dIBMCloudUserSecretKeyMetadata\x12;\n" +
+	"\vexpire_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\x12#\n" +
 	"\rnever_expires\x18\x02 \x01(\bR\fneverExpires\x1a(\n" +
 	"\x10TelegramBotToken\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x1a3\n" +
@@ -15619,7 +15751,7 @@ func file_proto_scan_result_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_scan_result_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_proto_scan_result_proto_msgTypes = make([]protoimpl.MessageInfo, 196)
+var file_proto_scan_result_proto_msgTypes = make([]protoimpl.MessageInfo, 198)
 var file_proto_scan_result_proto_goTypes = []any{
 	(VexJustification)(0),                                    // 0: scalibr.VexJustification
 	(SeverityEnum)(0),                                        // 1: scalibr.SeverityEnum
@@ -15802,36 +15934,38 @@ var file_proto_scan_result_proto_goTypes = []any{
 	(*SecretData_DiscordBotToken)(nil),                      // 178: scalibr.SecretData.DiscordBotToken
 	(*SecretData_HerokuSecretKey)(nil),                      // 179: scalibr.SecretData.HerokuSecretKey
 	(*SecretData_HerokuSecretKeyMetadata)(nil),              // 180: scalibr.SecretData.HerokuSecretKeyMetadata
-	(*SecretData_TelegramBotToken)(nil),                     // 181: scalibr.SecretData.TelegramBotToken
-	(*SecretData_SalesforceOAuth2AccessToken)(nil),          // 182: scalibr.SecretData.SalesforceOAuth2AccessToken
-	(*SecretData_SendGridAPIKey)(nil),                       // 183: scalibr.SecretData.SendGridAPIKey
-	(*SecretData_SalesforceOAuth2ClientCredentials)(nil),    // 184: scalibr.SecretData.SalesforceOAuth2ClientCredentials
-	(*SecretData_SalesforceOAuth2RefreshCredentials)(nil),   // 185: scalibr.SecretData.SalesforceOAuth2RefreshCredentials
-	(*SecretData_SalesforceOAuth2JWTCredentials)(nil),       // 186: scalibr.SecretData.SalesforceOAuth2JWTCredentials
-	(*SecretData_BitwardenOAuth2AccessToken)(nil),           // 187: scalibr.SecretData.BitwardenOAuth2AccessToken
-	(*SecretData_HTTPBasicAuth)(nil),                        // 188: scalibr.SecretData.HTTPBasicAuth
-	(*SecretData_HTTPBearer)(nil),                           // 189: scalibr.SecretData.HTTPBearer
-	(*SecretData_HTTPCSRFToken)(nil),                        // 190: scalibr.SecretData.HTTPCSRFToken
-	(*SecretData_HTTPCookie)(nil),                           // 191: scalibr.SecretData.HTTPCookie
-	(*SecretData_CursorAPIKey)(nil),                         // 192: scalibr.SecretData.CursorAPIKey
-	(*SecretData_CircleCIPersonalAccessToken)(nil),          // 193: scalibr.SecretData.CircleCIPersonalAccessToken
-	(*SecretData_CircleCIProjectToken)(nil),                 // 194: scalibr.SecretData.CircleCIProjectToken
-	(*SecretData_URLCredentials)(nil),                       // 195: scalibr.SecretData.URLCredentials
-	(*SecretData_SquarePersonalAccessToken)(nil),            // 196: scalibr.SecretData.SquarePersonalAccessToken
-	(*SecretData_NuGetAPIKey)(nil),                          // 197: scalibr.SecretData.NuGetAPIKey
-	(*SecretData_SquareOAuthApplicationSecret)(nil),         // 198: scalibr.SecretData.SquareOAuthApplicationSecret
-	(*SecretData_QwenPat)(nil),                              // 199: scalibr.SecretData.QwenPat
-	nil,                                                     // 200: scalibr.SecretData.HTTPCookie.ValuesEntry
-	nil,                                                     // 201: scalibr.ContainerImageMetadata.OsInfoEntry
-	nil,                                                     // 202: scalibr.ContainerImageMetadata.LabelsEntry
-	(*timestamppb.Timestamp)(nil),                           // 203: google.protobuf.Timestamp
-	(*anypb.Any)(nil),                                       // 204: google.protobuf.Any
-	(*osvschema.Vulnerability)(nil),                         // 205: osv.Vulnerability
-	(*durationpb.Duration)(nil),                             // 206: google.protobuf.Duration
+	(*SecretData_IBMCloudUserSecretKey)(nil),                // 181: scalibr.SecretData.IBMCloudUserSecretKey
+	(*SecretData_IBMCloudUserSecretKeyMetadata)(nil),        // 182: scalibr.SecretData.IBMCloudUserSecretKeyMetadata
+	(*SecretData_TelegramBotToken)(nil),                     // 183: scalibr.SecretData.TelegramBotToken
+	(*SecretData_SalesforceOAuth2AccessToken)(nil),          // 184: scalibr.SecretData.SalesforceOAuth2AccessToken
+	(*SecretData_SendGridAPIKey)(nil),                       // 185: scalibr.SecretData.SendGridAPIKey
+	(*SecretData_SalesforceOAuth2ClientCredentials)(nil),    // 186: scalibr.SecretData.SalesforceOAuth2ClientCredentials
+	(*SecretData_SalesforceOAuth2RefreshCredentials)(nil),   // 187: scalibr.SecretData.SalesforceOAuth2RefreshCredentials
+	(*SecretData_SalesforceOAuth2JWTCredentials)(nil),       // 188: scalibr.SecretData.SalesforceOAuth2JWTCredentials
+	(*SecretData_BitwardenOAuth2AccessToken)(nil),           // 189: scalibr.SecretData.BitwardenOAuth2AccessToken
+	(*SecretData_HTTPBasicAuth)(nil),                        // 190: scalibr.SecretData.HTTPBasicAuth
+	(*SecretData_HTTPBearer)(nil),                           // 191: scalibr.SecretData.HTTPBearer
+	(*SecretData_HTTPCSRFToken)(nil),                        // 192: scalibr.SecretData.HTTPCSRFToken
+	(*SecretData_HTTPCookie)(nil),                           // 193: scalibr.SecretData.HTTPCookie
+	(*SecretData_CursorAPIKey)(nil),                         // 194: scalibr.SecretData.CursorAPIKey
+	(*SecretData_CircleCIPersonalAccessToken)(nil),          // 195: scalibr.SecretData.CircleCIPersonalAccessToken
+	(*SecretData_CircleCIProjectToken)(nil),                 // 196: scalibr.SecretData.CircleCIProjectToken
+	(*SecretData_URLCredentials)(nil),                       // 197: scalibr.SecretData.URLCredentials
+	(*SecretData_SquarePersonalAccessToken)(nil),            // 198: scalibr.SecretData.SquarePersonalAccessToken
+	(*SecretData_NuGetAPIKey)(nil),                          // 199: scalibr.SecretData.NuGetAPIKey
+	(*SecretData_SquareOAuthApplicationSecret)(nil),         // 200: scalibr.SecretData.SquareOAuthApplicationSecret
+	(*SecretData_QwenPat)(nil),                              // 201: scalibr.SecretData.QwenPat
+	nil,                                                     // 202: scalibr.SecretData.HTTPCookie.ValuesEntry
+	nil,                                                     // 203: scalibr.ContainerImageMetadata.OsInfoEntry
+	nil,                                                     // 204: scalibr.ContainerImageMetadata.LabelsEntry
+	(*timestamppb.Timestamp)(nil),                           // 205: google.protobuf.Timestamp
+	(*anypb.Any)(nil),                                       // 206: google.protobuf.Any
+	(*osvschema.Vulnerability)(nil),                         // 207: osv.Vulnerability
+	(*durationpb.Duration)(nil),                             // 208: google.protobuf.Duration
 }
 var file_proto_scan_result_proto_depIdxs = []int32{
-	203, // 0: scalibr.ScanResult.start_time:type_name -> google.protobuf.Timestamp
-	203, // 1: scalibr.ScanResult.end_time:type_name -> google.protobuf.Timestamp
+	205, // 0: scalibr.ScanResult.start_time:type_name -> google.protobuf.Timestamp
+	205, // 1: scalibr.ScanResult.end_time:type_name -> google.protobuf.Timestamp
 	9,   // 2: scalibr.ScanResult.status:type_name -> scalibr.ScanStatus
 	10,  // 3: scalibr.ScanResult.plugin_status:type_name -> scalibr.PluginStatus
 	8,   // 4: scalibr.ScanResult.inventory:type_name -> scalibr.Inventory
@@ -15847,7 +15981,7 @@ var file_proto_scan_result_proto_depIdxs = []int32{
 	14,  // 14: scalibr.Package.source_code:type_name -> scalibr.SourceCodeIdentifier
 	19,  // 15: scalibr.Package.purl:type_name -> scalibr.Purl
 	13,  // 16: scalibr.Package.location:type_name -> scalibr.PackageLocation
-	204, // 17: scalibr.Package.metadata_any:type_name -> google.protobuf.Any
+	206, // 17: scalibr.Package.metadata_any:type_name -> google.protobuf.Any
 	26,  // 18: scalibr.Package.python_metadata:type_name -> scalibr.PythonPackageMetadata
 	27,  // 19: scalibr.Package.pyproject_metadata:type_name -> scalibr.PyprojectMetadata
 	28,  // 20: scalibr.Package.ruby_gem_metadata:type_name -> scalibr.RubyGemMetadata
@@ -15903,7 +16037,7 @@ var file_proto_scan_result_proto_depIdxs = []int32{
 	17,  // 70: scalibr.PackageExploitabilitySignal.vuln_identifiers:type_name -> scalibr.VulnIdentifiers
 	0,   // 71: scalibr.FindingExploitabilitySignal.justification:type_name -> scalibr.VexJustification
 	20,  // 72: scalibr.Purl.qualifiers:type_name -> scalibr.Qualifier
-	205, // 73: scalibr.PackageVuln.vuln:type_name -> osv.Vulnerability
+	207, // 73: scalibr.PackageVuln.vuln:type_name -> osv.Vulnerability
 	18,  // 74: scalibr.PackageVuln.exploitability_signals:type_name -> scalibr.FindingExploitabilitySignal
 	23,  // 75: scalibr.GenericFinding.adv:type_name -> scalibr.GenericFindingAdvisory
 	25,  // 76: scalibr.GenericFinding.target:type_name -> scalibr.GenericFindingTargetDetails
@@ -15921,8 +16055,8 @@ var file_proto_scan_result_proto_depIdxs = []int32{
 	52,  // 88: scalibr.JavaArchiveMetadata.dependencies:type_name -> scalibr.JavaLockfileDependency
 	53,  // 89: scalibr.JavaArchiveMetadata.parent:type_name -> scalibr.JavaLockfileParent
 	101, // 90: scalibr.PodmanMetadata.exposed_ports:type_name -> scalibr.PodmanMetadata.ExposedPortsEntry
-	203, // 91: scalibr.PodmanMetadata.started_time:type_name -> google.protobuf.Timestamp
-	203, // 92: scalibr.PodmanMetadata.finished_time:type_name -> google.protobuf.Timestamp
+	205, // 91: scalibr.PodmanMetadata.started_time:type_name -> google.protobuf.Timestamp
+	205, // 92: scalibr.PodmanMetadata.finished_time:type_name -> google.protobuf.Timestamp
 	75,  // 93: scalibr.DockerContainersMetadata.ports:type_name -> scalibr.DockerPort
 	78,  // 94: scalibr.UnknownBinaryMetadata.attribution:type_name -> scalibr.UnknownBinaryAttribution
 	80,  // 95: scalibr.Secret.secret:type_name -> scalibr.SecretData
@@ -15987,20 +16121,20 @@ var file_proto_scan_result_proto_depIdxs = []int32{
 	174, // 154: scalibr.SecretData.code_commit_credentials:type_name -> scalibr.SecretData.CodeCommitCredentials
 	175, // 155: scalibr.SecretData.bitbucket_credentials:type_name -> scalibr.SecretData.BitBucketCredentials
 	177, // 156: scalibr.SecretData.paystack_secret_key:type_name -> scalibr.SecretData.PaystackSecretKey
-	181, // 157: scalibr.SecretData.telegram_bot_api_token:type_name -> scalibr.SecretData.TelegramBotToken
-	192, // 158: scalibr.SecretData.cursor_api_key:type_name -> scalibr.SecretData.CursorAPIKey
+	183, // 157: scalibr.SecretData.telegram_bot_api_token:type_name -> scalibr.SecretData.TelegramBotToken
+	194, // 158: scalibr.SecretData.cursor_api_key:type_name -> scalibr.SecretData.CursorAPIKey
 	176, // 159: scalibr.SecretData.elastic_cloud_api_key:type_name -> scalibr.SecretData.ElasticCloudAPIKey
-	195, // 160: scalibr.SecretData.url_credentials:type_name -> scalibr.SecretData.URLCredentials
-	184, // 161: scalibr.SecretData.salesforce_oauth2_client_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2ClientCredentials
-	182, // 162: scalibr.SecretData.salesforce_oauth2_access_token:type_name -> scalibr.SecretData.SalesforceOAuth2AccessToken
-	185, // 163: scalibr.SecretData.salesforce_oauth2_refresh_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2RefreshCredentials
+	197, // 160: scalibr.SecretData.url_credentials:type_name -> scalibr.SecretData.URLCredentials
+	186, // 161: scalibr.SecretData.salesforce_oauth2_client_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2ClientCredentials
+	184, // 162: scalibr.SecretData.salesforce_oauth2_access_token:type_name -> scalibr.SecretData.SalesforceOAuth2AccessToken
+	187, // 163: scalibr.SecretData.salesforce_oauth2_refresh_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2RefreshCredentials
 	108, // 164: scalibr.SecretData.mistral_api_key:type_name -> scalibr.SecretData.MistralAPIKey
-	193, // 165: scalibr.SecretData.circleci_personal_access_token:type_name -> scalibr.SecretData.CircleCIPersonalAccessToken
-	194, // 166: scalibr.SecretData.circleci_project_token:type_name -> scalibr.SecretData.CircleCIProjectToken
-	196, // 167: scalibr.SecretData.square_personal_access_token:type_name -> scalibr.SecretData.SquarePersonalAccessToken
-	198, // 168: scalibr.SecretData.square_oauth_application_secret:type_name -> scalibr.SecretData.SquareOAuthApplicationSecret
-	186, // 169: scalibr.SecretData.salesforce_oauth2_jwt_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2JWTCredentials
-	183, // 170: scalibr.SecretData.sendgrid_api_key:type_name -> scalibr.SecretData.SendGridAPIKey
+	195, // 165: scalibr.SecretData.circleci_personal_access_token:type_name -> scalibr.SecretData.CircleCIPersonalAccessToken
+	196, // 166: scalibr.SecretData.circleci_project_token:type_name -> scalibr.SecretData.CircleCIProjectToken
+	198, // 167: scalibr.SecretData.square_personal_access_token:type_name -> scalibr.SecretData.SquarePersonalAccessToken
+	200, // 168: scalibr.SecretData.square_oauth_application_secret:type_name -> scalibr.SecretData.SquareOAuthApplicationSecret
+	188, // 169: scalibr.SecretData.salesforce_oauth2_jwt_credentials:type_name -> scalibr.SecretData.SalesforceOAuth2JWTCredentials
+	185, // 170: scalibr.SecretData.sendgrid_api_key:type_name -> scalibr.SecretData.SendGridAPIKey
 	120, // 171: scalibr.SecretData.deno_pat:type_name -> scalibr.SecretData.DenoPat
 	179, // 172: scalibr.SecretData.heroku_secret_key:type_name -> scalibr.SecretData.HerokuSecretKey
 	132, // 173: scalibr.SecretData.npmjs_access_token:type_name -> scalibr.SecretData.NpmJsAccessToken
@@ -16016,44 +16150,47 @@ var file_proto_scan_result_proto_depIdxs = []int32{
 	165, // 183: scalibr.SecretData.packagist_conductor_update_token:type_name -> scalibr.SecretData.PackagistConductorUpdateToken
 	159, // 184: scalibr.SecretData.composer_http_basic_credentials:type_name -> scalibr.SecretData.ComposerPackagistCredentials
 	178, // 185: scalibr.SecretData.discord_bot_token:type_name -> scalibr.SecretData.DiscordBotToken
-	187, // 186: scalibr.SecretData.bitwarden_oauth2_access_token:type_name -> scalibr.SecretData.BitwardenOAuth2AccessToken
-	188, // 187: scalibr.SecretData.http_basic_auth:type_name -> scalibr.SecretData.HTTPBasicAuth
-	189, // 188: scalibr.SecretData.http_bearer:type_name -> scalibr.SecretData.HTTPBearer
-	190, // 189: scalibr.SecretData.http_csrf_token:type_name -> scalibr.SecretData.HTTPCSRFToken
-	191, // 190: scalibr.SecretData.http_cookie:type_name -> scalibr.SecretData.HTTPCookie
-	197, // 191: scalibr.SecretData.nuget_api_key:type_name -> scalibr.SecretData.NuGetAPIKey
+	189, // 186: scalibr.SecretData.bitwarden_oauth2_access_token:type_name -> scalibr.SecretData.BitwardenOAuth2AccessToken
+	190, // 187: scalibr.SecretData.http_basic_auth:type_name -> scalibr.SecretData.HTTPBasicAuth
+	191, // 188: scalibr.SecretData.http_bearer:type_name -> scalibr.SecretData.HTTPBearer
+	192, // 189: scalibr.SecretData.http_csrf_token:type_name -> scalibr.SecretData.HTTPCSRFToken
+	193, // 190: scalibr.SecretData.http_cookie:type_name -> scalibr.SecretData.HTTPCookie
+	199, // 191: scalibr.SecretData.nuget_api_key:type_name -> scalibr.SecretData.NuGetAPIKey
 	121, // 192: scalibr.SecretData.nuget_proxy_credential:type_name -> scalibr.SecretData.NuGetProxyCredential
 	122, // 193: scalibr.SecretData.nuget_package_source_credential:type_name -> scalibr.SecretData.NuGetPackageSourceCredential
-	199, // 194: scalibr.SecretData.qwen_pat:type_name -> scalibr.SecretData.QwenPat
+	201, // 194: scalibr.SecretData.qwen_pat:type_name -> scalibr.SecretData.QwenPat
 	104, // 195: scalibr.SecretData.clojars_deploy_token:type_name -> scalibr.SecretData.ClojarsDeployToken
-	6,   // 196: scalibr.SecretStatus.status:type_name -> scalibr.SecretStatus.SecretStatusEnum
-	203, // 197: scalibr.SecretStatus.last_updated:type_name -> google.protobuf.Timestamp
-	83,  // 198: scalibr.LocationLegacy.filepath:type_name -> scalibr.Filepath
-	84,  // 199: scalibr.LocationLegacy.filepath_with_layer_details:type_name -> scalibr.FilepathWithLayerDetails
-	85,  // 200: scalibr.LocationLegacy.environment_variable:type_name -> scalibr.EnvironmentVariable
-	86,  // 201: scalibr.LocationLegacy.container_command:type_name -> scalibr.ContainerCommand
-	15,  // 202: scalibr.FilepathWithLayerDetails.layer_details:type_name -> scalibr.LayerDetails
-	88,  // 203: scalibr.Location.file:type_name -> scalibr.File
-	92,  // 204: scalibr.ContainerImageMetadata.layer_metadata:type_name -> scalibr.LayerMetadata
-	90,  // 205: scalibr.ContainerImageMetadata.base_image_chains:type_name -> scalibr.BaseImageChain
-	201, // 206: scalibr.ContainerImageMetadata.os_info:type_name -> scalibr.ContainerImageMetadata.OsInfoEntry
-	202, // 207: scalibr.ContainerImageMetadata.labels:type_name -> scalibr.ContainerImageMetadata.LabelsEntry
-	91,  // 208: scalibr.BaseImageChain.base_images:type_name -> scalibr.BaseImageDetails
-	93,  // 209: scalibr.LayerMetadata.attributes:type_name -> scalibr.LayerAttribute
-	3,   // 210: scalibr.InfoType.sensitivity:type_name -> scalibr.SensitivityLevel
-	94,  // 211: scalibr.SensitiveInformation.info_type:type_name -> scalibr.InfoType
-	4,   // 212: scalibr.SensitiveInformation.likelihood:type_name -> scalibr.Likelihood
-	87,  // 213: scalibr.SensitiveInformation.location:type_name -> scalibr.Location
-	99,  // 214: scalibr.RubyGemMetadata.Dependency.requirements:type_name -> scalibr.RubyGemMetadata.Dependency.RequirementConstraint
-	68,  // 215: scalibr.PodmanMetadata.ExposedPortsEntry.value:type_name -> scalibr.Protocol
-	180, // 216: scalibr.SecretData.HerokuSecretKey.heroku_secret_key_metadata:type_name -> scalibr.SecretData.HerokuSecretKeyMetadata
-	206, // 217: scalibr.SecretData.HerokuSecretKeyMetadata.expire_time:type_name -> google.protobuf.Duration
-	200, // 218: scalibr.SecretData.HTTPCookie.values:type_name -> scalibr.SecretData.HTTPCookie.ValuesEntry
-	219, // [219:219] is the sub-list for method output_type
-	219, // [219:219] is the sub-list for method input_type
-	219, // [219:219] is the sub-list for extension type_name
-	219, // [219:219] is the sub-list for extension extendee
-	0,   // [0:219] is the sub-list for field type_name
+	181, // 196: scalibr.SecretData.ibm_cloud_secret_key:type_name -> scalibr.SecretData.IBMCloudUserSecretKey
+	6,   // 197: scalibr.SecretStatus.status:type_name -> scalibr.SecretStatus.SecretStatusEnum
+	205, // 198: scalibr.SecretStatus.last_updated:type_name -> google.protobuf.Timestamp
+	83,  // 199: scalibr.LocationLegacy.filepath:type_name -> scalibr.Filepath
+	84,  // 200: scalibr.LocationLegacy.filepath_with_layer_details:type_name -> scalibr.FilepathWithLayerDetails
+	85,  // 201: scalibr.LocationLegacy.environment_variable:type_name -> scalibr.EnvironmentVariable
+	86,  // 202: scalibr.LocationLegacy.container_command:type_name -> scalibr.ContainerCommand
+	15,  // 203: scalibr.FilepathWithLayerDetails.layer_details:type_name -> scalibr.LayerDetails
+	88,  // 204: scalibr.Location.file:type_name -> scalibr.File
+	92,  // 205: scalibr.ContainerImageMetadata.layer_metadata:type_name -> scalibr.LayerMetadata
+	90,  // 206: scalibr.ContainerImageMetadata.base_image_chains:type_name -> scalibr.BaseImageChain
+	203, // 207: scalibr.ContainerImageMetadata.os_info:type_name -> scalibr.ContainerImageMetadata.OsInfoEntry
+	204, // 208: scalibr.ContainerImageMetadata.labels:type_name -> scalibr.ContainerImageMetadata.LabelsEntry
+	91,  // 209: scalibr.BaseImageChain.base_images:type_name -> scalibr.BaseImageDetails
+	93,  // 210: scalibr.LayerMetadata.attributes:type_name -> scalibr.LayerAttribute
+	3,   // 211: scalibr.InfoType.sensitivity:type_name -> scalibr.SensitivityLevel
+	94,  // 212: scalibr.SensitiveInformation.info_type:type_name -> scalibr.InfoType
+	4,   // 213: scalibr.SensitiveInformation.likelihood:type_name -> scalibr.Likelihood
+	87,  // 214: scalibr.SensitiveInformation.location:type_name -> scalibr.Location
+	99,  // 215: scalibr.RubyGemMetadata.Dependency.requirements:type_name -> scalibr.RubyGemMetadata.Dependency.RequirementConstraint
+	68,  // 216: scalibr.PodmanMetadata.ExposedPortsEntry.value:type_name -> scalibr.Protocol
+	180, // 217: scalibr.SecretData.HerokuSecretKey.heroku_secret_key_metadata:type_name -> scalibr.SecretData.HerokuSecretKeyMetadata
+	208, // 218: scalibr.SecretData.HerokuSecretKeyMetadata.expire_time:type_name -> google.protobuf.Duration
+	182, // 219: scalibr.SecretData.IBMCloudUserSecretKey.ibm_cloud_secret_key_metadata:type_name -> scalibr.SecretData.IBMCloudUserSecretKeyMetadata
+	205, // 220: scalibr.SecretData.IBMCloudUserSecretKeyMetadata.expire_time:type_name -> google.protobuf.Timestamp
+	202, // 221: scalibr.SecretData.HTTPCookie.values:type_name -> scalibr.SecretData.HTTPCookie.ValuesEntry
+	222, // [222:222] is the sub-list for method output_type
+	222, // [222:222] is the sub-list for method input_type
+	222, // [222:222] is the sub-list for extension type_name
+	222, // [222:222] is the sub-list for extension extendee
+	0,   // [0:222] is the sub-list for field type_name
 }
 
 func init() { file_proto_scan_result_proto_init() }
@@ -16217,6 +16354,7 @@ func file_proto_scan_result_proto_init() {
 		(*SecretData_NugetPackageSourceCredential)(nil),
 		(*SecretData_QwenPat_)(nil),
 		(*SecretData_ClojarsDeployToken_)(nil),
+		(*SecretData_IbmCloudSecretKey)(nil),
 	}
 	file_proto_scan_result_proto_msgTypes[75].OneofWrappers = []any{
 		(*LocationLegacy_Filepath)(nil),
@@ -16225,13 +16363,14 @@ func file_proto_scan_result_proto_init() {
 		(*LocationLegacy_ContainerCommand)(nil),
 	}
 	file_proto_scan_result_proto_msgTypes[172].OneofWrappers = []any{}
+	file_proto_scan_result_proto_msgTypes[174].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_scan_result_proto_rawDesc), len(file_proto_scan_result_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   196,
+			NumMessages:   198,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
