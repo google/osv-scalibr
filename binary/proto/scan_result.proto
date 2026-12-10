@@ -969,6 +969,7 @@ message SecretData {
     ClojarsDeployToken clojars_deploy_token = 97;
     IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
     PayPalCredentials paypal_credentials = 99;
+    GitlabMailToken gitlab_mail_token = 100;
   }
 
   message GCPSAK {
@@ -1093,6 +1094,10 @@ message SecretData {
 
   message GitlabPat {
     string pat = 1;
+  }
+
+  message GitlabMailToken {
+    string token = 1;
   }
 
   message SlackAppLevelToken {
