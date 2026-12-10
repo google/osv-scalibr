@@ -977,6 +977,7 @@ message SecretData {
     SAPConcurAccessToken sap_concur_access_token = 105;
     SAPConcurRefreshToken sap_concur_refresh_token = 106;
     DeepSeekAPIKey deepseek_api_key = 107;
+    GitlabCIJobToken gitlab_ci_job_token = 116;
   }
 
   message GCPSAK {
@@ -1381,6 +1382,20 @@ message SecretData {
 
   message DiscordBotToken {
     string token = 1;
+  }
+
+  message GitlabCIJobToken {
+    string token = 1;
+    string hostname = 2;
+    // Optional enrichment fields populated when available
+    optional GitlabCIJobTokenMetadata gitlab_ci_job_token_metadata = 3;
+  }
+
+  message GitlabCIJobTokenMetadata {
+    int64 job_id = 1;
+    string status = 2;
+    string username = 3;
+    int64 project_id = 4;
   }
 
   message HerokuSecretKey {
