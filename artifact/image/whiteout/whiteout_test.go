@@ -85,6 +85,19 @@ func TestWhiteout(t *testing.T) {
 			},
 		},
 		{
+			desc: "Opaque_whiteout_file",
+			paths: []string{
+				"dir1/.wh..wh..opq",
+				"dir1/keep.txt",
+			},
+			dirs: []string{
+				"dir1",
+			},
+			want: map[string]struct{}{
+				"dir1/.wh..wh..opq": {},
+			},
+		},
+		{
 			desc: "Single_whiteout_directory",
 			paths: []string{
 				".wh..wh..opa.dir1",
@@ -143,6 +156,65 @@ func TestWhiteout(t *testing.T) {
 			}
 			if diff := cmp.Diff(tc.want, got); diff != "" {
 				t.Errorf("whiteout.Files(%v): unexpected diff (-want +got):\n%s", fs, diff)
+			}
+		})
+	}
+}
+
+func TestIsOpaqueWhiteout(t *testing.T) {
+	testCases := []struct {
+		desc string
+		path string
+		want bool
+	}{
+		{
+			desc: "Empty_path",
+			path: "",
+			want: false,
+		},
+		{
+			desc: "Regular_file",
+			path: "dir/file.txt",
+			want: false,
+		},
+		{
+			desc: "Explicit_file_whiteout",
+			path: "dir/.wh.file.txt",
+			want: false,
+		},
+		{
+			desc: "Opaque_marker",
+			path: ".wh..wh..opq",
+			want: true,
+		},
+		{
+			desc: "Opaque_marker_in_directory",
+			path: "usr/lib/python3.11/site-packages/.wh..wh..opq",
+			want: true,
+		},
+		{
+			desc: "Opaque_marker_with_dot_slash",
+			path: "./app/node_modules/.wh..wh..opq",
+			want: true,
+		},
+		{
+			// The historical WhiteoutDirPrefix has a trailing dot. That is not
+			// the OCI marker, which is exactly ".wh..wh..opq".
+			desc: "Trailing_dot_is_not_opaque",
+			path: ".wh..wh..opq.",
+			want: false,
+		},
+		{
+			desc: "Prefix_with_extra_suffix",
+			path: "dir/.wh..wh..opq.extra",
+			want: false,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.desc, func(t *testing.T) {
+			got := whiteout.IsOpaqueWhiteout(tc.path)
+			if got != tc.want {
+				t.Errorf("IsOpaqueWhiteout(%q) = %v, want: %v", tc.path, got, tc.want)
 			}
 		})
 	}
