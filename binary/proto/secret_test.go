@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"google.golang.org/protobuf/testing/protocmp"
@@ -113,6 +114,24 @@ var (
 				PaypalCredentials: &spb.SecretData_PayPalCredentials{
 					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
 					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabMailTokenStruct = &inventory.Secret{
+		Secret:   gitlab.MailToken{Token: "glimt-ba46rns3m4xh3v1521on8tlc9"},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabMailTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabMailToken_{
+				GitlabMailToken: &spb.SecretData_GitlabMailToken{
+					Token: "glimt-ba46rns3m4xh3v1521on8tlc9",
 				},
 			},
 		},
@@ -242,6 +261,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_incoming_email_token",
+			s:    secretGitlabMailTokenStruct,
+			want: secretGitlabMailTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -330,6 +354,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_incoming_email_token",
+			s:    secretGitlabMailTokenProto,
+			want: secretGitlabMailTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
