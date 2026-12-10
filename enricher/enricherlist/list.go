@@ -67,6 +67,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/herokuplatformkey"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
 	"github.com/google/osv-scalibr/veles/secrets/ibmclouduserkey"
+	"github.com/google/osv-scalibr/veles/secrets/jdbcurlcreds"
 	"github.com/google/osv-scalibr/veles/secrets/mistralapikey"
 	"github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken"
 	"github.com/google/osv-scalibr/veles/secrets/nugetapikey"
@@ -213,6 +214,7 @@ var (
 		fromVeles(cursorapikey.NewValidator(), "secrets/cursorapikeyvalidate", 0),
 		fromVeles(qwenpat.NewValidator(), "secrets/qwenpatvalidate", 0),
 		fromVeles(ibmclouduserkey.NewValidator(), "secrets/ibmclouduserkeyvalidate", 0),
+		fromVeles(jdbcurlcreds.NewValidator(), "secrets/jdbcurlcredsvalidate", 0),
 	})
 
 	// SecretsEnrich lists enrichers that add data to detected secrets.

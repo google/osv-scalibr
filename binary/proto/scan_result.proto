@@ -969,6 +969,7 @@ message SecretData {
     ClojarsDeployToken clojars_deploy_token = 97;
     IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
     PayPalCredentials paypal_credentials = 99;
+    JDBCURLCredentials jdbc_url_credentials = 100;
   }
 
   message GCPSAK {
@@ -1478,6 +1479,11 @@ message SecretData {
 
   message URLCredentials {
     string url = 1;
+  }
+
+  message JDBCURLCredentials {
+    string url = 1;
+    bool is_local_database = 2;
   }
 
   message SquarePersonalAccessToken {

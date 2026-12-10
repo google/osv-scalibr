@@ -60,6 +60,7 @@ import (
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
 	velesibmclouduserkey "github.com/google/osv-scalibr/veles/secrets/ibmclouduserkey"
+	"github.com/google/osv-scalibr/veles/secrets/jdbcurlcreds"
 	"github.com/google/osv-scalibr/veles/secrets/jwt"
 	velesmistralapikey "github.com/google/osv-scalibr/veles/secrets/mistralapikey"
 	"github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken"
@@ -313,6 +314,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return elasticCloudAPIKeyToProto(t), nil
 	case urlcreds.Credentials:
 		return urlCredentialsToProto(t), nil
+	case jdbcurlcreds.Credentials:
+		return jdbcURLCredsToProto(t), nil
 	case velespaystacksecretkey.PaystackSecret:
 		return paystackSecretKeyToProto(t), nil
 	case velesherokuplatformkey.HerokuSecret:
@@ -408,6 +411,16 @@ func urlCredentialsToProto(s urlcreds.Credentials) *spb.SecretData {
 		Secret: &spb.SecretData_UrlCredentials{
 			UrlCredentials: &spb.SecretData_URLCredentials{
 				Url: s.FullURL,
+			},
+		},
+	}
+}
+func jdbcURLCredsToProto(s jdbcurlcreds.Credentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_JdbcUrlCredentials{
+			JdbcUrlCredentials: &spb.SecretData_JDBCURLCredentials{
+				Url:             s.FullURL,
+				IsLocalDatabase: s.IsLocalDB,
 			},
 		},
 	}
@@ -1616,6 +1629,11 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 	case *spb.SecretData_UrlCredentials:
 		return urlcreds.Credentials{
 			FullURL: s.GetUrlCredentials().GetUrl(),
+		}, nil
+	case *spb.SecretData_JdbcUrlCredentials:
+		return jdbcurlcreds.Credentials{
+			FullURL:   s.GetJdbcUrlCredentials().GetUrl(),
+			IsLocalDB: s.GetJdbcUrlCredentials().GetIsLocalDatabase(),
 		}, nil
 	case *spb.SecretData_PaystackSecretKey_:
 		return velespaystacksecretkey.PaystackSecret{
