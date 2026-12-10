@@ -962,6 +962,14 @@ message SecretData {
     HTTPBearer http_bearer = 90;
     HTTPCSRFToken http_csrf_token = 91;
     HTTPCookie http_cookie = 92;
+    NuGetAPIKey nuget_api_key = 93;
+    NuGetProxyCredential nuget_proxy_credential = 94;
+    NuGetPackageSourceCredential nuget_package_source_credential = 95;
+    QwenPat qwen_pat = 96;
+    ClojarsDeployToken clojars_deploy_token = 97;
+    IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
+    PayPalCredentials paypal_credentials = 99;
+    JDBCURLCredentials jdbc_url_credentials = 100;
   }
 
   message GCPSAK {
@@ -988,6 +996,11 @@ message SecretData {
   message JWTToken {
     // a generic JWT token
     string token = 1;
+  }
+
+  message ClojarsDeployToken {
+    string token = 1;
+    string username = 2;
   }
 
   message AnthropicWorkspaceAPIKey {
@@ -1064,6 +1077,19 @@ message SecretData {
 
   message DenoPat {
     string pat = 1;
+  }
+
+  message NuGetProxyCredential {
+    string proxy_url = 1;
+    string username = 2;
+    string password = 3;
+  }
+
+  message NuGetPackageSourceCredential {
+    string source_name = 1;
+    string username = 2;
+    string clear_text_password = 3;
+    string encrypted_password = 4;
   }
 
   message GitlabPat {
@@ -1207,6 +1233,15 @@ message SecretData {
     string id = 1;
     // GCP OAuth2 client secret, typically 24+ character alphanumeric string
     // prefixed with `GOCSPX-`
+    string secret = 2;
+  }
+
+  message PayPalCredentials {
+    // PayPal REST API Client ID. URL-safe string, commonly prefixed with "A",
+    // typically ~80 characters.
+    string id = 1;
+    // PayPal REST API Client Secret. URL-safe string, commonly prefixed with
+    // "E", typically ~80 characters.
     string secret = 2;
   }
 
@@ -1354,6 +1389,19 @@ message SecretData {
     bool never_expires = 2;
   }
 
+  message IBMCloudUserSecretKey {
+    string key = 1;
+    // Optional enrichment fields populated when available
+    optional IBMCloudUserSecretKeyMetadata ibm_cloud_secret_key_metadata = 2;
+  }
+
+  message IBMCloudUserSecretKeyMetadata {
+    // expire_time is nil if the token doesn't expire, and never_expires becomes
+    // true
+    google.protobuf.Timestamp expire_time = 1;
+    bool never_expires = 2;
+  }
+
   message TelegramBotToken {
     string token = 1;
   }
@@ -1433,13 +1481,24 @@ message SecretData {
     string url = 1;
   }
 
+  message JDBCURLCredentials {
+    string url = 1;
+    bool is_local_database = 2;
+  }
+
   message SquarePersonalAccessToken {
     string key = 1;
   }
 
+  message NuGetAPIKey {
+    string key = 1;
+  }
   message SquareOAuthApplicationSecret {
     string id = 1;   // OAuth Application ID (prefix: sq0idp-)
     string key = 2;  // OAuth Application Secret (prefix: sq0csp-)
+  }
+  message QwenPat {
+    string pat = 1;
   }
 }
 

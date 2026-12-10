@@ -22,6 +22,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cpy/cpy"
 	"github.com/google/osv-scalibr/binary/proto"
+	"github.com/google/osv-scalibr/extractor/filesystem/secrets/nugetconfig"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/veles"
@@ -29,6 +30,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
+	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"google.golang.org/protobuf/testing/protocmp"
 
 	spb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
@@ -98,6 +100,28 @@ var (
 		},
 	}
 
+	secretPayPalCredentialsStruct = &inventory.Secret{
+		Secret: paypal.Credentials{
+			ID:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
+			Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretPayPalCredentialsProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_PaypalCredentials{
+				PaypalCredentials: &spb.SecretData_PayPalCredentials{
+					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
+					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
 	secretGCPOAuth2ClientCredentialsStruct = &inventory.Secret{
 		Secret: gcpoauth2client.Credentials{
 			ID:     "12345678901-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com",
@@ -137,6 +161,30 @@ var (
 		Location: &spb.Location{
 			File: &spb.File{
 				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretNuGetProxyCredentialStruct = &inventory.Secret{
+		Secret: nugetconfig.ProxyCredential{
+			ProxyURL: "http://proxy.example.com:8080",
+			Username: "proxyuser",
+			Password: "proxypass123",
+		},
+		Location: location.FromPath("/foo/bar/NuGet.config"),
+	}
+	secretNuGetProxyCredentialProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_NugetProxyCredential{
+				NugetProxyCredential: &spb.SecretData_NuGetProxyCredential{
+					ProxyUrl: "http://proxy.example.com:8080",
+					Username: "proxyuser",
+					Password: "proxypass123",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/NuGet.config",
 			},
 		},
 	}
@@ -189,9 +237,19 @@ func TestSecretToProto(t *testing.T) {
 			want: secretGCPOAuth2ClientCredentialsProto,
 		},
 		{
+			desc: "PayPal_credentials",
+			s:    secretPayPalCredentialsStruct,
+			want: secretPayPalCredentialsProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialStruct,
+			want: secretNuGetProxyCredentialProto,
 		},
 	}
 
@@ -269,9 +327,19 @@ func TestSecretToStruct(t *testing.T) {
 			want: secretGCPOAuth2ClientCredentialsStruct,
 		},
 		{
+			desc: "PayPal_credentials",
+			s:    secretPayPalCredentialsProto,
+			want: secretPayPalCredentialsStruct,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFProto,
 			want: secretHTTPCSRFStruct,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialProto,
+			want: secretNuGetProxyCredentialStruct,
 		},
 	}
 

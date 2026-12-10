@@ -85,6 +85,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | go.work / go.work.sum                             | `go/gowork`                          |
 |            | vendor/modules.txt                                | `go/vendormodules`                   |
 | Haskell    | stack.yaml.lock                                   | `haskell/stacklock`                  |
+|            | Installed stack packages                          | `haskell/stack`                      |
 |            | cabal Installed packages                          | `haskell/cabalconf`                  |
 |            | cabal.project.freeze                              | `haskell/cabalprojectfreeze`         |
 | Java       | Java archives                                     | `java/archive`                       |
@@ -95,6 +96,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Javascript | Installed NPM packages (package.json)             | `javascript/packagejson`             |
 |            | package-lock.json, npm-shrinkwrap.json            | `javascript/packagelockjson`         |
 |            | yarn.lock                                         | `javascript/yarnlock`                |
+|            | Yarn Plug'n'Play (.pnp.cjs, .pnp.data.json)       | `javascript/yarnpnp`                 |
 |            | pnpm-lock.yaml                                    | `javascript/pnpmlock`                |
 |            | bun.lock                                          | `javascript/bunlock`                 |
 |            | deno.json                                         | `javascript/denojson`                |
@@ -105,13 +107,15 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | Julia installed packages (Manifest.toml)          | `julia/manifesttoml`                 |
 | Lua        | Luarocks modules                                  | `lua/luarocks`                       |
 | ObjectiveC | Podfile.lock                                      | `swift/podfilelock`                  |
-| PHP        | Composer                                          | `php/composerlock`                   |
+| PHP        | Composer lockfile                                 | `php/composerlock`                   |
+|            | Composer installed packages (installed.json)      | `php/composerinstalled`              |
 | Python     | Installed PyPI packages (global and venv)         | `python/wheelegg`                    |
 |            | requirements.txt                                  | `python/requirements`                |
 |            | poetry.lock                                       | `python/poetrylock`                  |
 |            | Pipfile.lock                                      | `python/pipfilelock`                 |
 |            | pdm.lock                                          | `python/pdmlock`                     |
 |            | Conda packages                                    | `python/condameta`                   |
+|            | Conda environment.yml                             | `python/condaenv`                    |
 |            | setup.py                                          | `python/setup`                       |
 |            | setup.cfg                                         | `python/setupcfg`                    |
 |            | uv.lock                                           | `python/uvlock`                      |
@@ -169,6 +173,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | GCP OAuth 2 Access Tokens                   | `secrets/gcpoauth2access`              |
 | GCP OAuth 2 Client Credentials              | `secrets/gcpoauth2client`              |
 | Google Cloud storage HMAC keys              | `secrets/gcshmackey`                   |
+| PayPal REST API credentials                 | `secrets/paypal`                       |
 | Gitlab PAT                                  | `secrets/gitlabpat`                    |
 | Grok xAI API key                            | `secrets/grokxaiapikey`                |
 | Grok xAI Management key                     | `secrets/grokxaimanagementkey`         |
@@ -193,6 +198,8 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Packagist User Update Token                 | `secrets/packagistuserupdatetoken`     |
 | Packagist Conductor Update Token            | `secrets/packagistconductorupdatetoken`|
 | Perplexity API key                          | `secrets/perplexityapikey`             |
+| NuGet.org API key                           | `secrets/nugetapikey`                  |
+| NuGet.config credentials                    | `secrets/nugetconfig`                  |
 | PyPI API Token                              | `secrets/pypiapitoken`                 |
 | Postgres pgpass file                        | `secrets/pgpass`                       |
 | Postman API key                             | `secrets/postmanapikey`                |
@@ -224,12 +231,16 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Salesforce OAuth 2 JWT Credentials          | `secrets/salesforceoauth2jwt`          |
 | Salesforce OAuth 2 Refresh Credentials      | `secrets/salesforceoauth2refresh`      |
 | Generic URL with credentials                | `secrets/urlcreds`                     |
+| JDBC URLs                                   | `secrets/jdbcurlcreds`                 |
 | Heroku Platform API Key                     | `secrets/herokuplatformkey`            |
+| Clojars Deploy Token                        | `secrets/clojarsdeploytoken`           |
+| IBM Cloud User API Key                      | `secrets/ibmclouduserkey`              |
 | Discord Bot Token                           | `secrets/discordbottoken`              |
 | HTTP Basic Auth Header                      | `secrets/httpbasicauth`                |
 | HTTP Bearer                                 | `secrets/httpbearer`                   |
 | HTTP CSRF Token                             | `secrets/csrftoken`                    |
 | HTTP Cookie                                 | `secrets/httpcookie`                   |
+| Qwen AI API Key                             | `secrets/qwenpat`                      |
 
 ### Sensitive information
 | Type                                           | Extractor Plugin                       |
@@ -270,6 +281,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | NetScaler installations              | `netscaler`          |
 | GitHub Actions workflow dependencies | `github/actions`     |
 | Git repositories (and submodules)    | `misc/gitrepo`       |
+| Jenkins plugins                      | `jenkins/plugins`    |
 
 ### EmbeddedFS
 
