@@ -35,7 +35,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/jdbcurlcreds"
 	"github.com/google/osv-scalibr/veles/velestest"
 	"github.com/lib/pq"
-	"github.com/microsoft/go-mssqldb"
+	mssql "github.com/microsoft/go-mssqldb"
 )
 
 type stubConnector struct {
