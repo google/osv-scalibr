@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	velesgitlab "github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"github.com/google/osv-scalibr/veles/secrets/sap"
@@ -114,6 +115,28 @@ var (
 				PaypalCredentials: &spb.SecretData_PayPalCredentials{
 					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
 					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabFeatureFlagsClientTokenStruct = &inventory.Secret{
+		Secret: velesgitlab.FeatureFlagsClientToken{
+			Token:    "glffct-KH5TUFTqs5ysYsDxPz24",
+			Endpoint: "https://gitlab.com/api/v4/feature_flags/unleash/79858780",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabFeatureFlagsClientTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabFeatureFlagsClientToken_{
+				GitlabFeatureFlagsClientToken: &spb.SecretData_GitlabFeatureFlagsClientToken{
+					Token:    "glffct-KH5TUFTqs5ysYsDxPz24",
+					Endpoint: "https://gitlab.com/api/v4/feature_flags/unleash/79858780",
 				},
 			},
 		},
@@ -375,6 +398,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_Feature_Flags_client_token",
+			s:    secretGitlabFeatureFlagsClientTokenStruct,
+			want: secretGitlabFeatureFlagsClientTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -493,6 +521,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_Feature_Flags_client_token",
+			s:    secretGitlabFeatureFlagsClientTokenProto,
+			want: secretGitlabFeatureFlagsClientTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
