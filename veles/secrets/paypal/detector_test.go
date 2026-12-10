@@ -104,7 +104,7 @@ func TestDetector_Detect(t *testing.T) {
 		},
 		{
 			name:  "JSON paypal_client_id and paypal_client_secret",
-			input: fmt.Sprintf(`{"paypal_client_id": "%s", "paypal_client_secret": "%s"}`, detectorClientID, detectorClientSecret),
+			input: fmt.Sprintf(`{"paypal_client_id": %q, "paypal_client_secret": %q}`, detectorClientID, detectorClientSecret),
 			want: []veles.Secret{
 				paypal.Credentials{ID: detectorClientID, Secret: detectorClientSecret},
 			},
@@ -156,8 +156,8 @@ func TestDetector_Detect(t *testing.T) {
 		{
 			name: "ID and secret in JSON config",
 			input: fmt.Sprintf(`{
-  "client_id": "%s",
-  "client_secret": "%s"
+  "client_id": %q,
+  "client_secret": %q
 }`, detectorClientID, detectorClientSecret),
 			want: []veles.Secret{
 				paypal.Credentials{ID: detectorClientID, Secret: detectorClientSecret},
@@ -184,7 +184,7 @@ func TestDetector_Detect(t *testing.T) {
 		},
 		{
 			name:  "overlapping keyword at end of client ID is not reported",
-			input: fmt.Sprintf(`client_id=A%spaypal="%s"`, strings.Repeat("a", 73), detectorClientSecret),
+			input: fmt.Sprintf(`client_id=A%spaypal=%q`, strings.Repeat("a", 73), detectorClientSecret),
 			want:  nil,
 		},
 	}
