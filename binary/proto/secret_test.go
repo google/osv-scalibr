@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"github.com/google/osv-scalibr/veles/secrets/sap"
@@ -101,6 +102,30 @@ var (
 		},
 	}
 
+	secretGitlabPipelineTriggerTokenStruct = &inventory.Secret{
+		Secret: gitlab.PipelineTriggerToken{
+			Token:     "glptt-zHDqagxzUPPp5PgeBUN7",
+			ProjectID: "49254380",
+			Hostname:  "gitlab.com",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabPipelineTriggerTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabPipelineTriggerToken_{
+				GitlabPipelineTriggerToken: &spb.SecretData_GitlabPipelineTriggerToken{
+					Token:     "glptt-zHDqagxzUPPp5PgeBUN7",
+					ProjectId: "49254380",
+					Hostname:  "gitlab.com",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
 	secretPayPalCredentialsStruct = &inventory.Secret{
 		Secret: paypal.Credentials{
 			ID:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
@@ -375,6 +400,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_pipeline_trigger_token",
+			s:    secretGitlabPipelineTriggerTokenStruct,
+			want: secretGitlabPipelineTriggerTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -493,6 +523,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_pipeline_trigger_token",
+			s:    secretGitlabPipelineTriggerTokenProto,
+			want: secretGitlabPipelineTriggerTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
