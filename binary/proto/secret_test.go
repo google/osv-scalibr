@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"github.com/google/osv-scalibr/veles/secrets/sap"
@@ -120,6 +121,28 @@ var (
 		Location: &spb.Location{
 			File: &spb.File{
 				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabRunnerAuthTokenStruct = &inventory.Secret{
+		Secret: gitlab.RunnerAuthToken{
+			Token:    "glrt-AbCdEfGhIjKlMnOpQrSt",
+			Hostname: "gitlab.example.com",
+		},
+		Location: location.FromPath("/etc/gitlab-runner/config.toml"),
+	}
+	secretGitlabRunnerAuthTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabRunnerAuthToken_{
+				GitlabRunnerAuthToken: &spb.SecretData_GitlabRunnerAuthToken{
+					Token:    "glrt-AbCdEfGhIjKlMnOpQrSt",
+					Hostname: "gitlab.example.com",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/etc/gitlab-runner/config.toml",
 			},
 		},
 	}
@@ -375,6 +398,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_runner_auth_token",
+			s:    secretGitlabRunnerAuthTokenStruct,
+			want: secretGitlabRunnerAuthTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -493,6 +521,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_runner_auth_token",
+			s:    secretGitlabRunnerAuthTokenProto,
+			want: secretGitlabRunnerAuthTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
