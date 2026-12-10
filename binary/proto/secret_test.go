@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"google.golang.org/protobuf/testing/protocmp"
@@ -113,6 +114,58 @@ var (
 				PaypalCredentials: &spb.SecretData_PayPalCredentials{
 					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
 					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabCIJobTokenStruct = &inventory.Secret{
+		Secret: gitlab.CIJobToken{
+			Token:     "glcbt-eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+			Hostname:  "gitlab.example.com",
+			JobID:     1234,
+			Status:    "running",
+			Username:  "example-user",
+			ProjectID: 5678,
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabCIJobTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabCiJobToken{
+				GitlabCiJobToken: &spb.SecretData_GitlabCIJobToken{
+					Token:    "glcbt-eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+					Hostname: "gitlab.example.com",
+					GitlabCiJobTokenMetadata: &spb.SecretData_GitlabCIJobTokenMetadata{
+						JobId:     1234,
+						Status:    "running",
+						Username:  "example-user",
+						ProjectId: 5678,
+					},
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabCIJobTokenNoMetadataStruct = &inventory.Secret{
+		Secret: gitlab.CIJobToken{
+			Token: "glcbt-eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabCIJobTokenNoMetadataProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabCiJobToken{
+				GitlabCiJobToken: &spb.SecretData_GitlabCIJobToken{
+					Token: "glcbt-eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
 				},
 			},
 		},
@@ -242,6 +295,16 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_CI_job_token",
+			s:    secretGitlabCIJobTokenStruct,
+			want: secretGitlabCIJobTokenProto,
+		},
+		{
+			desc: "GitLab_CI_job_token_without_metadata",
+			s:    secretGitlabCIJobTokenNoMetadataStruct,
+			want: secretGitlabCIJobTokenNoMetadataProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -330,6 +393,16 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_CI_job_token",
+			s:    secretGitlabCIJobTokenProto,
+			want: secretGitlabCIJobTokenStruct,
+		},
+		{
+			desc: "GitLab_CI_job_token_without_metadata",
+			s:    secretGitlabCIJobTokenNoMetadataProto,
+			want: secretGitlabCIJobTokenNoMetadataStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
