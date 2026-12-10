@@ -969,6 +969,7 @@ message SecretData {
     ClojarsDeployToken clojars_deploy_token = 97;
     IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
     PayPalCredentials paypal_credentials = 99;
+    GitlabDeployToken gitlab_deploy_token = 102;
   }
 
   message GCPSAK {
@@ -1373,6 +1374,12 @@ message SecretData {
 
   message DiscordBotToken {
     string token = 1;
+  }
+
+  message GitlabDeployToken {
+    string token = 1;
+    string username = 2;
+    string repo_url = 3;
   }
 
   message HerokuSecretKey {

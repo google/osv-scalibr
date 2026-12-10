@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"google.golang.org/protobuf/testing/protocmp"
@@ -113,6 +114,30 @@ var (
 				PaypalCredentials: &spb.SecretData_PayPalCredentials{
 					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
 					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabDeployTokenStruct = &inventory.Secret{
+		Secret: gitlab.DeployToken{
+			Token:    "gldt-test-token",
+			Username: "gitlab+deploy-token-1234567",
+			RepoURL:  "https://gitlab.com/group/project.git",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabDeployTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabDeployToken_{
+				GitlabDeployToken: &spb.SecretData_GitlabDeployToken{
+					Token:    "gldt-test-token",
+					Username: "gitlab+deploy-token-1234567",
+					RepoUrl:  "https://gitlab.com/group/project.git",
 				},
 			},
 		},
@@ -242,6 +267,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_deploy_token",
+			s:    secretGitlabDeployTokenStruct,
+			want: secretGitlabDeployTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -330,6 +360,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_deploy_token",
+			s:    secretGitlabDeployTokenProto,
+			want: secretGitlabDeployTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
