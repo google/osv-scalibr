@@ -31,7 +31,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/google/osv-scalibr/veles"
 	"github.com/lib/pq"
-	"github.com/microsoft/go-mssqldb"
+	mssql "github.com/microsoft/go-mssqldb"
 	"github.com/microsoft/go-mssqldb/msdsn"
 )
 
