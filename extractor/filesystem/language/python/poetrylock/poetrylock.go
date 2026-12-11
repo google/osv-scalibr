@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -41,6 +42,9 @@ const (
 	// Name is the unique name of this extractor.
 	Name = "python/poetrylock"
 )
+
+// scpGitURLRegexp matches scp-like git URLs such as "git@github.com:org/repo.git".
+var scpGitURLRegexp = regexp.MustCompile(`^[^@/\\]+@[^@/\\:]+:`)
 
 type poetryLockPackageSource struct {
 	Type   string `toml:"type"`
@@ -135,7 +139,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 			pkgDetails.SourceCode = &extractor.SourceCodeIdentifier{
 				Commit: lockPackage.Source.Commit,
 			}
-			if lockPackage.Source.Type == "git" && !isLocalGitURL(lockPackage.Source.URL) {
+			if lockPackage.Source.Type == "git" && isRemoteGitURL(lockPackage.Source.URL) {
 				pkgDetails.SourceCode.Repo = commitextractor.NormalizeRepo(lockPackage.Source.URL)
 			}
 		}
@@ -145,15 +149,13 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 	return inventory.Inventory{Packages: packages}, nil
 }
 
-// isLocalGitURL reports whether a git source URL points at a repository on the
-// local filesystem (a file:// URL or a filesystem path), which has no remote
-// repository identity to report.
-func isLocalGitURL(raw string) bool {
-	raw = strings.TrimSpace(raw)
-	if scheme, _, ok := strings.Cut(raw, ":"); ok && strings.EqualFold(scheme, "file") {
-		return true
+// isRemoteGitURL reports whether a git source URL points at a remote
+// repository, as opposed to a local path or file:// URL.
+func isRemoteGitURL(raw string) bool {
+	if scheme, _, ok := strings.Cut(raw, "://"); ok {
+		return !strings.EqualFold(scheme, "file")
 	}
-	return strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, ".") || strings.HasPrefix(raw, "~")
+	return scpGitURLRegexp.MatchString(raw)
 }
 
 // extractPackageName parses a TOML key-value line and returns the unquoted

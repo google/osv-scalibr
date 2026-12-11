@@ -81,23 +81,6 @@ func TestExtractor_FileRequired(t *testing.T) {
 	}
 }
 
-// localGitPackage returns the package expected for a git source that points at
-// a local repository: the commit is kept, but no repository URL is reported.
-func localGitPackage(name string, line int) *extractor.Package {
-	return &extractor.Package{
-		Name:     name,
-		Version:  "0.1.0",
-		PURLType: purl.TypePyPi,
-		Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", line),
-		SourceCode: &extractor.SourceCodeIdentifier{
-			Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
-		},
-		Metadata: &osv.DepGroupMetadata{
-			DepGroupVals: []string{},
-		},
-	}
-}
-
 func TestExtractor_Extract(t *testing.T) {
 	tests := []extracttest.TestTableEntry{
 		{
@@ -222,10 +205,66 @@ func TestExtractor_Extract(t *testing.T) {
 				Path: "testdata/source-git-local.lock",
 			},
 			WantPackages: []*extractor.Package{
-				localGitPackage("demo-file-url", 2),
-				localGitPackage("demo-file-url-uppercase", 16),
-				localGitPackage("demo-relative-path", 30),
-				localGitPackage("demo-absolute-path", 44),
+				{
+					Name:     "demo-file-url",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", 2),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "demo-relative-path",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", 16),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "demo-bare-relative-path",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", 30),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "demo-absolute-path",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", 44),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "demo-windows-path",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git-local.lock", 58),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
 			},
 		},
 		{
