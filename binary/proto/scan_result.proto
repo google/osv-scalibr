@@ -970,6 +970,12 @@ message SecretData {
     IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
     PayPalCredentials paypal_credentials = 99;
     JDBCURLCredentials jdbc_url_credentials = 100;
+    SAPAccessToken sap_access_token = 101;
+    SAPSuccessFactorsAccessToken sap_success_factors_access_token = 102;
+    SAPAribaOAuth2ClientCredentials sap_ariba_oauth2_client_credentials = 103;
+    SAPBTPOAuth2ClientCredentials sap_btp_oauth2_client_credentials = 104;
+    SAPConcurAccessToken sap_concur_access_token = 105;
+    SAPConcurRefreshToken sap_concur_refresh_token = 106;
   }
 
   message GCPSAK {
@@ -1440,6 +1446,36 @@ message SecretData {
     string username = 2;
     // Salesforce OAuth2 private key
     string private_key = 3;
+  }
+
+  message SAPAccessToken {
+    string token = 1;
+    string url = 2;
+  }
+
+  message SAPSuccessFactorsAccessToken {
+    string token = 1;
+  }
+
+  message SAPAribaOAuth2ClientCredentials {
+    string id = 1;
+    string secret = 2;
+  }
+
+  message SAPBTPOAuth2ClientCredentials {
+    string id = 1;
+    string secret = 2;
+    string token_url = 3;
+  }
+
+  message SAPConcurAccessToken {
+    string token = 1;
+  }
+
+  message SAPConcurRefreshToken {
+    string id = 1;
+    string secret = 2;
+    string token = 3;
   }
 
   message BitwardenOAuth2AccessToken {
