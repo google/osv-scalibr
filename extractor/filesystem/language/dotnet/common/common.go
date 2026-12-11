@@ -18,6 +18,7 @@ package common
 import (
 	"encoding/xml"
 	"io"
+	"strings"
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/log"
@@ -41,6 +42,22 @@ type Project struct {
 	ItemGroups []ItemGroup `xml:"ItemGroup"`
 }
 
+// normalizeNuGetVersion unwraps an exact NuGet version range such as "[1.2.3]"
+// to the plain version "1.2.3". In NuGet, "[x.y.z]" pins exactly version x.y.z,
+// but passing the bracketed string on as the version makes OSV match the
+// literal "[x.y.z]" instead of "x.y.z" (false positive). Plain versions and
+// open ranges such as "[1.0,2.0)" are returned unchanged.
+func normalizeNuGetVersion(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 && v[0] == '[' && v[len(v)-1] == ']' {
+		inner := strings.TrimSpace(v[1 : len(v)-1])
+		if inner != "" && !strings.ContainsAny(inner, ",()[]") {
+			return inner
+		}
+	}
+	return v
+}
+
 // ExtractPackagesFromMSBuildXML decodes an MSBuild-style XML document from r and
 // returns the NuGet packages declared as <PackageReference> elements.
 // The filePath is recorded in each package's Locations field.
@@ -62,7 +79,7 @@ func ExtractPackagesFromMSBuildXML(r io.Reader, filePath string) ([]*extractor.P
 
 			result = append(result, &extractor.Package{
 				Name:     pkg.Include,
-				Version:  pkg.Version,
+				Version:  normalizeNuGetVersion(pkg.Version),
 				PURLType: purl.TypeNuget,
 				Location: extractor.LocationFromPath(filePath),
 			})

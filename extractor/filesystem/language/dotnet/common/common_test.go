@@ -75,6 +75,57 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
 			},
 		},
 		{
+			name: "exact range version is unwrapped to the plain version",
+			xml: `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="[18.1.0]" />
+  </ItemGroup>
+</Project>`,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "YamlDotNet",
+					Version:  "18.1.0",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
+		},
+		{
+			name: "exact range version with surrounding spaces is unwrapped",
+			xml: `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="[ 18.1.0 ]" />
+  </ItemGroup>
+</Project>`,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "YamlDotNet",
+					Version:  "18.1.0",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
+		},
+		{
+			name: "open range version is left unchanged",
+			xml: `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="[1.0.0,2.0.0)" />
+  </ItemGroup>
+</Project>`,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "YamlDotNet",
+					Version:  "[1.0.0,2.0.0)",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
+		},
+		{
 			name: "multiple item groups",
 			xml: `<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
