@@ -135,7 +135,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 			pkgDetails.SourceCode = &extractor.SourceCodeIdentifier{
 				Commit: lockPackage.Source.Commit,
 			}
-			if lockPackage.Source.Type == "git" {
+			if lockPackage.Source.Type == "git" && !isLocalGitURL(lockPackage.Source.URL) {
 				pkgDetails.SourceCode.Repo = commitextractor.NormalizeRepo(lockPackage.Source.URL)
 			}
 		}
@@ -143,6 +143,17 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 	}
 
 	return inventory.Inventory{Packages: packages}, nil
+}
+
+// isLocalGitURL reports whether a git source URL points at a repository on the
+// local filesystem (a file:// URL or a filesystem path), which has no remote
+// repository identity to report.
+func isLocalGitURL(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if scheme, _, ok := strings.Cut(raw, ":"); ok && strings.EqualFold(scheme, "file") {
+		return true
+	}
+	return strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, ".") || strings.HasPrefix(raw, "~")
 }
 
 // extractPackageName parses a TOML key-value line and returns the unquoted
