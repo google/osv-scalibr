@@ -30,7 +30,9 @@ package urlcreds
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -46,7 +48,8 @@ type ProtocolValidator interface {
 
 // Validator is a URL credentials validator.
 type Validator struct {
-	Client *http.Client
+	Client      *http.Client
+	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 // NewValidator returns an URL credentials validator.
@@ -58,9 +61,9 @@ func NewValidator() veles.Validator[Credentials] {
 
 // Validate checks whether an URL credential is valid by making one or more requests to the target service.
 func (v *Validator) Validate(ctx context.Context, secret Credentials) (veles.ValidationStatus, error) {
-	u, err := url.Parse(secret.FullURL)
+	u, err := parseCredentialURL(secret.FullURL)
 	if err != nil {
-		return veles.ValidationFailed, fmt.Errorf("error parsing the url: %w", err)
+		return veles.ValidationFailed, errors.New("error parsing the url")
 	}
 	var validator ProtocolValidator
 	switch scheme := strings.ToLower(u.Scheme); scheme {
@@ -70,6 +73,8 @@ func (v *Validator) Validate(ctx context.Context, secret Credentials) (veles.Val
 		validator = &validators.FTPValidator{}
 	case "sftp":
 		validator = &validators.SFTPValidator{}
+	case "amqp", "amqps":
+		validator = &validators.AMQPValidator{DialContext: v.DialContext}
 	default:
 		return veles.ValidationFailed, fmt.Errorf("scheme %q not supported", scheme)
 	}
