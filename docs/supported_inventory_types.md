@@ -291,6 +291,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | GitHub Actions workflow dependencies | `github/actions`     |
 | Git repositories (and submodules)    | `misc/gitrepo`       |
 | Jenkins plugins                      | `jenkins/plugins`    |
+| C/C++ application ELF binaries       | `misc/cppbinary`     |
 
 ### EmbeddedFS
 

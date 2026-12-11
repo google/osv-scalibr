@@ -156,6 +156,7 @@ message Package {
     JavascriptDenoMetadata deno_metadata = 66;
     SpackPackageMetadata spack_metadata = 67;
     FreeBSDPackageMetadata freebsd_metadata = 75;
+    CppBinaryMetadata cpp_binary_metadata = 77;
   }
 
   // Signals to indicate that specific vulnerabilities are not applicable to
@@ -1686,4 +1687,10 @@ message SensitiveInformation {
   Likelihood likelihood = 2;
   bytes raw = 3;
   Location location = 4;
+}
+
+// The additional data found in C/C++ application binaries.
+message CppBinaryMetadata {
+  string vendor = 1;
+  string product = 2;
 }

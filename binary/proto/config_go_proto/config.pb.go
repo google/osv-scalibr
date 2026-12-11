@@ -19,6 +19,7 @@
 // 	protoc        v3.21.12
 // source: proto/config.proto
 
+// Package config_go_proto contains generated protobuf types for SCALIBR plugin configuration.
 package config_go_proto
 
 import (
@@ -201,6 +202,7 @@ type PluginSpecificConfig struct {
 	//	*PluginSpecificConfig_GoWork
 	//	*PluginSpecificConfig_HaskellStack
 	//	*PluginSpecificConfig_Sbt
+	//	*PluginSpecificConfig_CppBinary
 	Config        isPluginSpecificConfig_Config `protobuf_oneof:"config"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -910,6 +912,15 @@ func (x *PluginSpecificConfig) GetSbt() *SBT {
 	return nil
 }
 
+func (x *PluginSpecificConfig) GetCppBinary() *CppBinaryConfig {
+	if x != nil {
+		if x, ok := x.Config.(*PluginSpecificConfig_CppBinary); ok {
+			return x.CppBinary
+		}
+	}
+	return nil
+}
+
 type isPluginSpecificConfig_Config interface {
 	isPluginSpecificConfig_Config()
 }
@@ -1211,6 +1222,10 @@ type PluginSpecificConfig_Sbt struct {
 	Sbt *SBT `protobuf:"bytes,90,opt,name=sbt,proto3,oneof"`
 }
 
+type PluginSpecificConfig_CppBinary struct {
+	CppBinary *CppBinaryConfig `protobuf:"bytes,91,opt,name=cpp_binary,json=cppBinary,proto3,oneof"`
+}
+
 func (*PluginSpecificConfig_GoBinary) isPluginSpecificConfig_Config() {}
 
 func (*PluginSpecificConfig_Govulncheck) isPluginSpecificConfig_Config() {}
@@ -1358,6 +1373,8 @@ func (*PluginSpecificConfig_GoWork) isPluginSpecificConfig_Config() {}
 func (*PluginSpecificConfig_HaskellStack) isPluginSpecificConfig_Config() {}
 
 func (*PluginSpecificConfig_Sbt) isPluginSpecificConfig_Config() {}
+
+func (*PluginSpecificConfig_CppBinary) isPluginSpecificConfig_Config() {}
 
 type BazelAspectConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5107,6 +5124,54 @@ func (x *GoWorkConfig) GetIncludeStdlib() bool {
 	return false
 }
 
+// Configuration for the misc/cppbinary ELF .rodata/.data extractor.
+type CppBinaryConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The maximum file size the plugin will process.
+	// If set, this overrides the global max_file_size_bytes configuration
+	// for this specific plugin.
+	MaxFileSizeBytes int64 `protobuf:"varint,1,opt,name=max_file_size_bytes,json=maxFileSizeBytes,proto3" json:"max_file_size_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CppBinaryConfig) Reset() {
+	*x = CppBinaryConfig{}
+	mi := &file_proto_config_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CppBinaryConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CppBinaryConfig) ProtoMessage() {}
+
+func (x *CppBinaryConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_config_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CppBinaryConfig.ProtoReflect.Descriptor instead.
+func (*CppBinaryConfig) Descriptor() ([]byte, []int) {
+	return file_proto_config_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *CppBinaryConfig) GetMaxFileSizeBytes() int64 {
+	if x != nil {
+		return x.MaxFileSizeBytes
+	}
+	return 0
+}
+
 var File_proto_config_proto protoreflect.FileDescriptor
 
 const file_proto_config_proto_rawDesc = "" +
@@ -5118,7 +5183,7 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x13disable_google_auth\x18\x04 \x01(\bR\x11disableGoogleAuth\x12\x1d\n" +
 	"\n" +
 	"user_agent\x18\x05 \x01(\tR\tuserAgent\x12F\n" +
-	"\x0fplugin_specific\x18\x02 \x03(\v2\x1d.scalibr.PluginSpecificConfigR\x0epluginSpecific\"\x9d&\n" +
+	"\x0fplugin_specific\x18\x02 \x03(\v2\x1d.scalibr.PluginSpecificConfigR\x0epluginSpecific\"\xd8&\n" +
 	"\x14PluginSpecificConfig\x126\n" +
 	"\tgo_binary\x18\x01 \x01(\v2\x17.scalibr.GoBinaryConfigH\x00R\bgoBinary\x12>\n" +
 	"\vgovulncheck\x18\x02 \x01(\v2\x1a.scalibr.GovulncheckConfigH\x00R\vgovulncheck\x122\n" +
@@ -5200,7 +5265,9 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x12haskell_cabal_conf\x18W \x01(\v2\x1f.scalibr.HaskellCabalConfConfigH\x00R\x10haskellCabalConf\x120\n" +
 	"\ago_work\x18X \x01(\v2\x15.scalibr.GoWorkConfigH\x00R\x06goWork\x12B\n" +
 	"\rhaskell_stack\x18Y \x01(\v2\x1b.scalibr.HaskellStackConfigH\x00R\fhaskellStack\x12 \n" +
-	"\x03sbt\x18Z \x01(\v2\f.scalibr.SBTH\x00R\x03sbtB\b\n" +
+	"\x03sbt\x18Z \x01(\v2\f.scalibr.SBTH\x00R\x03sbt\x129\n" +
+	"\n" +
+	"cpp_binary\x18[ \x01(\v2\x18.scalibr.CppBinaryConfigH\x00R\tcppBinaryB\b\n" +
 	"\x06configJ\x04\b0\x109J\x04\b;\x10>J\x04\bB\x10DJ\x04\bO\x10Q\"^\n" +
 	"\x11BazelAspectConfig\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\"\n" +
@@ -5394,7 +5461,9 @@ const file_proto_config_proto_rawDesc = "" +
 	"\rFreeBSDConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"5\n" +
 	"\fGoWorkConfig\x12%\n" +
-	"\x0einclude_stdlib\x18\x01 \x01(\bR\rincludeStdlibBFB\x06ConfigP\x01Z:github.com/google/osv-scalibr/binary/proto/config_go_protob\x06proto3"
+	"\x0einclude_stdlib\x18\x01 \x01(\bR\rincludeStdlib\"@\n" +
+	"\x0fCppBinaryConfig\x12-\n" +
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytesBFB\x06ConfigP\x01Z:github.com/google/osv-scalibr/binary/proto/config_go_protob\x06proto3"
 
 var (
 	file_proto_config_proto_rawDescOnce sync.Once
@@ -5408,7 +5477,7 @@ func file_proto_config_proto_rawDescGZIP() []byte {
 	return file_proto_config_proto_rawDescData
 }
 
-var file_proto_config_proto_msgTypes = make([]protoimpl.MessageInfo, 76)
+var file_proto_config_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
 var file_proto_config_proto_goTypes = []any{
 	(*PluginConfig)(nil),                       // 0: scalibr.PluginConfig
 	(*PluginSpecificConfig)(nil),               // 1: scalibr.PluginSpecificConfig
@@ -5486,6 +5555,7 @@ var file_proto_config_proto_goTypes = []any{
 	(*ContainerdRuntimeConfig)(nil),            // 73: scalibr.ContainerdRuntimeConfig
 	(*FreeBSDConfig)(nil),                      // 74: scalibr.FreeBSDConfig
 	(*GoWorkConfig)(nil),                       // 75: scalibr.GoWorkConfig
+	(*CppBinaryConfig)(nil),                    // 76: scalibr.CppBinaryConfig
 }
 var file_proto_config_proto_depIdxs = []int32{
 	1,  // 0: scalibr.PluginConfig.plugin_specific:type_name -> scalibr.PluginSpecificConfig
@@ -5563,11 +5633,12 @@ var file_proto_config_proto_depIdxs = []int32{
 	75, // 72: scalibr.PluginSpecificConfig.go_work:type_name -> scalibr.GoWorkConfig
 	56, // 73: scalibr.PluginSpecificConfig.haskell_stack:type_name -> scalibr.HaskellStackConfig
 	67, // 74: scalibr.PluginSpecificConfig.sbt:type_name -> scalibr.SBT
-	75, // [75:75] is the sub-list for method output_type
-	75, // [75:75] is the sub-list for method input_type
-	75, // [75:75] is the sub-list for extension type_name
-	75, // [75:75] is the sub-list for extension extendee
-	0,  // [0:75] is the sub-list for field type_name
+	76, // 75: scalibr.PluginSpecificConfig.cpp_binary:type_name -> scalibr.CppBinaryConfig
+	76, // [76:76] is the sub-list for method output_type
+	76, // [76:76] is the sub-list for method input_type
+	76, // [76:76] is the sub-list for extension type_name
+	76, // [76:76] is the sub-list for extension extendee
+	0,  // [0:76] is the sub-list for field type_name
 }
 
 func init() { file_proto_config_proto_init() }
@@ -5650,6 +5721,7 @@ func file_proto_config_proto_init() {
 		(*PluginSpecificConfig_GoWork)(nil),
 		(*PluginSpecificConfig_HaskellStack)(nil),
 		(*PluginSpecificConfig_Sbt)(nil),
+		(*PluginSpecificConfig_CppBinary)(nil),
 	}
 	file_proto_config_proto_msgTypes[2].OneofWrappers = []any{}
 	file_proto_config_proto_msgTypes[57].OneofWrappers = []any{}
@@ -5660,7 +5732,7 @@ func file_proto_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_config_proto_rawDesc), len(file_proto_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   76,
+			NumMessages:   77,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
