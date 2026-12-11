@@ -28,7 +28,6 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/macapps"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
-	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/stats"
@@ -163,10 +162,10 @@ func TestExtract(t *testing.T) {
 			path: "testdata/ValidXML.plist",
 			wantPackages: []*extractor.Package{
 				&extractor.Package{
-					Name:      "Chrome",
-					Version:   "130.0.6723.69",
-					PURLType:  purl.TypeMacApps,
-					Locations: []string{"testdata/ValidXML.plist"},
+					Name:     "Chrome",
+					Version:  "130.0.6723.69",
+					PURLType: purl.TypeMacApps,
+					Location: extractor.LocationFromPath("testdata/ValidXML.plist"),
 					Metadata: &macapps.Metadata{
 						CFBundleDisplayName:        "Google Chrome",
 						CFBundleIdentifier:         "com.google.Chrome",
@@ -188,10 +187,10 @@ func TestExtract(t *testing.T) {
 			path: "testdata/BinaryApp.plist",
 			wantPackages: []*extractor.Package{
 				&extractor.Package{
-					Name:      "gMacInformation",
-					Version:   "202410231131",
-					PURLType:  purl.TypeMacApps,
-					Locations: []string{"testdata/BinaryApp.plist"},
+					Name:     "gMacInformation",
+					Version:  "202410231131",
+					PURLType: purl.TypeMacApps,
+					Location: extractor.LocationFromPath("testdata/BinaryApp.plist"),
 					Metadata: &macapps.Metadata{
 						CFBundleDisplayName:        "",
 						CFBundleIdentifier:         "com.google.corp.gMacInformation",
@@ -225,10 +224,10 @@ func TestExtract(t *testing.T) {
 			path: "testdata/MissingData.plist",
 			wantPackages: []*extractor.Package{
 				&extractor.Package{
-					Name:      "Chrome",
-					Version:   "",
-					PURLType:  purl.TypeMacApps,
-					Locations: []string{"testdata/MissingData.plist"},
+					Name:     "Chrome",
+					Version:  "",
+					PURLType: purl.TypeMacApps,
+					Location: extractor.LocationFromPath("testdata/MissingData.plist"),
 					Metadata: &macapps.Metadata{
 						CFBundleDisplayName:        "",
 						CFBundleIdentifier:         "com.google.Chrome",
@@ -280,7 +279,7 @@ func TestExtract(t *testing.T) {
 			}
 
 			input := &filesystem.ScanInput{
-				FS:     scalibrfs.DirFS(d),
+				FS:     fakefs.DirFS(t, d),
 				Path:   tt.path,
 				Reader: r,
 				Root:   d,

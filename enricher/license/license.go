@@ -25,12 +25,12 @@ import (
 	"github.com/google/osv-scalibr/enricher"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
-	scalibrversion "github.com/google/osv-scalibr/version"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	depsdevpb "deps.dev/api/v3"
+	"github.com/google/osv-scalibr/plugin/config"
 )
 
 const (
@@ -45,32 +45,42 @@ var _ enricher.Enricher = &Enricher{}
 
 // Enricher adds license data to software packages by querying deps.dev
 type Enricher struct {
-	client Client
-}
-
-// NewWithClient returns an Enricher which uses a specified deps.dev client.
-func NewWithClient(c Client) enricher.Enricher {
-	return &Enricher{client: c}
+	Client Client
+	Config *config.PluginConfig
 }
 
 // New creates a new Enricher
-func New() enricher.Enricher {
-	return &Enricher{}
+func New(cfg *config.PluginConfig) (enricher.Enricher, error) {
+	if cfg == nil || cfg.ClientFactories == nil {
+		return nil, fmt.Errorf("client factories not configured for %s", Name)
+	}
+	conn, err := cfg.ClientFactories.GRPCClientConn(depsdev.DepsdevAPI)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get gRPC connection for %s: %w", Name, err)
+	}
+	if conn == nil {
+		return nil, fmt.Errorf("gRPC connection is nil for %s", Name)
+	}
+	client := datasource.NewCachedInsightsClientWithConn(conn)
+	return &Enricher{
+		Client: client,
+		Config: cfg,
+	}, nil
 }
 
 // Name of the Enricher.
-func (Enricher) Name() string {
+func (*Enricher) Name() string {
 	return Name
 }
 
 // Version of the Enricher.
-func (Enricher) Version() int {
+func (*Enricher) Version() int {
 	return version
 }
 
 // Requirements of the Enricher.
 // Needs network access so it can validate Secrets.
-func (Enricher) Requirements() *plugin.Capabilities {
+func (*Enricher) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{
 		Network: plugin.NetworkOnline,
 	}
@@ -79,20 +89,12 @@ func (Enricher) Requirements() *plugin.Capabilities {
 // RequiredPlugins returns the plugins that are required to be enabled for this
 // Enricher to run. While it works on the results of other extractors,
 // the Enricher itself can run independently.
-func (Enricher) RequiredPlugins() []string {
+func (*Enricher) RequiredPlugins() []string {
 	return []string{}
 }
 
 // Enrich adds license data to all the packages using deps.dev
 func (e *Enricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inventory.Inventory) error {
-	if e.client == nil {
-		depsDevAPIClient, err := datasource.NewCachedInsightsClient(depsdev.DepsdevAPI, "osv-scalibr/"+scalibrversion.ScannerVersion)
-		if err != nil {
-			return fmt.Errorf("cannot connect with deps.dev %w", err)
-		}
-		e.client = depsDevAPIClient
-	}
-
 	queries := make([]*depsdevpb.GetVersionRequest, len(inv.Packages))
 	for i, pkg := range inv.Packages {
 		if err := ctx.Err(); err != nil {
@@ -145,7 +147,7 @@ func (e *Enricher) makeVersionRequest(ctx context.Context, queries []*depsdevpb.
 			continue
 		}
 		g.Go(func() error {
-			resp, err := e.client.GetVersion(ctx, queries[i])
+			resp, err := e.Client.GetVersion(ctx, queries[i])
 			if err != nil {
 				if status.Code(err) == codes.NotFound {
 					return nil

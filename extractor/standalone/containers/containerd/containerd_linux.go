@@ -23,16 +23,18 @@ import (
 	"os"
 	"path/filepath"
 
-	containerd "github.com/containerd/containerd"
-	tasks "github.com/containerd/containerd/api/services/tasks/v1"
-	task "github.com/containerd/containerd/api/types/task"
-	"github.com/containerd/containerd/namespaces"
+	"github.com/containerd/containerd/api/services/tasks/v1"
+	"github.com/containerd/containerd/api/types/task"
+	containerd "github.com/containerd/containerd/v2/client"
+	"github.com/containerd/containerd/v2/pkg/namespaces"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/standalone"
 	"github.com/google/osv-scalibr/extractor/standalone/containers/containerd/containerdmetadata"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
+
+	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
 
 const (
@@ -56,20 +58,6 @@ type CtrdClient interface {
 	Close() error
 }
 
-// Config is the configuration for the Extractor.
-type Config struct {
-	// ContainerdSocketAddr is the local path to the containerd socket.
-	// Used further to crete a client for containerd API.
-	ContainerdSocketAddr string
-}
-
-// DefaultConfig returns the default configuration for the containerd extractor.
-func DefaultConfig() Config {
-	return Config{
-		ContainerdSocketAddr: defaultContainerdSocketAddr,
-	}
-}
-
 // Extractor implements the containerd runtime extractor.
 type Extractor struct {
 	client              CtrdClient
@@ -79,18 +67,19 @@ type Extractor struct {
 }
 
 // New creates a new containerd client and returns a containerd container inventory extractor.
-func New(cfg Config) standalone.Extractor {
+func New(cfg *cpb.PluginConfig) (standalone.Extractor, error) {
+	socketAddr := defaultContainerdSocketAddr
+	specific := plugin.FindConfig(cfg, func(c *cpb.PluginSpecificConfig) *cpb.ContainerdRuntimeConfig { return c.GetContainerdRuntime() })
+	if specific.GetSocketAddr() != "" {
+		socketAddr = specific.GetSocketAddr()
+	}
+
 	return &Extractor{
 		client:              nil,
-		socketAddr:          cfg.ContainerdSocketAddr,
+		socketAddr:          socketAddr,
 		checkIfSocketExists: true,
 		initNewCtrdClient:   true,
-	}
-}
-
-// NewDefault returns an extractor with the default config settings.
-func NewDefault() standalone.Extractor {
-	return New(DefaultConfig())
+	}, nil
 }
 
 // NewWithClient creates a new extractor with the provided containerd client.
@@ -105,21 +94,14 @@ func NewWithClient(cli CtrdClient, socketAddr string) *Extractor {
 	}
 }
 
-// Config returns the configuration of the extractor.
-func (e Extractor) Config() Config {
-	return Config{
-		ContainerdSocketAddr: e.socketAddr,
-	}
-}
-
 // Name of the extractor.
-func (e Extractor) Name() string { return Name }
+func (e *Extractor) Name() string { return Name }
 
 // Version of the extractor.
-func (e Extractor) Version() int { return 0 }
+func (e *Extractor) Version() int { return 0 }
 
 // Requirements of the extractor.
-func (e Extractor) Requirements() *plugin.Capabilities {
+func (e *Extractor) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{
 		OS:            plugin.OSLinux,
 		RunningSystem: true,
@@ -160,10 +142,10 @@ func (e *Extractor) Extract(ctx context.Context, input *standalone.ScanInput) (i
 
 	for _, ctr := range ctrMetadata {
 		pkg := &extractor.Package{
-			Name:      ctr.ImageName,
-			Version:   ctr.ImageDigest,
-			Locations: []string{ctr.RootFS},
-			Metadata:  &ctr,
+			Name:     ctr.ImageName,
+			Version:  ctr.ImageDigest,
+			Location: extractor.LocationFromPath(ctr.RootFS),
+			Metadata: &ctr,
 		}
 		result = append(result, pkg)
 	}

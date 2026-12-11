@@ -27,6 +27,7 @@ import (
 
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/plugin"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
@@ -64,13 +65,13 @@ func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 }
 
 // Name of the extractor.
-func (e Extractor) Name() string { return Name }
+func (e *Extractor) Name() string { return Name }
 
 // Version of the extractor.
-func (e Extractor) Version() int { return 0 }
+func (e *Extractor) Version() int { return 0 }
 
 // Requirements of the extractor.
-func (e Extractor) Requirements() *plugin.Capabilities {
+func (e *Extractor) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{}
 }
 
@@ -82,7 +83,7 @@ func (e *Extractor) FileRequired(api filesystem.FileAPI) bool {
 }
 
 // Extract returns a list of secret mariadb credentials
-func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
+func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
 	i := inventory.Inventory{}
 	secrets, err := e.includeFile(ctx, input, input.Path)
 	if err != nil {
@@ -205,7 +206,7 @@ func (e *Extractor) includeFile(ctx context.Context, input *filesystem.ScanInput
 		if !isSecret(s) {
 			continue
 		}
-		res = append(res, &inventory.Secret{Secret: *s, Location: path})
+		res = append(res, &inventory.Secret{Secret: *s, Location: location.FromPath(path)})
 	}
 
 	return res, nil

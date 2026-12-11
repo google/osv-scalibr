@@ -20,14 +20,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/winget/metadata"
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
 	_ "modernc.org/sqlite" // Import sqlite driver
@@ -49,18 +50,18 @@ func New(_ *cpb.PluginConfig) (filesystem.Extractor, error) {
 }
 
 // Name returns the unique identifier for this extractor.
-func (e Extractor) Name() string { return Name }
+func (e *Extractor) Name() string { return Name }
 
 // Version returns the version of this extractor.
-func (e Extractor) Version() int { return 0 }
+func (e *Extractor) Version() int { return 0 }
 
 // Requirements returns the system requirements for this extractor.
-func (e Extractor) Requirements() *plugin.Capabilities {
+func (e *Extractor) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{OS: plugin.OSWindows}
 }
 
 // FileRequired determines if the given file should be processed by this extractor.
-func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
+func (e *Extractor) FileRequired(api filesystem.FileAPI) bool {
 	path := api.Path()
 	normalized := filepath.ToSlash(path)
 
@@ -93,22 +94,17 @@ type Package struct {
 
 // Extract extracts packages from a Winget database file.
 func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
-	absPath, err := input.GetRealPath()
+	absPath, cleanup, err := input.OpenOSPath()
 	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("GetRealPath(%v): %w", input, err)
+		return inventory.Inventory{}, fmt.Errorf("OpenOSPath(%q): %w", input.Path, err)
 	}
+	defer func() {
+		if err := cleanup(); err != nil {
+			log.Errorf("cleanup(%q): %v", absPath, err)
+		}
+	}()
 
-	if input.Root == "" {
-		// The file got copied to a temporary dir, remove it at the end.
-		defer func() {
-			dir := filepath.Dir(absPath)
-			if err := os.RemoveAll(dir); err != nil {
-				fmt.Printf("Warning: failed to clean up temporary directory %s: %v\n", dir, err)
-			}
-		}()
-	}
-
-	db, err := sql.Open("sqlite", absPath)
+	db, err := sql.Open("sqlite", scalibrfs.SQLiteReadOnlyURI(absPath))
 	if err != nil {
 		return inventory.Inventory{}, fmt.Errorf("failed to open Winget database %s: %w", absPath, err)
 	}
@@ -131,10 +127,10 @@ func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (i
 		}
 
 		extPkg := &extractor.Package{
-			Name:      pkg.ID,
-			Version:   pkg.Version,
-			PURLType:  purl.TypeWinget,
-			Locations: []string{input.Path},
+			Name:     pkg.ID,
+			Version:  pkg.Version,
+			PURLType: purl.TypeWinget,
+			Location: extractor.LocationFromPath(input.Path),
 			Metadata: &metadata.Metadata{
 				Name:     pkg.Name,
 				ID:       pkg.ID,

@@ -25,9 +25,9 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/gobwas/glob"
@@ -37,6 +37,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/stats"
 	"github.com/google/osv-scalibr/testing/extracttest"
@@ -109,6 +110,20 @@ func TestInitWalkContext(t *testing.T) {
 				"darwin":  {"/scanroot/mydir/", "/myotherroot/mydir/"},
 				"linux":   {"/scanroot/mydir/", "/myotherroot/mydir/"},
 				"windows": {"C:\\scanroot\\mydir\\", "D:\\myotherroot\\mydir\\"},
+			},
+			wantErr: filesystem.ErrNotRelativeToScanRoots,
+		},
+		{
+			desc: "pathsToExtract_sharing_string_prefix_without_separator_raises_error",
+			scanRoots: map[string][]string{
+				"darwin":  {"/scanroot"},
+				"linux":   {"/scanroot"},
+				"windows": {"C:\\scanroot"},
+			},
+			pathsToExtract: map[string][]string{
+				"darwin":  {"/scanroot_other/file1.txt"},
+				"linux":   {"/scanroot_other/file1.txt"},
+				"windows": {"C:\\scanroot_other\\file1.txt"},
 			},
 			wantErr: filesystem.ErrNotRelativeToScanRoots,
 		},
@@ -190,9 +205,9 @@ func (e *fakeExtractorSoftware) Extract(ctx context.Context, input *filesystem.S
 	return inventory.Inventory{
 		Packages: []*extractor.Package{
 			{
-				Name:      "Software",
-				Locations: []string{path},
-				Plugins:   []string{e.Name()},
+				Name:     "Software",
+				Location: extractor.LocationFromPath(path),
+				Plugins:  []string{e.Name()},
 			},
 		},
 	}, nil
@@ -241,9 +256,10 @@ func TestRun_EmbeddedFS(t *testing.T) {
 	wantInv := inventory.Inventory{
 		Packages: []*extractor.Package{
 			{
-				Name:      "Software",
-				Locations: []string{"disk.vmdk:1:file.txt"},
-				Plugins:   []string{"fake-ex-software", "fake-ex-software"}, // Expect duplicate due to observed behavior
+				Name:     "Software",
+				Location: extractor.LocationFromPath("disk.vmdk:1:file.txt"),
+				Plugins:  []string{"fake-ex-software", "fake-ex-software"}, // Expect duplicate due to observed behavior
+				ScanRoot: ".",
 			},
 		},
 		EmbeddedFSs: []*inventory.EmbeddedFS{
@@ -262,7 +278,9 @@ func TestRun_EmbeddedFS(t *testing.T) {
 
 	// Sort package locations for comparison
 	for _, p := range gotInv.Packages {
-		sort.Strings(p.Locations)
+		slices.SortFunc(p.Location.Related, func(a, b location.Location) int {
+			return strings.Compare(a.File.Path, b.File.Path)
+		})
 	}
 
 	// Compare inventory
@@ -280,8 +298,8 @@ func TestRun_EmbeddedFS(t *testing.T) {
 	for _, s := range seen {
 		dedupedStatus = append(dedupedStatus, s)
 	}
-	sort.Slice(dedupedStatus, func(i, j int) bool {
-		return dedupedStatus[i].Name < dedupedStatus[j].Name
+	slices.SortFunc(dedupedStatus, func(a, b *plugin.Status) int {
+		return strings.Compare(a.Name, b.Name)
 	})
 
 	// Compare status
@@ -310,11 +328,82 @@ func (e fakeExtractorDirs) Extract(ctx context.Context, input *filesystem.ScanIn
 	path := filepath.ToSlash(input.Path)
 	if path == e.dir {
 		return inventory.Inventory{Packages: []*extractor.Package{&extractor.Package{
-			Name:      e.name,
-			Locations: []string{path},
+			Name:     e.name,
+			Location: extractor.LocationFromPath(path),
 		}}}, nil
 	}
 	return inventory.Inventory{}, errors.New("unrecognized path")
+}
+
+func TestRun_EmbeddedFS_RunningSystem(t *testing.T) {
+	fsys := setupMapFS(t, mapFS{
+		"disk.vmdk": []byte("VMDK Content"),
+	})
+
+	// Create temporary directory for embedded filesystem
+	embeddedDir := t.TempDir()
+	err := os.WriteFile(filepath.Join(embeddedDir, "file.txt"), []byte("Content"), fs.ModePerm)
+	if err != nil {
+		t.Fatalf("os.WriteFile(%q): %v", filepath.Join(embeddedDir, "file.txt"), err)
+	}
+	embeddedFS := scalibrfs.DirFS(embeddedDir)
+
+	fakeExFS := &fakeExtractorFS{
+		name: "fake-ex-fs",
+		getEmbeddedFS: func(ctx context.Context) (scalibrfs.FS, error) {
+			return embeddedFS, nil
+		},
+	}
+	fakeExSoftware := &fakeExtractorSoftware{name: "fake-ex-software"}
+
+	// Use fakeextractor.NewWithRequirements to create a mock extractor requiring a running system.
+	fakeExRunningSystem := fe.NewWithRequirements(
+		"fake-ex-runningsystem",
+		1,
+		[]string{"file.txt"},
+		map[string]fe.NamesErr{"file.txt": {Names: []string{"RunningSystemSoftware"}, Err: nil}},
+		&plugin.Capabilities{RunningSystem: true},
+	)
+
+	// We include the running system extractor.
+	extractors := []filesystem.Extractor{fakeExFS, fakeExSoftware, fakeExRunningSystem}
+
+	config := &filesystem.Config{
+		Extractors: extractors,
+		ScanRoots: []*scalibrfs.ScanRoot{{
+			FS:   fsys,
+			Path: ".",
+		}},
+		Stats: &fakeCollector{},
+	}
+
+	// Run the test
+	gotInv, _, err := filesystem.Run(t.Context(), config)
+	if err != nil {
+		t.Fatalf("filesystem.Run(%v): %v", config, err)
+	}
+
+	// We expect to find "Software" from fakeExSoftware, but NOT "RunningSystemSoftware" from fakeExRunningSystem.
+	wantInv := inventory.Inventory{
+		Packages: []*extractor.Package{
+			{
+				Name:     "Software",
+				Location: extractor.LocationFromPath("disk.vmdk:1:file.txt"),
+				Plugins:  []string{"fake-ex-software", "fake-ex-software"},
+				ScanRoot: ".",
+			},
+		},
+		EmbeddedFSs: []*inventory.EmbeddedFS{
+			{
+				Path:          "disk.vmdk:1",
+				GetEmbeddedFS: fakeExFS.getEmbeddedFS,
+			},
+		},
+	}
+
+	if diff := cmp.Diff(wantInv, gotInv, cmpopts.SortSlices(extracttest.PackageCmpLess), fe.AllowUnexported, cmp.AllowUnexported(fakeExtractorFS{}, fakeExtractorSoftware{}), cmpopts.EquateErrors(), cmpopts.IgnoreFields(inventory.EmbeddedFS{}, "GetEmbeddedFS")); diff != "" {
+		t.Errorf("filesystem.Run(%v): unexpected findings (-want +got):\n%s", config, diff)
+	}
 }
 
 func TestRunFS(t *testing.T) {
@@ -352,9 +441,8 @@ func TestRunFS(t *testing.T) {
 		dirsToSkip       []string
 		skipDirGlob      string
 		skipDirRegex     string
-		storeAbsPath     bool
 		maxInodes        int
-		maxFileSizeBytes int
+		maxFileSizeBytes int64
 		wantErr          error
 		wantPkg          inventory.Inventory
 		wantStatus       []*plugin.Status
@@ -365,14 +453,14 @@ func TestRunFS(t *testing.T) {
 			ex:   []filesystem.Extractor{fakeEx1, fakeEx2},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -388,9 +476,9 @@ func TestRunFS(t *testing.T) {
 			dirsToSkip: []string{path.Join(cwd, "dir1")},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -405,9 +493,9 @@ func TestRunFS(t *testing.T) {
 			dirsToSkip: []string{"dir1"},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -422,9 +510,9 @@ func TestRunFS(t *testing.T) {
 			skipDirRegex: ".*1",
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -439,9 +527,9 @@ func TestRunFS(t *testing.T) {
 			skipDirRegex: "/sub$",
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -456,14 +544,14 @@ func TestRunFS(t *testing.T) {
 			skipDirRegex: "asdf",
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -489,9 +577,9 @@ func TestRunFS(t *testing.T) {
 			skipDirGlob: "**/sub",
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -517,14 +605,14 @@ func TestRunFS(t *testing.T) {
 			skipDirGlob: "none",
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -538,14 +626,14 @@ func TestRunFS(t *testing.T) {
 			ex:   []filesystem.Extractor{fakeEx1, fakeEx2WithPKG1},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name1,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2WithPKG1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2WithPKG1.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -561,9 +649,9 @@ func TestRunFS(t *testing.T) {
 			pathsToExtract: []string{path.Join(cwd, path2)},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -578,9 +666,9 @@ func TestRunFS(t *testing.T) {
 			pathsToExtract: []string{path2},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -595,9 +683,9 @@ func TestRunFS(t *testing.T) {
 			pathsToExtract: []string{"dir2"},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -624,9 +712,9 @@ func TestRunFS(t *testing.T) {
 			ignoreSubDirs:  true,
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -664,9 +752,9 @@ func TestRunFS(t *testing.T) {
 			ex:   []filesystem.Extractor{fakeExWithPartialResult},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeExWithPartialResult.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeExWithPartialResult.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -736,14 +824,14 @@ func TestRunFS(t *testing.T) {
 			maxInodes: 6,
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name2,
-					Locations: []string{path2},
-					Plugins:   []string{fakeEx2.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(path2),
+					Plugins:  []string{fakeEx2.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -759,33 +847,11 @@ func TestRunFS(t *testing.T) {
 			maxFileSizeBytes: 10,
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 			}},
-			wantStatus: []*plugin.Status{
-				{Name: "ex1", Version: 1, Status: success},
-				{Name: "ex2", Version: 2, Status: success},
-			},
-			wantInodeCount: 6,
-		},
-		{
-			desc: "Extractors_successful_store_absolute_path_when_requested",
-			ex:   []filesystem.Extractor{fakeEx1, fakeEx2},
-			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
-				{
-					Name:      name1,
-					Locations: []string{filepath.Join(cwd, path1)},
-					Plugins:   []string{fakeEx1.Name()},
-				},
-				{
-					Name:      name2,
-					Locations: []string{filepath.Join(cwd, path2)},
-					Plugins:   []string{fakeEx2.Name()},
-				},
-			}},
-			storeAbsPath: true,
 			wantStatus: []*plugin.Status{
 				{Name: "ex1", Version: 1, Status: success},
 				{Name: "ex2", Version: 2, Status: success},
@@ -797,14 +863,14 @@ func TestRunFS(t *testing.T) {
 			ex:   []filesystem.Extractor{fakeEx1, fakeExDirs},
 			wantPkg: inventory.Inventory{Packages: []*extractor.Package{
 				{
-					Name:      name1,
-					Locations: []string{path1},
-					Plugins:   []string{fakeEx1.Name()},
+					Name:     name1,
+					Location: extractor.LocationFromPath(path1),
+					Plugins:  []string{fakeEx1.Name()},
 				},
 				{
-					Name:      name2,
-					Locations: []string{dir1},
-					Plugins:   []string{fakeExDirs.Name()},
+					Name:     name2,
+					Location: extractor.LocationFromPath(dir1),
+					Plugins:  []string{fakeExDirs.Name()},
 				},
 			}},
 			wantStatus: []*plugin.Status{
@@ -828,7 +894,7 @@ func TestRunFS(t *testing.T) {
 		t.Run(tc.desc, func(t *testing.T) {
 			fc := &fakeCollector{}
 			var skipDirRegex *regexp.Regexp
-			var skipDirGlob glob.Glob
+			var skipDirGlob *glob.Pattern
 			if tc.skipDirRegex != "" {
 				skipDirRegex = regexp.MustCompile(tc.skipDirRegex)
 			}
@@ -847,8 +913,7 @@ func TestRunFS(t *testing.T) {
 				ScanRoots: []*scalibrfs.ScanRoot{{
 					FS: fsys, Path: ".",
 				}},
-				Stats:             fc,
-				StoreAbsolutePath: tc.storeAbsPath,
+				Stats: fc,
 			}
 			wc, err := filesystem.InitWalkContext(
 				t.Context(), config, []*scalibrfs.ScanRoot{{
@@ -872,7 +937,9 @@ func TestRunFS(t *testing.T) {
 
 			// The order of the locations doesn't matter.
 			for _, p := range gotInv.Packages {
-				sort.Strings(p.Locations)
+				slices.SortFunc(p.Location.Related, func(a, b location.Location) int {
+					return strings.Compare(a.File.Path, b.File.Path)
+				})
 			}
 
 			if diff := cmp.Diff(tc.wantPkg, gotInv, cmpopts.SortSlices(extracttest.PackageCmpLess), fe.AllowUnexported, cmp.AllowUnexported(fakeExtractorDirs{}), cmpopts.EquateErrors()); diff != "" {
@@ -882,8 +949,8 @@ func TestRunFS(t *testing.T) {
 			// The order of the statuses doesn't matter.
 			for _, s := range gotStatus {
 				if s.Status.FileErrors != nil {
-					sort.Slice(s.Status.FileErrors, func(i, j int) bool {
-						return s.Status.FileErrors[i].FilePath < s.Status.FileErrors[j].FilePath
+					slices.SortFunc(s.Status.FileErrors, func(a, b *plugin.FileError) int {
+						return strings.Compare(a.FilePath, b.FilePath)
 					})
 				}
 			}
@@ -1019,8 +1086,7 @@ func TestRunFSGitignore(t *testing.T) {
 				ScanRoots: []*scalibrfs.ScanRoot{{
 					FS: fsys, Path: ".",
 				}},
-				Stats:             fc,
-				StoreAbsolutePath: false,
+				Stats: fc,
 			}
 			wc, err := filesystem.InitWalkContext(
 				t.Context(), config, []*scalibrfs.ScanRoot{{
@@ -1081,7 +1147,7 @@ func setupMapFS(t *testing.T, mapFS mapFS) scalibrfs.FS {
 			}
 		}
 	}
-	return scalibrfs.DirFS(root)
+	return fakefs.DirFS(t, root)
 }
 
 // To not break the test every time we add a new metric, we inherit from the NoopCollector.
@@ -1113,9 +1179,9 @@ type fakeDir struct {
 	dirs []fs.DirEntry
 }
 
-func (fakeDir) Stat() (fs.FileInfo, error) { return &fakeFileInfo{dir: true}, nil }
-func (fakeDir) Read([]byte) (int, error)   { return 0, errors.New("failed to read") }
-func (fakeDir) Close() error               { return nil }
+func (*fakeDir) Stat() (fs.FileInfo, error) { return &fakeFileInfo{dir: true}, nil }
+func (*fakeDir) Read([]byte) (int, error)   { return 0, errors.New("failed to read") }
+func (*fakeDir) Close() error               { return nil }
 func (f *fakeDir) ReadDir(n int) ([]fs.DirEntry, error) {
 	if n <= 0 {
 		t := f.dirs
@@ -1135,14 +1201,14 @@ type fakeFileInfo struct{ dir bool }
 
 func (fakeFileInfo) Name() string { return "/" }
 func (fakeFileInfo) Size() int64  { return 1 }
-func (i *fakeFileInfo) Mode() fs.FileMode {
+func (i fakeFileInfo) Mode() fs.FileMode {
 	if i.dir {
 		return fs.ModeDir + 0777
 	}
 	return 0777
 }
 func (fakeFileInfo) ModTime() time.Time { return time.Now() }
-func (i *fakeFileInfo) IsDir() bool     { return i.dir }
+func (i fakeFileInfo) IsDir() bool      { return i.dir }
 func (fakeFileInfo) Sys() any           { return nil }
 
 type fakeDirEntry struct{}
@@ -1326,6 +1392,357 @@ func TestIsInterestingExecutable(t *testing.T) {
 
 			if got != want {
 				t.Fatalf("FileRequired(%s): got %v, want %v", tt.path, got, want)
+			}
+		})
+	}
+}
+
+type statErrEntry struct {
+	fs.DirEntry
+
+	err   error
+	calls *int
+}
+
+func (e statErrEntry) Info() (fs.FileInfo, error) {
+	if e.calls != nil {
+		*e.calls++
+	}
+	return nil, e.err
+}
+
+type statErrFS struct {
+	fstest.MapFS
+
+	err       error
+	infoCalls *int
+}
+
+// Open returns ErrUnsupported so diriterate.ReadDir uses ReadDir instead of MapFS's ReadDirFile.
+func (statErrFS) Open(_ string) (fs.File, error) {
+	return nil, errors.ErrUnsupported
+}
+
+func (f statErrFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := f.MapFS.ReadDir(name)
+	if err != nil {
+		return nil, err
+	}
+	for i, e := range entries {
+		if !e.IsDir() {
+			entries[i] = statErrEntry{DirEntry: e, err: f.err, calls: f.infoCalls}
+		}
+	}
+	return entries, nil
+}
+
+type statCapturingExtractor struct {
+	targetPath string
+	called     bool
+	firstErr   error
+	secondErr  error
+}
+
+func (*statCapturingExtractor) Name() string                       { return "test/stat-capture" }
+func (*statCapturingExtractor) Version() int                       { return 0 }
+func (*statCapturingExtractor) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *statCapturingExtractor) FileRequired(api filesystem.FileAPI) bool {
+	if api.Path() == e.targetPath {
+		e.called = true
+		_, e.firstErr = api.Stat()
+		_, e.secondErr = api.Stat()
+	}
+	return false
+}
+func (*statCapturingExtractor) Extract(_ context.Context, _ *filesystem.ScanInput) (inventory.Inventory, error) {
+	return inventory.Inventory{}, nil
+}
+
+func TestRun_LazyFileAPIStatCachesEntryInfoError(t *testing.T) {
+	sentinel := errors.New("injected entry stat failure")
+	infoCalls := 0
+	fsys := statErrFS{
+		MapFS: fstest.MapFS{
+			"a/b/leaf.txt": &fstest.MapFile{Data: []byte("hello")},
+		},
+		err:       &fs.PathError{Op: "lstat", Path: "leaf.txt", Err: sentinel},
+		infoCalls: &infoCalls,
+	}
+	ex := &statCapturingExtractor{targetPath: "a/b/leaf.txt"}
+
+	_, _, err := filesystem.Run(t.Context(), &filesystem.Config{
+		Stats:      stats.NoopCollector{},
+		ScanRoots:  []*scalibrfs.ScanRoot{{FS: fsys}},
+		Extractors: []filesystem.Extractor{ex},
+	})
+	if err != nil {
+		t.Fatalf("filesystem.Run: %v", err)
+	}
+	if !ex.called {
+		t.Fatal("statCapturingExtractor was never invoked for a/b/leaf.txt")
+	}
+	if !errors.Is(ex.firstErr, sentinel) {
+		t.Fatalf("api.Stat() error = %v, want %v", ex.firstErr, sentinel)
+	}
+	if infoCalls != 1 {
+		t.Errorf("DirEntry.Info() called %d times across 2 api.Stat() calls, want 1 (cached)", infoCalls)
+	}
+	if !errors.Is(ex.secondErr, sentinel) {
+		t.Errorf("second api.Stat() error = %v, want cached %v", ex.secondErr, sentinel)
+	}
+}
+
+type countingDirEntry struct {
+	fs.DirEntry
+
+	calls *int
+}
+
+func (e countingDirEntry) Info() (fs.FileInfo, error) {
+	if e.calls != nil {
+		*e.calls++
+	}
+	return e.DirEntry.Info()
+}
+
+type countingEntryFS struct {
+	fstest.MapFS
+
+	infoCalls *int
+	statCalls *int
+}
+
+// Open returns ErrUnsupported on directories so diriterate.ReadDir uses ReadDir.
+func (f countingEntryFS) Open(name string) (fs.File, error) {
+	if name == "." || name == "a" {
+		return nil, errors.ErrUnsupported
+	}
+	return f.MapFS.Open(name)
+}
+
+func (f countingEntryFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := f.MapFS.ReadDir(name)
+	if err != nil {
+		return nil, err
+	}
+	for i, e := range entries {
+		if !e.IsDir() {
+			entries[i] = countingDirEntry{DirEntry: e, calls: f.infoCalls}
+		}
+	}
+	return entries, nil
+}
+
+func (f countingEntryFS) Stat(name string) (fs.FileInfo, error) {
+	if name == "." || name == "a" {
+		return f.MapFS.Stat(name)
+	}
+	if f.statCalls != nil {
+		*f.statCalls++
+	}
+	return nil, errors.New("unexpected file FS.Stat call")
+}
+
+type multiFileStatExtractor struct {
+	gotSizes      map[string]int64
+	mismatchCache bool
+	statErr       error
+}
+
+func (*multiFileStatExtractor) Name() string                       { return "test/multi-stat" }
+func (*multiFileStatExtractor) Version() int                       { return 0 }
+func (*multiFileStatExtractor) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *multiFileStatExtractor) FileRequired(api filesystem.FileAPI) bool {
+	info1, err1 := api.Stat()
+	info2, err2 := api.Stat()
+	if err1 != nil {
+		e.statErr = err1
+		return false
+	}
+	if err2 != nil {
+		e.statErr = err2
+		return false
+	}
+	if info2 != info1 {
+		e.mismatchCache = true
+	}
+	e.gotSizes[api.Path()] = info1.Size()
+	return false
+}
+func (*multiFileStatExtractor) Extract(_ context.Context, _ *filesystem.ScanInput) (inventory.Inventory, error) {
+	return inventory.Inventory{}, nil
+}
+
+func TestRun_LazyFileAPIStatReusesDirEntryInfoAndResetsAcrossFiles(t *testing.T) {
+	infoCalls := 0
+	statCalls := 0
+	fsys := countingEntryFS{
+		MapFS: fstest.MapFS{
+			"a/first.txt":  &fstest.MapFile{Data: []byte("hello")},
+			"a/second.txt": &fstest.MapFile{Data: []byte("hello world")},
+		},
+		infoCalls: &infoCalls,
+		statCalls: &statCalls,
+	}
+	ex := &multiFileStatExtractor{gotSizes: make(map[string]int64)}
+
+	_, _, err := filesystem.Run(t.Context(), &filesystem.Config{
+		Stats:      stats.NoopCollector{},
+		ScanRoots:  []*scalibrfs.ScanRoot{{FS: fsys}},
+		Extractors: []filesystem.Extractor{ex},
+	})
+	if err != nil {
+		t.Fatalf("filesystem.Run: %v", err)
+	}
+	if ex.statErr != nil {
+		t.Fatalf("api.Stat() unexpected error: %v", ex.statErr)
+	}
+	if ex.mismatchCache {
+		t.Errorf("second api.Stat() on same file did not return cached fs.FileInfo")
+	}
+	if statCalls != 0 {
+		t.Errorf("non-root FS.Stat calls = %d, want 0", statCalls)
+	}
+	if infoCalls != 2 {
+		t.Errorf("DirEntry.Info() calls = %d across 2 files (4 api.Stat calls), want 2", infoCalls)
+	}
+	wantSizes := map[string]int64{"a/first.txt": 5, "a/second.txt": 11}
+	if diff := cmp.Diff(wantSizes, ex.gotSizes); diff != "" {
+		t.Errorf("api.Stat() sizes diff (-want +got):\n%s", diff)
+	}
+}
+
+type symlinkTargetFS struct {
+	fstest.MapFS
+
+	infoCalls *int
+	statCalls *int
+}
+
+// Open returns ErrUnsupported on directories so diriterate.ReadDir uses ReadDir,
+// and resolves "link.bin" to "target.bin" when opened by an extractor.
+func (f symlinkTargetFS) Open(name string) (fs.File, error) {
+	if name == "." {
+		return nil, errors.ErrUnsupported
+	}
+	if name == "link.bin" {
+		return f.MapFS.Open("target.bin")
+	}
+	return f.MapFS.Open(name)
+}
+
+func (f symlinkTargetFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := f.MapFS.ReadDir(name)
+	if err != nil {
+		return nil, err
+	}
+	for i, e := range entries {
+		if e.Name() == "link.bin" {
+			entries[i] = countingDirEntry{DirEntry: e, calls: f.infoCalls}
+		}
+	}
+	return entries, nil
+}
+
+func (f symlinkTargetFS) Stat(name string) (fs.FileInfo, error) {
+	if name == "link.bin" {
+		if f.statCalls != nil {
+			*f.statCalls++
+		}
+		return f.MapFS.Stat("target.bin")
+	}
+	return f.MapFS.Stat(name)
+}
+
+type symlinkStatExtractor struct {
+	targetPath string
+	gotMode    fs.FileMode
+	gotSize    int64
+	statErr    error
+	extracted  int
+}
+
+func (*symlinkStatExtractor) Name() string                       { return "test/symlink-stat" }
+func (*symlinkStatExtractor) Version() int                       { return 0 }
+func (*symlinkStatExtractor) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *symlinkStatExtractor) FileRequired(api filesystem.FileAPI) bool {
+	if api.Path() != e.targetPath {
+		return false
+	}
+	info, err := api.Stat()
+	if err != nil {
+		e.statErr = err
+		return false
+	}
+	e.gotMode = info.Mode()
+	e.gotSize = info.Size()
+	return true
+}
+func (e *symlinkStatExtractor) Extract(_ context.Context, _ *filesystem.ScanInput) (inventory.Inventory, error) {
+	e.extracted++
+	return inventory.Inventory{}, nil
+}
+
+func TestRun_LazyFileAPIStatSymlinkUsesFSStat(t *testing.T) {
+	tests := []struct {
+		name          string
+		maxFileSize   int64
+		wantExtracted int
+	}{
+		{
+			name:          "extracts_when_within_max_file_size",
+			maxFileSize:   200,
+			wantExtracted: 1,
+		},
+		{
+			name:          "skips_when_target_exceeds_max_file_size",
+			maxFileSize:   50,
+			wantExtracted: 0,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			infoCalls := 0
+			statCalls := 0
+			fsys := symlinkTargetFS{
+				MapFS: fstest.MapFS{
+					"target.bin": &fstest.MapFile{Data: []byte(strings.Repeat("x", 100))},
+					// Symlink data is 10 bytes (<= 50), whereas target.bin is 100 bytes (> 50).
+					"link.bin": &fstest.MapFile{Data: []byte("target.bin"), Mode: fs.ModeSymlink | 0o777},
+				},
+				infoCalls: &infoCalls,
+				statCalls: &statCalls,
+			}
+			ex := &symlinkStatExtractor{targetPath: "link.bin"}
+
+			_, _, err := filesystem.Run(t.Context(), &filesystem.Config{
+				Stats:        stats.NoopCollector{},
+				ScanRoots:    []*scalibrfs.ScanRoot{{FS: fsys}},
+				Extractors:   []filesystem.Extractor{ex},
+				ReadSymlinks: true,
+				MaxFileSize:  tc.maxFileSize,
+			})
+			if err != nil {
+				t.Fatalf("filesystem.Run(MaxFileSize=%d): %v", tc.maxFileSize, err)
+			}
+			if ex.statErr != nil {
+				t.Fatalf("api.Stat() on symlink failed: %v", ex.statErr)
+			}
+			if infoCalls != 0 {
+				t.Errorf("symlink DirEntry.Info() calls = %d, want 0", infoCalls)
+			}
+			if statCalls != 1 {
+				t.Errorf("symlink FS.Stat calls = %d, want 1", statCalls)
+			}
+			if !ex.gotMode.IsRegular() {
+				t.Errorf("api.Stat().Mode() = %v, want regular target mode", ex.gotMode)
+			}
+			if ex.gotSize != 100 {
+				t.Errorf("api.Stat().Size() = %d, want 100", ex.gotSize)
+			}
+			if ex.extracted != tc.wantExtracted {
+				t.Errorf("Extract calls (MaxFileSize=%d) = %d, want %d", tc.maxFileSize, ex.extracted, tc.wantExtracted)
 			}
 		})
 	}

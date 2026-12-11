@@ -16,7 +16,6 @@ package osvlocal
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
@@ -27,11 +26,14 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/vulns"
+	osvutil "github.com/google/osv-scalibr/enricher/vulnmatch/osvutil"
 	"github.com/google/osv-scalibr/extractor"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
+	"github.com/tidwall/gjson"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -46,20 +48,19 @@ type zipDB struct {
 	StoredAt string
 	// the vulnerabilities that are loaded into this database
 	Vulnerabilities []*osvpb.Vulnerability
-	// User agent to query with
-	UserAgent string
+	httpClient      *http.Client
 }
 
 var errOfflineDatabaseNotFound = errors.New("no offline version of the OSV database is available")
 
-func fetchRemoteArchiveCRC32CHash(ctx context.Context, url string) (uint32, error) {
+func fetchRemoteArchiveCRC32CHash(ctx context.Context, url string, httpClient *http.Client) (uint32, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
 
 	if err != nil {
 		return 0, err
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return 0, err
 	}
@@ -86,82 +87,127 @@ func fetchRemoteArchiveCRC32CHash(ctx context.Context, url string) (uint32, erro
 	return 0, errors.New("could not find crc32c= checksum")
 }
 
-func fetchLocalArchiveCRC32CHash(data []byte) uint32 {
-	return crc32.Checksum(data, crc32.MakeTable(crc32.Castagnoli))
+func fetchLocalArchiveCRC32CHash(filePath string) (uint32, error) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	h := crc32.New(crc32.MakeTable(crc32.Castagnoli))
+	if _, err := io.Copy(h, f); err != nil {
+		return 0, err
+	}
+
+	return h.Sum32(), nil
 }
 
-func (db *zipDB) fetchZip(ctx context.Context) ([]byte, error) {
-	cache, err := os.ReadFile(db.StoredAt)
+func readZip(filePath string) (*zip.ReadCloser, error) {
+	zipReader, err := zip.OpenReader(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("could not read OSV database archive: %w", err)
+	}
+
+	return zipReader, nil
+}
+
+func (db *zipDB) fetchZip(ctx context.Context) (*zip.ReadCloser, error) {
+	_, statErr := os.Stat(db.StoredAt)
 
 	if db.Offline {
-		if err != nil {
+		if statErr != nil {
 			return nil, errOfflineDatabaseNotFound
 		}
 
-		return cache, nil
+		return readZip(db.StoredAt)
 	}
 
-	if err == nil {
-		remoteHash, err := fetchRemoteArchiveCRC32CHash(ctx, db.ArchiveURL)
-
+	if statErr == nil {
+		remoteHash, err := fetchRemoteArchiveCRC32CHash(ctx, db.ArchiveURL, db.httpClient)
 		if err != nil {
 			return nil, err
 		}
 
-		if fetchLocalArchiveCRC32CHash(cache) == remoteHash {
-			return cache, nil
+		localHash, err := fetchLocalArchiveCRC32CHash(db.StoredAt)
+		if err == nil && localHash == remoteHash {
+			return readZip(db.StoredAt)
 		}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, db.ArchiveURL, nil)
-
 	if err != nil {
 		return nil, fmt.Errorf("could not retrieve OSV database archive: %w", err)
 	}
 
-	if db.UserAgent != "" {
-		req.Header.Set("User-Agent", db.UserAgent)
-	}
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := db.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("could not retrieve OSV database archive: %w", err)
 	}
-
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("db host returned %s", resp.Status)
 	}
 
-	var body []byte
+	if err := os.MkdirAll(path.Dir(db.StoredAt), 0750); err != nil {
+		return nil, fmt.Errorf("could not create directory for database archive: %w", err)
+	}
 
-	body, err = io.ReadAll(resp.Body)
-
+	tmpFile, err := os.CreateTemp(path.Dir(db.StoredAt), "all-*.zip.tmp")
 	if err != nil {
+		return nil, fmt.Errorf("could not create temp file for database archive: %w", err)
+	}
+	tmpPath := tmpFile.Name()
+	defer func() {
+		_ = os.Remove(tmpPath)
+	}()
+
+	if _, err := io.Copy(tmpFile, resp.Body); err != nil {
+		_ = tmpFile.Close()
 		return nil, fmt.Errorf("could not read OSV database archive from response: %w", err)
 	}
 
-	err = os.MkdirAll(path.Dir(db.StoredAt), 0750)
-
-	if err == nil {
-		//nolint:gosec // being world readable is fine
-		_ = os.WriteFile(db.StoredAt, body, 0644)
+	if err := tmpFile.Close(); err != nil {
+		return nil, fmt.Errorf("could not close temp file: %w", err)
 	}
 
-	return body, nil
+	// make sure we've actually got a zip before caching it
+	testReader, err := readZip(tmpPath)
+	if err != nil {
+		return nil, err
+	}
+	_ = testReader.Close()
+
+	if err := os.Rename(tmpPath, db.StoredAt); err != nil {
+		return nil, fmt.Errorf("could not save OSV database archive: %w", err)
+	}
+
+	return readZip(db.StoredAt)
 }
 
-func mightAffectPackages(v *osvpb.Vulnerability, names []string) bool {
-	for _, affected := range v.GetAffected() {
-		for _, name := range names {
-			if affected.GetPackage().GetName() == name {
-				return true
-			}
+// mightAffectPackagesBytes checks if the vulnerability might impact at least one
+// of the named packages, so that vulnerabilities can be filtered out early.
+//
+// Only the name is considered, and the incoming names are expected to be
+// already normalized based on their ecosystem using vulns.NormalizeName.
+func mightAffectPackagesBytes(content []byte, names []string) bool {
+	affected := gjson.GetBytes(content, "affected")
+
+	for _, pkg := range affected.Get("#.package").Array() {
+		pkgName := vulns.NormalizeName(pkg.Get("name").String(), pkg.Get("ecosystem").String())
+
+		if slices.Contains(names, pkgName) {
+			return true
+		}
+	}
+
+	for _, repos := range affected.Get("#.ranges.#.repo").Array() {
+		for _, repo := range repos.Array() {
+			repoName := vulns.NormalizeRepo(repo.String())
 
 			// "name" will be the git repository in the case of the GIT ecosystem
-			for _, ran := range affected.GetRanges() {
-				if vulns.NormalizeRepo(ran.GetRepo()) == vulns.NormalizeRepo(name) {
+			for _, name := range names {
+				if repoName == vulns.NormalizeRepo(name) {
 					return true
 				}
 			}
@@ -185,16 +231,18 @@ func (db *zipDB) loadZipFile(zipFile *zip.File, names []string) {
 		return
 	}
 
+	// if we have been provided a list of package names, only load advisories
+	// that might actually affect those packages, rather than all advisories
+	if len(names) > 0 && !mightAffectPackagesBytes(content, names) {
+		return
+	}
+
 	vulnerability := &osvpb.Vulnerability{}
 	if err := protojson.Unmarshal(content, vulnerability); err != nil {
 		return
 	}
 
-	// if we have been provided a list of package names, only load advisories
-	// that might actually affect those packages, rather than all advisories
-	if len(names) == 0 || mightAffectPackages(vulnerability, names) {
-		db.Vulnerabilities = append(db.Vulnerabilities, vulnerability)
-	}
+	db.Vulnerabilities = append(db.Vulnerabilities, vulnerability)
 }
 
 // load fetches a zip archive of the OSV database and loads known vulnerabilities
@@ -209,16 +257,12 @@ func (db *zipDB) loadZipFile(zipFile *zip.File, names []string) {
 func (db *zipDB) load(ctx context.Context, names []string) error {
 	db.Vulnerabilities = []*osvpb.Vulnerability{}
 
-	body, err := db.fetchZip(ctx)
+	zipReader, err := db.fetchZip(ctx)
 
 	if err != nil {
 		return err
 	}
-
-	zipReader, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
-	if err != nil {
-		return fmt.Errorf("could not read OSV database archive: %w", err)
-	}
+	defer zipReader.Close()
 
 	// Read all the files from the zip archive
 	for _, zipFile := range zipReader.File {
@@ -232,20 +276,23 @@ func (db *zipDB) load(ctx context.Context, names []string) error {
 	return nil
 }
 
-func newZippedDB(ctx context.Context, dbBasePath, name, url, userAgent string, offline bool, invs []*extractor.Package) (*zipDB, error) {
+func newZippedDB(ctx context.Context, dbBasePath, name, url string, offline bool, invs []*extractor.Package, httpClient *http.Client) (*zipDB, error) {
 	db := &zipDB{
 		Name:       name,
 		ArchiveURL: url,
 		Offline:    offline,
 		StoredAt:   path.Join(dbBasePath, name, "all.zip"),
-		UserAgent:  userAgent,
+		httpClient: httpClient,
 	}
 	names := make([]string, 0, len(invs))
 
 	// map the packages to their names ahead of loading,
 	// to make things simpler and reduce double working
 	for _, inv := range invs {
-		names = append(names, inv.Name)
+		pkg := osvutil.ParsePackage(inv)
+
+		// use the normalized version of the name while we still know the ecosystem
+		names = append(names, vulns.NormalizeName(pkg.Name, string(pkg.Ecosystem.Ecosystem)))
 	}
 
 	if err := db.load(ctx, names); err != nil {

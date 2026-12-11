@@ -22,11 +22,15 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cpy/cpy"
 	"github.com/google/osv-scalibr/binary/proto"
+	"github.com/google/osv-scalibr/extractor/filesystem/secrets/nugetconfig"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/veles"
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
+	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"google.golang.org/protobuf/testing/protocmp"
 
 	spb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
@@ -34,6 +38,13 @@ import (
 )
 
 var (
+	secretOpts = []cmp.Option{
+		protocmp.Transform(),
+		// Ignore the legacy location field.
+		// TODO(b/400910349): Remove once the field is no longer set.
+		protocmp.IgnoreFields(&spb.Secret{}, "locations"),
+	}
+
 	secretAt1 = time.Now()
 
 	secretGCPSAKStruct1 = &inventory.Secret{
@@ -42,7 +53,7 @@ var (
 			ServiceAccount: "some-service-account@gserviceaccount.iam.google.com",
 			Signature:      make([]byte, 256),
 		},
-		Location: "/foo/bar/baz.json",
+		Location: location.FromPath("/foo/bar/baz.json"),
 		Validation: inventory.SecretValidationResult{
 			At:     secretAt1,
 			Status: veles.ValidationInvalid,
@@ -62,13 +73,9 @@ var (
 			Status:      spb.SecretStatus_INVALID,
 			LastUpdated: timestamppb.New(secretAt1),
 		},
-		Locations: []*spb.Location{
-			&spb.Location{
-				Location: &spb.Location_Filepath{
-					Filepath: &spb.Filepath{
-						Path: "/foo/bar/baz.json",
-					},
-				},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
 			},
 		},
 	}
@@ -76,7 +83,7 @@ var (
 		Secret: gcpapikey.GCPAPIKey{
 			Key: "AIzatestestestestestestestestestesttest",
 		},
-		Location: "/foo/bar/baz.json",
+		Location: location.FromPath("/foo/bar/baz.json"),
 	}
 	secretGCPAPIKeyProto = &spb.Secret{
 		Secret: &spb.SecretData{
@@ -86,23 +93,41 @@ var (
 				},
 			},
 		},
-		Locations: []*spb.Location{
-			&spb.Location{
-				Location: &spb.Location_Filepath{
-					Filepath: &spb.Filepath{
-						Path: "/foo/bar/baz.json",
-					},
-				},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
 			},
 		},
 	}
 
+	secretPayPalCredentialsStruct = &inventory.Secret{
+		Secret: paypal.Credentials{
+			ID:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
+			Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretPayPalCredentialsProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_PaypalCredentials{
+				PaypalCredentials: &spb.SecretData_PayPalCredentials{
+					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
+					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
 	secretGCPOAuth2ClientCredentialsStruct = &inventory.Secret{
 		Secret: gcpoauth2client.Credentials{
 			ID:     "12345678901-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com",
 			Secret: "GOCSPX-1mVwFTjGIXgs2BC2uHzksQi0HAK",
 		},
-		Location: "/foo/bar/baz.json",
+		Location: location.FromPath("/foo/bar/baz.json"),
 	}
 	secretGCPOAuth2ClientCredentialsProto = &spb.Secret{
 		Secret: &spb.SecretData{
@@ -113,13 +138,53 @@ var (
 				},
 			},
 		},
-		Locations: []*spb.Location{
-			&spb.Location{
-				Location: &spb.Location_Filepath{
-					Filepath: &spb.Filepath{
-						Path: "/foo/bar/baz.json",
-					},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretHTTPCSRFStruct = &inventory.Secret{
+		Secret: veleshttp.CSRFToken{
+			Value: "csrf-token-value",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretHTTPCSRFProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_HttpCsrfToken{
+				HttpCsrfToken: &spb.SecretData_HTTPCSRFToken{
+					Value: "csrf-token-value",
 				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretNuGetProxyCredentialStruct = &inventory.Secret{
+		Secret: nugetconfig.ProxyCredential{
+			ProxyURL: "http://proxy.example.com:8080",
+			Username: "proxyuser",
+			Password: "proxypass123",
+		},
+		Location: location.FromPath("/foo/bar/NuGet.config"),
+	}
+	secretNuGetProxyCredentialProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_NugetProxyCredential{
+				NugetProxyCredential: &spb.SecretData_NuGetProxyCredential{
+					ProxyUrl: "http://proxy.example.com:8080",
+					Username: "proxyuser",
+					Password: "proxypass123",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/NuGet.config",
 			},
 		},
 	}
@@ -171,6 +236,21 @@ func TestSecretToProto(t *testing.T) {
 			s:    secretGCPOAuth2ClientCredentialsStruct,
 			want: secretGCPOAuth2ClientCredentialsProto,
 		},
+		{
+			desc: "PayPal_credentials",
+			s:    secretPayPalCredentialsStruct,
+			want: secretPayPalCredentialsProto,
+		},
+		{
+			desc: "HTTP_CSRF",
+			s:    secretHTTPCSRFStruct,
+			want: secretHTTPCSRFProto,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialStruct,
+			want: secretNuGetProxyCredentialProto,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -179,7 +259,7 @@ func TestSecretToProto(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("SecretToProto(%v) returned error %v, want error %v", tc.s, err, tc.wantErr)
 			}
-			if diff := cmp.Diff(tc.want, got, protocmp.Transform()); diff != "" {
+			if diff := cmp.Diff(tc.want, got, secretOpts...); diff != "" {
 				t.Fatalf("SecretToProto(%v) returned diff (-want +got):\n%s", tc.s, diff)
 			}
 
@@ -193,7 +273,7 @@ func TestSecretToProto(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SecretToStruct(%v) returned error %v, want nil", got, err)
 			}
-			if diff := cmp.Diff(tc.s, gotPB, protocmp.Transform()); diff != "" {
+			if diff := cmp.Diff(tc.s, gotPB, secretOpts...); diff != "" {
 				t.Fatalf("SecretToStruct(%v) returned diff (-want +got):\n%s", got, diff)
 			}
 		})
@@ -246,6 +326,21 @@ func TestSecretToStruct(t *testing.T) {
 			s:    secretGCPOAuth2ClientCredentialsProto,
 			want: secretGCPOAuth2ClientCredentialsStruct,
 		},
+		{
+			desc: "PayPal_credentials",
+			s:    secretPayPalCredentialsProto,
+			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "HTTP_CSRF",
+			s:    secretHTTPCSRFProto,
+			want: secretHTTPCSRFStruct,
+		},
+		{
+			desc: "NuGet_proxy_credential",
+			s:    secretNuGetProxyCredentialProto,
+			want: secretNuGetProxyCredentialStruct,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -254,7 +349,7 @@ func TestSecretToStruct(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("SecretToStruct(%v) returned error %v, want error %v", tc.s, err, tc.wantErr)
 			}
-			if diff := cmp.Diff(tc.want, got, protocmp.Transform()); diff != "" {
+			if diff := cmp.Diff(tc.want, got, secretOpts...); diff != "" {
 				t.Fatalf("SecretToStruct(%v) returned diff (-want +got):\n%s", tc.s, diff)
 			}
 
@@ -268,7 +363,7 @@ func TestSecretToStruct(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SecretToProto(%v) returned error %v, want nil", got, err)
 			}
-			if diff := cmp.Diff(tc.s, gotPB, protocmp.Transform()); diff != "" {
+			if diff := cmp.Diff(tc.s, gotPB, secretOpts...); diff != "" {
 				t.Fatalf("SecretToProto(%v) returned diff (-want +got):\n%s", got, diff)
 			}
 		})
