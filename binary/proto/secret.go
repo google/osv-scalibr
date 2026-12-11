@@ -361,6 +361,18 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return httpCookieToProto(t), nil
 	case qwenpat.QwenPAT:
 		return qwenPATToProto(t), nil
+	case sap.AccessToken:
+		return sapAccessTokenToProto(t), nil
+	case sap.SuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToProto(t), nil
+	case sap.AribaOAuth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToProto(t), nil
+	case sap.BTPOAuth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToProto(t), nil
+	case sap.ConcurAccessToken:
+		return sapConcurAccessTokenToProto(t), nil
+	case sap.ConcurRefreshToken:
+		return sapConcurRefreshTokenToProto(t), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s)
 	}
@@ -1779,6 +1791,18 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		}, nil
 	case *spb.SecretData_QwenPat_:
 		return qwenPATToStruct(s.GetQwenPat()), nil
+	case *spb.SecretData_SapAccessToken:
+		return sapAccessTokenToStruct(s.GetSapAccessToken()), nil
+	case *spb.SecretData_SapSuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToStruct(s.GetSapSuccessFactorsAccessToken()), nil
+	case *spb.SecretData_SapAribaOauth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToStruct(s.GetSapAribaOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapBtpOauth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToStruct(s.GetSapBtpOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapConcurAccessToken:
+		return sapConcurAccessTokenToStruct(s.GetSapConcurAccessToken()), nil
+	case *spb.SecretData_SapConcurRefreshToken:
+		return sapConcurRefreshTokenToStruct(s.GetSapConcurRefreshToken()), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s.GetSecret())
 	}
