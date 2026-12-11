@@ -134,6 +134,21 @@ func TestFromPURL(t *testing.T) {
 			want:    "Debian:11",
 		},
 		{
+			desc:    "Debian with point release (e.g. debian-13.7)",
+			purlStr: "pkg:deb/debian/coreutils@9.7-3?distro=debian-13.7",
+			want:    "Debian:13",
+		},
+		{
+			desc:    "Debian with point release without prefix",
+			purlStr: "pkg:deb/debian/coreutils@9.1-1?distro=12.15",
+			want:    "Debian:12",
+		},
+		{
+			desc:    "Debian with pre-4 release keeps minor version",
+			purlStr: "pkg:deb/debian/coreutils@5.2.1-2?distro=debian-3.1",
+			want:    "Debian:3.1",
+		},
+		{
 			desc:    "Debian with codename (e.g. bookworm)",
 			purlStr: "pkg:deb/debian/nginx@1.18.0?distro=bookworm",
 			want:    "Debian:12",
