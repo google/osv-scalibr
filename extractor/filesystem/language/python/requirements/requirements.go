@@ -221,8 +221,7 @@ func extractFromPath(reader io.Reader, path string) ([]*extractor.Package, pathQ
 		}
 
 		// Extract paths to referenced requirements.txt files for further processing.
-		if after, ok := strings.CutPrefix(l, "-r"); ok {
-			after = strings.Trim(strings.TrimSpace(after), "'\"")
+		if after, ok := requirementFileReference(l); ok {
 			// Path is relative to the current requirement file's dir.
 			extraPaths = append(extraPaths, fileReference{
 				path: filepath.Join(filepath.Dir(path), after),
@@ -347,6 +346,23 @@ func getLowestVersion(s string) (name, version, comparator string) {
 
 	// For all other separators the lowest version is the one we found.
 	return strings.TrimSpace(t[0]), strings.TrimSpace(t[1]), comp
+}
+
+// requirementFileReference returns the path referenced by a "-r" or "--requirement" option.
+// Both "--requirement file.txt" and "--requirement=file.txt" are accepted, as in pip.
+// https://pip.pypa.io/en/stable/reference/requirements-file-format/#global-options
+func requirementFileReference(l string) (string, bool) {
+	after, ok := strings.CutPrefix(l, "--requirement")
+	if ok {
+		if after == "" || (after[0] != '=' && after[0] != ' ' && after[0] != '\t') {
+			// A different option that starts with "--requirement".
+			return "", false
+		}
+		after = strings.TrimPrefix(after, "=")
+	} else if after, ok = strings.CutPrefix(l, "-r"); !ok {
+		return "", false
+	}
+	return strings.Trim(strings.TrimSpace(after), "'\""), true
 }
 
 func removeComments(s string) string {
