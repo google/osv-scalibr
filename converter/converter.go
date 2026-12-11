@@ -17,6 +17,7 @@
 package converter
 
 import (
+	"slices"
 	"time"
 
 	"github.com/CycloneDX/cyclonedx-go"
@@ -109,6 +110,7 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 	}
 
 	comps := make([]cyclonedx.Component, 0, len(i.Packages))
+	dependsOn := make(map[string][]string)
 	for _, pkg := range i.Packages {
 		id, err := pkg.GetIDOrGenerate()
 		if err != nil {
@@ -138,8 +140,27 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 			}
 		}
 		comps = append(comps, comp)
+		for parent := range pkg.ParentIDs {
+			if parent != id {
+				dependsOn[parent] = append(dependsOn[parent], id)
+			}
+		}
 	}
 	bom.Components = &comps
+
+	if len(dependsOn) > 0 {
+		// Use only refs that were emitted as components.
+		var deps []cyclonedx.Dependency
+		for _, comp := range comps {
+			if refs := dependsOn[comp.BOMRef]; len(refs) > 0 {
+				slices.Sort(refs)
+				deps = append(deps, cyclonedx.Dependency{Ref: comp.BOMRef, Dependencies: new(slices.Compact(refs))})
+			}
+		}
+		if len(deps) > 0 {
+			bom.Dependencies = &deps
+		}
+	}
 
 	return bom
 }
