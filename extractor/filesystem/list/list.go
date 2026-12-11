@@ -101,6 +101,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargoauditable"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargolock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargotoml"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/scala/sbt"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/packageresolved"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/podfilelock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/zig/buildzigzon"
@@ -254,6 +255,10 @@ var (
 		gradleverificationmetadataxml.Name: {protoCfg(gradleverificationmetadataxml.New)},
 		gradleversioncatalog.Name:          {protoCfg(gradleversioncatalog.New)},
 		pomxml.Name:                        {protoCfg(pomxml.New)},
+	}
+	// ScalaSource extractors for Java.
+	ScalaSource = InitMap{
+		sbt.Name: {protoCfg(sbt.New)},
 	}
 	// JavaArtifact extractors for Java.
 	JavaArtifact = InitMap{
@@ -617,6 +622,7 @@ var (
 	SourceCode = concat(
 		CppSource,
 		JavaSource,
+		ScalaSource,
 		JavascriptSource,
 		PythonSource,
 		GoSource,
@@ -686,6 +692,7 @@ var (
 		// Languages.
 		"cpp":        vals(CppSource),
 		"java":       vals(concat(JavaSource, JavaArtifact)),
+		"scala":      vals(ScalaSource),
 		"javascript": vals(concat(JavascriptSource, JavascriptArtifact)),
 		"python":     vals(concat(PythonSource, PythonArtifact)),
 		"go":         vals(concat(GoSource, GoArtifact)),
