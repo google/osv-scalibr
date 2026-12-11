@@ -29,11 +29,11 @@ import (
 
 	"deps.dev/util/maven"
 
-	"github.com/google/osv-scalibr/clients/datasource"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/java/javalockfile"
 	"github.com/google/osv-scalibr/internal/mavenutil"
+	"github.com/google/osv-scalibr/internal/mavenutil/pom"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
@@ -95,7 +95,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 
 	var project *maven.Project
 
-	if err := datasource.NewMavenDecoder(bytes.NewReader(content)).Decode(&project); err != nil {
+	if err := pom.NewDecoder(bytes.NewReader(content)).Decode(&project); err != nil {
 		err := fmt.Errorf("could not extract pom from %s: %w", input.Path, err)
 		log.Errorf("%v", err)
 		return inventory.Inventory{}, err

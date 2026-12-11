@@ -26,7 +26,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/osv-scalibr/clients/datasource"
+	"github.com/google/osv-scalibr/internal/mavenutil/pom"
 	"github.com/google/osv-scalibr/log"
 )
 
@@ -176,7 +176,7 @@ type shadowProfile struct {
 // and calculate their line numbers based on their byte offsets.
 func RawDependencyLinesList(content []byte) []*Dependency {
 	var p shadowProject
-	dec := datasource.NewMavenDecoder(bytes.NewReader(content))
+	dec := pom.NewDecoder(bytes.NewReader(content))
 	if err := dec.Decode(&p); err != nil {
 		return nil
 	}
@@ -207,7 +207,7 @@ func RawDependencyLinesList(content []byte) []*Dependency {
 // ParentLine scans the raw XML for the <parent> tag. If present, it calculates
 // and returns its starting line number.
 func ParentLine(content []byte) int {
-	dec := datasource.NewMavenDecoder(bytes.NewReader(content))
+	dec := pom.NewDecoder(bytes.NewReader(content))
 	for {
 		tok, err := dec.Token()
 		if err != nil {

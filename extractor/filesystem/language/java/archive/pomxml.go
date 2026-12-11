@@ -19,8 +19,7 @@ import (
 	"io"
 
 	"deps.dev/util/maven"
-	"github.com/google/osv-scalibr/clients/datasource"
-	"github.com/google/osv-scalibr/internal/mavenutil"
+	"github.com/google/osv-scalibr/internal/mavenutil/pom"
 )
 
 type pomXMLSource interface {
@@ -37,11 +36,11 @@ func ParsePomXML(file pomXMLSource) (*maven.Project, error) {
 	defer reader.Close()
 
 	var project *maven.Project
-	if err := datasource.NewMavenDecoder(reader).Decode(&project); err != nil {
+	if err := pom.NewDecoder(reader).Decode(&project); err != nil {
 		return nil, fmt.Errorf("could not parse POM: %w", err)
 	}
 
-	project.ProjectKey = mavenutil.ProjectKey(*project)
+	project.ProjectKey = pom.ProjectKey(*project)
 
 	// Do best-effort interpolation for dependencies only. If a version identifier is still
 	// unresolved, treat it as missing. This is the only fixable case, as an unresolved groupId,
