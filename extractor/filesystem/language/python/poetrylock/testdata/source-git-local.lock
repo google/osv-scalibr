@@ -13,20 +13,6 @@ reference = "HEAD"
 resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
 
 [[package]]
-name = "demo-file-url-uppercase"
-version = "0.1.0"
-description = ""
-optional = false
-python-versions = "^3.10"
-develop = false
-
-[package.source]
-type = "git"
-url = "FILE:///home/user/src/demo"
-reference = "HEAD"
-resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
-
-[[package]]
 name = "demo-relative-path"
 version = "0.1.0"
 description = ""
@@ -41,6 +27,20 @@ reference = "HEAD"
 resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
 
 [[package]]
+name = "demo-bare-relative-path"
+version = "0.1.0"
+description = ""
+optional = false
+python-versions = "^3.10"
+develop = false
+
+[package.source]
+type = "git"
+url = "libs/demo"
+reference = "HEAD"
+resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
+
+[[package]]
 name = "demo-absolute-path"
 version = "0.1.0"
 description = ""
@@ -51,6 +51,20 @@ develop = false
 [package.source]
 type = "git"
 url = "/home/user/src/demo"
+reference = "HEAD"
+resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
+
+[[package]]
+name = "demo-windows-path"
+version = "0.1.0"
+description = ""
+optional = false
+python-versions = "^3.10"
+develop = false
+
+[package.source]
+type = "git"
+url = 'C:\src\demo'
 reference = "HEAD"
 resolved_reference = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25"
 
