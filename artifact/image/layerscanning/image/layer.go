@@ -141,6 +141,9 @@ func (chainfs *FS) Open(name string) (fs.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get virtual file to open %s: %w", name, err)
 	}
+	if vf.isWhiteout {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
 
 	return vf, nil
 }
