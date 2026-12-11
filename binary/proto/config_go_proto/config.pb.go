@@ -2215,8 +2215,11 @@ type RpmConfig struct {
 	// If set, this overrides the global max_file_size_bytes configuration
 	// for this specific plugin.
 	MaxFileSizeBytes int64 `protobuf:"varint,2,opt,name=max_file_size_bytes,json=maxFileSizeBytes,proto3" json:"max_file_size_bytes,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Extract packages from RPM databases under nested roots, for example
+	// <prefix>/var/lib/rpm/rpmdb.sqlite.
+	IncludeNestedRoots bool `protobuf:"varint,3,opt,name=include_nested_roots,json=includeNestedRoots,proto3" json:"include_nested_roots,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RpmConfig) Reset() {
@@ -2261,6 +2264,13 @@ func (x *RpmConfig) GetMaxFileSizeBytes() int64 {
 		return x.MaxFileSizeBytes
 	}
 	return 0
+}
+
+func (x *RpmConfig) GetIncludeNestedRoots() bool {
+	if x != nil {
+		return x.IncludeNestedRoots
+	}
+	return false
 }
 
 type ApkConfig struct {
@@ -5248,10 +5258,11 @@ const file_proto_config_proto_rawDesc = "" +
 	"DpkgConfig\x122\n" +
 	"\x15include_not_installed\x18\x01 \x01(\bR\x13includeNotInstalled\x12-\n" +
 	"\x13max_file_size_bytes\x18\x02 \x01(\x03R\x10maxFileSizeBytes\x120\n" +
-	"\x14include_nested_roots\x18\x03 \x01(\bR\x12includeNestedRoots\"c\n" +
+	"\x14include_nested_roots\x18\x03 \x01(\bR\x12includeNestedRoots\"\x95\x01\n" +
 	"\tRpmConfig\x12'\n" +
 	"\x0ftimeout_seconds\x18\x01 \x01(\x03R\x0etimeoutSeconds\x12-\n" +
-	"\x13max_file_size_bytes\x18\x02 \x01(\x03R\x10maxFileSizeBytes\":\n" +
+	"\x13max_file_size_bytes\x18\x02 \x01(\x03R\x10maxFileSizeBytes\x120\n" +
+	"\x14include_nested_roots\x18\x03 \x01(\bR\x12includeNestedRoots\":\n" +
 	"\tApkConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\":\n" +
 	"\tCosConfig\x12-\n" +

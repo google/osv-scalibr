@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/osrelease"
 	rpmmeta "github.com/google/osv-scalibr/extractor/filesystem/os/rpm/metadata"
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
@@ -69,9 +70,10 @@ var (
 
 // Extractor extracts rpm packages from rpm database.
 type Extractor struct {
-	Stats            stats.Collector
-	maxFileSizeBytes int64
-	Timeout          time.Duration
+	Stats              stats.Collector
+	maxFileSizeBytes   int64
+	Timeout            time.Duration
+	IncludeNestedRoots bool
 }
 
 // New returns an RPM extractor.
@@ -96,7 +98,11 @@ func New(cfg *cpb.PluginConfig) (filesystem.Extractor, error) {
 		timeout = time.Duration(specific.GetTimeoutSeconds()) * time.Second
 	}
 
-	return &Extractor{maxFileSizeBytes: maxFileSizeBytes, Timeout: timeout}, nil
+	return &Extractor{
+		maxFileSizeBytes:   maxFileSizeBytes,
+		Timeout:            timeout,
+		IncludeNestedRoots: specific.GetIncludeNestedRoots(),
+	}, nil
 }
 
 // Name of the extractor.
@@ -110,11 +116,29 @@ func (e Extractor) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{}
 }
 
-// FileRequired returns true if the specified file matches rpm status file pattern.
+// databaseRoot returns the root of an RPM database, relative to the scan root.
+func (e Extractor) databaseRoot(path string) (string, bool) {
+	dir, filename := filepath.Split(filepath.ToSlash(path))
+	if !slices.Contains(requiredFilename, filename) {
+		return "", false
+	}
+	for _, dbDir := range requiredDirectory {
+		if dir == dbDir {
+			return "", true
+		}
+		if e.IncludeNestedRoots {
+			if root, ok := strings.CutSuffix(dir, "/"+dbDir); ok && root != "" {
+				return root, true
+			}
+		}
+	}
+	return "", false
+}
+
+// FileRequired returns true if the specified file matches an RPM database path.
 func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
 	path := api.Path()
-	dir, filename := filepath.Split(filepath.ToSlash(path))
-	if !slices.Contains(requiredDirectory, dir) || !slices.Contains(requiredFilename, filename) {
+	if _, ok := e.databaseRoot(path); !ok {
 		return false
 	}
 
@@ -189,7 +213,8 @@ func (e Extractor) extractFromInput(ctx context.Context, input *filesystem.ScanI
 		return nil, fmt.Errorf("ParseRPMDB(%s): %w", absPath, err)
 	}
 
-	m, err := osrelease.GetOSRelease(input.FS)
+	root, _ := e.databaseRoot(input.Path)
+	m, err := getOSRelease(input.FS, root)
 	if err != nil {
 		log.Warnf("osrelease.ParseOsRelease(): %v", err)
 	} else {
@@ -230,6 +255,17 @@ func (e Extractor) extractFromInput(ctx context.Context, input *filesystem.ScanI
 	}
 
 	return pkgs, nil
+}
+
+func getOSRelease(fsys scalibrfs.FS, rootPrefix string) (map[string]string, error) {
+	if rootPrefix != "" {
+		m, err := osrelease.GetOSRelease(scalibrfs.Sub(fsys, rootPrefix))
+		if err == nil {
+			return m, nil
+		}
+		log.Warnf("osrelease.GetOSRelease() under nested root %q failed (%v); falling back to scan root", rootPrefix, err)
+	}
+	return osrelease.GetOSRelease(fsys)
 }
 
 // parseRPMDB returns a slice of OS packages parsed from a RPM DB.
