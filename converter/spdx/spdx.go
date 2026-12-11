@@ -19,6 +19,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -194,16 +195,57 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 	}
 }
 
-// GetFileSHA256 returns the hex-encoded SHA256 digest of the file at path, relative to rootPath if not absolute.
+// GetFileSHA256 returns the hex-encoded SHA256 digest of the file at path.
+// When rootPath is non-empty, the target file must reside strictly within rootPath;
+// any path traversal attempts or paths escaping rootPath are rejected.
 func GetFileSHA256(path, rootPath string) string {
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(rootPath, path)
+	var targetPath string
+	if rootPath != "" {
+		cleanRoot := filepath.Clean(rootPath)
+		if filepath.IsAbs(path) {
+			rel, err := filepath.Rel(cleanRoot, path)
+			if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				targetPath = path
+			} else {
+				// Absolute path within guest/container rootfs: interpret relative to rootPath.
+				vol := filepath.VolumeName(path)
+				stripped := strings.TrimPrefix(path, vol)
+				stripped = strings.TrimLeft(filepath.ToSlash(stripped), "/")
+				candidate := filepath.Join(cleanRoot, filepath.FromSlash(stripped))
+				relCandidate, err := filepath.Rel(cleanRoot, candidate)
+				if err != nil || relCandidate == ".." || strings.HasPrefix(relCandidate, ".."+string(filepath.Separator)) {
+					return EmptyFileDigest
+				}
+				targetPath = candidate
+			}
+		} else {
+			candidate := filepath.Join(cleanRoot, path)
+			rel, err := filepath.Rel(cleanRoot, candidate)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return EmptyFileDigest
+			}
+			targetPath = candidate
+		}
+	} else {
+		targetPath = filepath.Clean(path)
 	}
-	if data, err := os.ReadFile(path); err == nil {
-		hash := sha256.Sum256(data)
-		return hex.EncodeToString(hash[:])
+
+	fi, err := os.Lstat(targetPath)
+	if err != nil || !fi.Mode().IsRegular() {
+		return EmptyFileDigest
 	}
-	return EmptyFileDigest
+
+	f, err := os.Open(targetPath)
+	if err != nil {
+		return EmptyFileDigest
+	}
+	defer f.Close()
+
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return EmptyFileDigest
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func cleanRepoURL(rawURL string) string {
