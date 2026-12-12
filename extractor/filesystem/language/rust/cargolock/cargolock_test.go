@@ -177,11 +177,28 @@ func TestExtractor_Extract(t *testing.T) {
 					Location:   extractor.LocationFromPathAndLine("testdata/two-packages-with-local.lock", 6),
 					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
+			},
+		},
+		// Local crates have no source and are not registry releases, so they are
+		// not extracted, even when they share a name with a registry crate.
+		{
+			Name: "local and registry versions of the same package",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/local-and-registry.lock",
+			},
+			WantPackages: []*extractor.Package{
 				{
-					Name:       "local-rust-pkg",
-					Version:    "0.1.0",
+					Name:       "hash32",
+					Version:    "0.2.1",
 					PURLType:   purl.TypeCargo,
-					Location:   extractor.LocationFromPathAndLine("testdata/two-packages-with-local.lock", 15),
+					Location:   extractor.LocationFromPathAndLine("testdata/local-and-registry.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "heapless",
+					Version:    "0.9.4",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/local-and-registry.lock", 22),
 					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 			},
