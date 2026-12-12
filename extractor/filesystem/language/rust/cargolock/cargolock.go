@@ -94,11 +94,8 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 
 	packages := make([]*extractor.Package, 0, len(parsedLockfile.Packages))
 	for i, lockPackage := range parsedLockfile.Packages {
-		// Packages without a source are local crates (the workspace root, workspace
-		// members or path dependencies) rather than releases from a registry, so
-		// they are skipped to avoid matching them against registry advisories.
-		// Their registry dependencies have their own entries and are still extracted.
-		if isLocalPackage(lockPackage) {
+		// No source means a local crate (workspace member or path dependency).
+		if lockPackage.Source == "" {
 			continue
 		}
 
@@ -129,13 +126,6 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 	}
 
 	return inventory.Inventory{Packages: packages}, nil
-}
-
-// isLocalPackage returns true if the package is a local crate, i.e. one that
-// has no source because it comes from the local filesystem (a workspace member
-// or a path dependency) rather than from a registry or git repository.
-func isLocalPackage(p cargoLockPackage) bool {
-	return p.Source == ""
 }
 
 // findLineNumbers returns the line numbers of the specified package names.
