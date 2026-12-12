@@ -416,6 +416,76 @@ func TestParsePackage(t *testing.T) {
 				Version:   "3.1037.0",
 			},
 		},
+		{
+			// Syft writes "UNKNOWN" when a CycloneDX component has no version.
+			// That placeholder must be unspecified, like an empty version, so it
+			// is not queried as an installed release.
+			name: "npm_UNKNOWN_version_placeholder_is_unspecified",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "jsonwebtoken",
+				Version:  "UNKNOWN",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "jsonwebtoken",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "",
+			},
+		},
+		{
+			name: "npm_empty_version_stays_unspecified",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "jsonwebtoken",
+				Version:  "",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "jsonwebtoken",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "",
+			},
+		},
+		{
+			name: "npm_vulnerable_version_unchanged",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "jsonwebtoken",
+				Version:  "8.5.1",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "jsonwebtoken",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "8.5.1",
+			},
+		},
+		{
+			name: "npm_fixed_version_unchanged",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "jsonwebtoken",
+				Version:  "9.0.2",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "jsonwebtoken",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "9.0.2",
+			},
+		},
+		{
+			// Arbitrary non-versions are out of scope; only the placeholder is
+			// rewritten. "not-a-version" must still be passed through.
+			name: "npm_non_version_string_is_not_rewritten",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "jsonwebtoken",
+				Version:  "not-a-version",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "jsonwebtoken",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "not-a-version",
+			},
+		},
 	}
 
 	for _, tc := range tests {

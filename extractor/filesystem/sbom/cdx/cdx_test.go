@@ -244,6 +244,57 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
+			name: "unknown-npm-version.cdx.json",
+			path: "testdata/unknown-npm-version.cdx.json",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "jsonwebtoken",
+					Version:  "UNKNOWN",
+					PURLType: purl.TypeNPM,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:npm/jsonwebtoken"),
+					},
+					Location: extractor.LocationFromPath("testdata/unknown-npm-version.cdx.json"),
+				},
+				{
+					Name:     "tar",
+					Version:  "6.1.11",
+					PURLType: purl.TypeNPM,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:npm/tar@6.1.11"),
+					},
+					Location: extractor.LocationFromPath("testdata/unknown-npm-version.cdx.json"),
+				},
+				{
+					Name:     "left-pad",
+					Version:  "1.0.0",
+					PURLType: purl.TypeNPM,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:npm/left-pad@1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/unknown-npm-version.cdx.json"),
+				},
+				{
+					Name:     "ms",
+					Version:  "",
+					PURLType: purl.TypeNPM,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:npm/ms"),
+					},
+					Location: extractor.LocationFromPath("testdata/unknown-npm-version.cdx.json"),
+				},
+				{
+					Name:     "debug",
+					Version:  "UNKNOWN",
+					PURLType: purl.TypeNPM,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:npm/debug@UNKNOWN"),
+					},
+					Location: extractor.LocationFromPath("testdata/unknown-npm-version.cdx.json"),
+				},
+			},
+		},
+		{
 			name:    "invalid_sbom.cdx.json",
 			path:    "testdata/invalid_sbom.cdxjson",
 			wantErr: cmpopts.AnyError,
