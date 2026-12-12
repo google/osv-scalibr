@@ -15,6 +15,7 @@
 package gomod_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -569,4 +570,174 @@ func TestExtractor_Extract_WithConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestExtractor_Extract_LegacyGoSum covers pre-1.17 modules whose go.sum
+// indirect dependencies were skipped: a missing go directive (treated as 1.16)
+// and a go 1.16 module that also has a toolchain line.
+// go 1.23 with a toolchain line is the control that still ignores go.sum and
+// still reports stdlib from the toolchain.
+func TestExtractor_Extract_LegacyGoSum(t *testing.T) {
+	tests := []struct {
+		name            string
+		inputPath       string
+		requireLine     int
+		mergeSum        bool
+		excludeIndirect bool
+		includeStdlib   bool
+		stdlibVersion   string
+		stdlibLine      int
+	}{
+		{
+			name:        "no_go_directive",
+			inputPath:   "testdata/no-go-directive.mod",
+			requireLine: 3,
+			mergeSum:    true,
+		},
+		{
+			name:          "no_go_directive_without_stdlib",
+			inputPath:     "testdata/no-go-directive.mod",
+			requireLine:   3,
+			mergeSum:      true,
+			includeStdlib: true,
+		},
+		{
+			name:        "go_1_16_toolchain",
+			inputPath:   "testdata/toolchain-1.16.mod",
+			requireLine: 7,
+			mergeSum:    true,
+		},
+		{
+			name:            "go_1_16_toolchain_exclude_indirect",
+			inputPath:       "testdata/toolchain-1.16.mod",
+			requireLine:     7,
+			mergeSum:        true,
+			excludeIndirect: true,
+		},
+		{
+			name:          "go_1_16_toolchain_stdlib",
+			inputPath:     "testdata/toolchain-1.16.mod",
+			requireLine:   7,
+			mergeSum:      true,
+			includeStdlib: true,
+			stdlibVersion: "1.21.0",
+			stdlibLine:    5,
+		},
+		{
+			name:        "go_1_23_toolchain_ignores_gosum",
+			inputPath:   "testdata/toolchain-1.23.mod",
+			requireLine: 7,
+		},
+		{
+			name:          "go_1_23_toolchain_stdlib",
+			inputPath:     "testdata/toolchain-1.23.mod",
+			requireLine:   7,
+			includeStdlib: true,
+			stdlibVersion: "1.23.6",
+			stdlibLine:    5,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &cpb.PluginConfig{
+				PluginSpecific: []*cpb.PluginSpecificConfig{
+					{Config: &cpb.PluginSpecificConfig_GoMod{
+						GoMod: &cpb.GoModConfig{
+							ExcludeIndirect: tt.excludeIndirect,
+							IncludeStdlib:   tt.includeStdlib,
+						},
+					}},
+				},
+			}
+			extr, err := gomod.New(cfg)
+			if err != nil {
+				t.Fatalf("gomod.New(%v) error: %v", cfg, err)
+			}
+
+			scanInput := extracttest.GenerateScanInputMock(t, extracttest.ScanInputMockConfig{
+				Path: tt.inputPath,
+			})
+			defer extracttest.CloseTestScanInput(t, scanInput)
+
+			got, err := extr.Extract(t.Context(), &scanInput)
+			if err != nil {
+				t.Fatalf("%s.Extract(%q) unexpected error: %v", extr.Name(), tt.inputPath, err)
+			}
+
+			var stdlib *extractor.Package
+			if tt.includeStdlib && tt.stdlibVersion != "" {
+				stdlib = &extractor.Package{
+					Name:     "stdlib",
+					Version:  tt.stdlibVersion,
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine(tt.inputPath, tt.stdlibLine),
+				}
+			}
+			wantPkgs := legacyGoSumPackages(
+				tt.inputPath, tt.requireLine, tt.mergeSum, tt.excludeIndirect, stdlib,
+			)
+			wantInv := inventory.Inventory{Packages: wantPkgs}
+			if diff := cmp.Diff(wantInv, got, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.inputPath, diff)
+			}
+		})
+	}
+}
+
+// legacyGoSumPackages is the inventory shared by the pre-1.17 go.sum fixtures.
+// The paired go.sum lists the same modules as testdata/indirect-1.16.sum.
+func legacyGoSumPackages(
+	modPath string, requireLine int, mergeSum, excludeIndirect bool, stdlib *extractor.Package,
+) []*extractor.Package {
+	sumPath := strings.TrimSuffix(modPath, ".mod") + ".sum"
+	logrusLoc := extractor.LocationFromPathAndLine(modPath, requireLine)
+	if mergeSum {
+		logrusLoc.Related = []location.Location{{File: &location.File{Path: sumPath, LineNumber: 6}}}
+	}
+
+	pkgs := []*extractor.Package{{
+		Name:     "github.com/sirupsen/logrus",
+		Version:  "1.9.3",
+		PURLType: purl.TypeGolang,
+		Location: logrusLoc,
+	}}
+	if mergeSum && !excludeIndirect {
+		pkgs = append(pkgs,
+			&extractor.Package{
+				Name:     "github.com/davecgh/go-spew",
+				Version:  "1.1.1",
+				PURLType: purl.TypeGolang,
+				Location: extractor.LocationFromPathAndLine(sumPath, 2),
+			},
+			&extractor.Package{
+				Name:     "github.com/pmezard/go-difflib",
+				Version:  "1.0.0",
+				PURLType: purl.TypeGolang,
+				Location: extractor.LocationFromPathAndLine(sumPath, 4),
+			},
+			&extractor.Package{
+				Name:     "github.com/stretchr/testify",
+				Version:  "1.7.0",
+				PURLType: purl.TypeGolang,
+				Location: extractor.LocationFromPathAndLine(sumPath, 9),
+			},
+			&extractor.Package{
+				Name:     "golang.org/x/sys",
+				Version:  "0.0.0-20220715151400-c0bba94af5f8",
+				PURLType: purl.TypeGolang,
+				Location: extractor.LocationFromPathAndLine(sumPath, 11),
+			},
+			&extractor.Package{
+				Name:     "gopkg.in/yaml.v3",
+				Version:  "3.0.0-20200313102051-9f266ea9e77c",
+				PURLType: purl.TypeGolang,
+				Location: extractor.LocationFromPathAndLine(sumPath, 14),
+			},
+		)
+	}
+	if stdlib != nil {
+		pkgs = append(pkgs, stdlib)
+	}
+	return pkgs
 }
