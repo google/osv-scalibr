@@ -101,6 +101,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargoauditable"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargolock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargotoml"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/scala/sbt"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/packageresolved"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/podfilelock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/zig/buildzigzon"
@@ -202,6 +203,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2refresh"
+	"github.com/google/osv-scalibr/veles/secrets/sap"
 	"github.com/google/osv-scalibr/veles/secrets/sendgrid"
 	"github.com/google/osv-scalibr/veles/secrets/slacktoken"
 	"github.com/google/osv-scalibr/veles/secrets/squareapikey"
@@ -253,6 +255,10 @@ var (
 		gradleverificationmetadataxml.Name: {protoCfg(gradleverificationmetadataxml.New)},
 		gradleversioncatalog.Name:          {protoCfg(gradleversioncatalog.New)},
 		pomxml.Name:                        {protoCfg(pomxml.New)},
+	}
+	// ScalaSource extractors for Java.
+	ScalaSource = InitMap{
+		sbt.Name: {protoCfg(sbt.New)},
 	}
 	// JavaArtifact extractors for Java.
 	JavaArtifact = InitMap{
@@ -550,6 +556,14 @@ var (
 		{http.NewCSRFTokenDetector(), "secrets/csrftoken", 0},
 		{http.NewCookieDetector(), "secrets/httpcookie", 0},
 		{qwenpat.NewDetector(), "secrets/qwenpat", 0},
+		{sap.NewSAPAribaOAuth2ClientCredentialsDetector(), "secrets/saparibaoauth2clientcredentials", 0},
+		{sap.NewBTPAccessTokenDetector(), "secrets/btpaccesstoken", 0},
+		{sap.NewBTPXSUAAAccessTokenDetector(), "secrets/btpxsuaaaccesstoken", 0},
+		{sap.NewBTPOAuth2ClientCredentialsDetector(), "secrets/btpoauth2clientcredentials", 0},
+		{sap.NewBTPXSUAAOAuth2ClientCredentialsDetector(), "secrets/btpxsuaaoauth2clientcredentials", 0},
+		{sap.NewSAPSuccessFactorsAccessTokenDetector(), "secrets/sapsuccessfactorsaccesstoken", 0},
+		{sap.NewSAPConcurAccessTokenDetector(), "secrets/sapconcuraccesstoken", 0},
+		{sap.NewSAPConcurRefreshTokenDetector(), "secrets/sapconcurrefreshtoken", 0},
 	})
 
 	SensitiveInformationDetectors = initMapFromVelesPlugins([]velesPlugin{
@@ -608,6 +622,7 @@ var (
 	SourceCode = concat(
 		CppSource,
 		JavaSource,
+		ScalaSource,
 		JavascriptSource,
 		PythonSource,
 		GoSource,
@@ -677,6 +692,7 @@ var (
 		// Languages.
 		"cpp":        vals(CppSource),
 		"java":       vals(concat(JavaSource, JavaArtifact)),
+		"scala":      vals(ScalaSource),
 		"javascript": vals(concat(JavascriptSource, JavascriptArtifact)),
 		"python":     vals(concat(PythonSource, PythonArtifact)),
 		"go":         vals(concat(GoSource, GoArtifact)),

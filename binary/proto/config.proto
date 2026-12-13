@@ -124,6 +124,7 @@ message PluginSpecificConfig {
     HaskellCabalConfConfig haskell_cabal_conf = 87;
     GoWorkConfig go_work = 88;
     HaskellStackConfig haskell_stack = 89;
+    SBT sbt = 90;
   }
 }
 
@@ -639,6 +640,12 @@ message MariadbConfig {
   int64 max_file_size_bytes = 1;
   // Tells the extractor to follow the include or not.
   optional bool follow_include = 2;
+}
+message SBT {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
 }
 
 message OSVLocalConfig {

@@ -84,6 +84,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2refresh"
+	"github.com/google/osv-scalibr/veles/secrets/sap"
 	"github.com/google/osv-scalibr/veles/secrets/sendgrid"
 	"github.com/google/osv-scalibr/veles/secrets/slacktoken"
 	"github.com/google/osv-scalibr/veles/secrets/squareapikey"
@@ -215,6 +216,11 @@ var (
 		fromVeles(qwenpat.NewValidator(), "secrets/qwenpatvalidate", 0),
 		fromVeles(ibmclouduserkey.NewValidator(), "secrets/ibmclouduserkeyvalidate", 0),
 		fromVeles(jdbcurlcreds.NewValidator(), "secrets/jdbcurlcredsvalidate", 0),
+		fromVeles(sap.NewSAPAribaOAuth2ClientCredentialsValidator(), "secrets/saparibaoauth2clientvalidate", 0),
+		fromVeles(sap.NewSAPSuccessFactorsAccessTokenValidator(), "secrets/sapsuccessfactorsaccesstokenvalidate", 0),
+		fromVeles(sap.NewBTPOAuth2ClientCredentialsValidator(), "secrets/btpoauth2clientcredentialsvalidate", 0),
+		fromVeles(sap.NewSAPConcurAccessTokenValidator(), "secrets/sapconcuraccesstokenvalidate", 0),
+		fromVeles(sap.NewSAPConcurRefreshTokenValidator(), "secrets/sapconcurrefreshtokenvalidate", 0),
 	})
 
 	// SecretsEnrich lists enrichers that add data to detected secrets.
