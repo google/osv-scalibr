@@ -150,7 +150,7 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
-			name: "Debian source version used with source name",
+			name: "debian_source_version_used_with_source_name",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeDebian,
 				Name:     "libfoo1",
@@ -168,7 +168,7 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
-			name: "Ubuntu source version without the binary epoch",
+			name: "ubuntu_source_version_without_binary_epoch",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeDebian,
 				Name:     "bsdutils",
@@ -187,7 +187,7 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
-			name: "Ubuntu source version keeps the source epoch",
+			name: "ubuntu_source_version_keeps_source_epoch",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeDebian,
 				Name:     "telnet",
@@ -206,7 +206,7 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
-			name: "Ubuntu source name without source version keeps binary version",
+			name: "ubuntu_no_source_version_keeps_binary_version",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeDebian,
 				Name:     "inetutils-telnet",
@@ -224,7 +224,7 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
-			name: "Debian source version ignored without source name",
+			name: "debian_source_version_ignored_without_source_name",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeDebian,
 				Name:     "binary-name",
