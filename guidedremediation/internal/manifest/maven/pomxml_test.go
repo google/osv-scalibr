@@ -1487,3 +1487,133 @@ func Test_isPOMFile(t *testing.T) {
 		})
 	}
 }
+
+func Test_buildPatches_SharedProperty(t *testing.T) {
+	log4j := func(artifact, origin string) DependencyWithOrigin {
+		return DependencyWithOrigin{
+			Dependency: maven.Dependency{GroupID: "org.apache.logging.log4j", ArtifactID: maven.String(artifact), Version: "${log4j.version}"},
+			Origin:     origin,
+		}
+	}
+	key := func(artifact string) maven.DependencyKey {
+		return maven.DependencyKey{GroupID: "org.apache.logging.log4j", ArtifactID: maven.String(artifact), Type: "jar"}
+	}
+	update := func(artifact, version string) result.PackageUpdate {
+		return result.PackageUpdate{Name: "org.apache.logging.log4j:" + artifact, VersionTo: version}
+	}
+	property := []PropertyWithOrigin{{Property: maven.Property{Name: "log4j.version", Value: "2.14.1"}}}
+
+	tests := []struct {
+		name     string
+		updates  []result.PackageUpdate
+		specific ManifestSpecific
+		want     map[string]Patches
+	}{
+		{
+			name:    "property also used by a dependency that is not updated",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4")},
+			specific: ManifestSpecific{
+				Properties:        property,
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-api", ""), log4j("log4j-core", "")},
+			},
+			want: map[string]Patches{
+				"": {
+					DependencyPatches: DependencyPatches{
+						"": {{DependencyKey: key("log4j-core"), NewRequire: "2.25.4"}: true},
+					},
+					PropertyPatches: PropertyPatches{},
+				},
+			},
+		},
+		{
+			name:    "property used only by updated dependencies",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4"), update("log4j-api", "2.25.4")},
+			specific: ManifestSpecific{
+				Properties:        property,
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-api", ""), log4j("log4j-core", "")},
+			},
+			want: map[string]Patches{
+				"": {
+					DependencyPatches: DependencyPatches{},
+					PropertyPatches:   PropertyPatches{"": {"log4j.version": "2.25.4"}},
+				},
+			},
+		},
+		{
+			name:    "property also used by a dependency in a profile",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4")},
+			specific: ManifestSpecific{
+				Properties:        property,
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-core", ""), log4j("log4j-api", "profile@extra")},
+			},
+			want: map[string]Patches{
+				"": {
+					DependencyPatches: DependencyPatches{
+						"": {{DependencyKey: key("log4j-core"), NewRequire: "2.25.4"}: true},
+					},
+					PropertyPatches: PropertyPatches{},
+				},
+			},
+		},
+		{
+			name:    "profile property is not used outside its profile",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4")},
+			specific: ManifestSpecific{
+				Properties: []PropertyWithOrigin{
+					{Property: maven.Property{Name: "log4j.version", Value: "2.14.1"}},
+					{Property: maven.Property{Name: "log4j.version", Value: "2.14.1"}, Origin: "profile@extra"},
+				},
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-api", ""), log4j("log4j-core", "profile@extra")},
+			},
+			want: map[string]Patches{
+				"": {
+					DependencyPatches: DependencyPatches{},
+					PropertyPatches:   PropertyPatches{"profile@extra": {"log4j.version": "2.25.4"}},
+				},
+			},
+		},
+		{
+			name:    "parent property also used by a dependency in the child",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4")},
+			specific: ManifestSpecific{
+				ParentPaths:       []string{"pom.xml", "parent/pom.xml"},
+				Properties:        []PropertyWithOrigin{{Property: maven.Property{Name: "log4j.version", Value: "2.14.1"}, Origin: "parent@parent/pom.xml"}},
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-api", ""), log4j("log4j-core", "parent@parent/pom.xml")},
+			},
+			want: map[string]Patches{
+				"parent/pom.xml": {
+					DependencyPatches: DependencyPatches{
+						"": {{DependencyKey: key("log4j-core"), NewRequire: "2.25.4"}: true},
+					},
+					PropertyPatches: PropertyPatches{},
+				},
+			},
+		},
+		{
+			name:    "child property is not used by the parent",
+			updates: []result.PackageUpdate{update("log4j-core", "2.25.4")},
+			specific: ManifestSpecific{
+				ParentPaths:       []string{"pom.xml", "parent/pom.xml"},
+				Properties:        property,
+				LocalRequirements: []DependencyWithOrigin{log4j("log4j-core", ""), log4j("log4j-api", "parent@parent/pom.xml")},
+			},
+			want: map[string]Patches{
+				"": {
+					DependencyPatches: DependencyPatches{},
+					PropertyPatches:   PropertyPatches{"": {"log4j.version": "2.25.4"}},
+				},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := buildPatches([]result.Patch{{PackageUpdates: tt.updates}}, tt.specific)
+			if err != nil {
+				t.Fatalf("buildPatches() error: %v", err)
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("buildPatches() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
