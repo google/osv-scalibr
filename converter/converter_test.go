@@ -196,6 +196,25 @@ func TestToCDX(t *testing.T) {
 	}
 }
 
+func TestToCDX_Dependencies(t *testing.T) {
+	original := extractor.GetIDGenerator()
+	t.Cleanup(func() { extractor.SetIDGenerator(original) })
+	extractor.SetIDGenerator(nameIDGenerator{})
+
+	got := converter.ToCDX(inventory.Inventory{Packages: []*extractor.Package{
+		{Name: "z", ID: "z", ParentIDs: map[string]bool{"parent": true, "missing": true}},
+		{Name: "a", ParentIDs: map[string]bool{"parent": true, "z": true}},
+		{Name: "parent", ID: "parent", ParentIDs: map[string]bool{"root": true, "parent": true}},
+	}}, converter.CDXConfig{})
+	want := []cyclonedx.Dependency{
+		{Ref: "z", Dependencies: new([]string{"id-a"})},
+		{Ref: "parent", Dependencies: new([]string{"id-a", "z"})},
+	}
+	if diff := cmp.Diff(&want, got.Dependencies); diff != "" {
+		t.Errorf("CycloneDX dependencies (-want +got):\n%s", diff)
+	}
+}
+
 func TestToCDX_Timestamp(t *testing.T) {
 	got := converter.ToCDX(inventory.Inventory{}, converter.CDXConfig{Timestamp: time.Unix(1700000000, 0)})
 	if want := "2023-11-14T22:13:20Z"; got.Metadata.Timestamp != want {
