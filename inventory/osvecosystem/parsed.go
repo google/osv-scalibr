@@ -18,6 +18,7 @@ package osvecosystem
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/ossf/osv-schema/bindings/go/osvconstants"
@@ -31,8 +32,6 @@ import (
 // For example, "Debian:7" would be parsed into Parsed{Ecosystem: constants.EcosystemDebian, Suffix: "7"}
 //
 // [spec]: https://ossf.github.io/osv-schema/
-//
-//nolint:recvcheck
 type Parsed struct {
 	Ecosystem osvconstants.Ecosystem
 	Suffix    string
@@ -43,15 +42,32 @@ func (p Parsed) IsEmpty() bool {
 	return p.Ecosystem == ""
 }
 
+var ubuntuVariantReplacer = strings.NewReplacer(":Pro", "", ":LTS", "")
+var pypiNameNormalizerRe = regexp.MustCompile(`[-_.]+`)
+
+func (p Parsed) normalizeSuffix() string {
+	if p.Ecosystem == osvconstants.EcosystemUbuntu && p.Suffix != "" {
+		return strings.TrimPrefix(ubuntuVariantReplacer.Replace(":"+p.Suffix), ":")
+	}
+	return p.Suffix
+}
+
 // Equal returns true if the two Parsed structs are equal.
 func (p Parsed) Equal(other Parsed) bool {
-	// only care about the minor version if both ecosystems have one
-	// otherwise we just assume that they're the same and move on
-	if p.Suffix != "" && other.Suffix != "" {
-		return p.Ecosystem == other.Ecosystem && p.Suffix == other.Suffix
+	if p.Ecosystem != other.Ecosystem {
+		return false
 	}
 
-	return p.Ecosystem == other.Ecosystem
+	pSuffix := p.normalizeSuffix()
+	otherSuffix := other.normalizeSuffix()
+
+	// only care about the minor version if both ecosystems have one
+	// otherwise we just assume that they're the same and move on
+	if pSuffix != "" && otherSuffix != "" {
+		return pSuffix == otherSuffix
+	}
+
+	return true
 }
 
 func (p Parsed) String() string {
@@ -87,6 +103,27 @@ func (p Parsed) MarshalJSON() ([]byte, error) {
 	return []byte(`"` + p.String() + `"`), nil
 }
 
+// NormalizePackageName applies ecosystem specific normalization rules to the name of
+// a package, to make it suitable to compare to other names from the same ecosystem.
+func (p Parsed) NormalizePackageName(name string) string {
+	// NuGet package IDs are case-insensitive
+	if p.Ecosystem == osvconstants.EcosystemNuGet {
+		return strings.ToLower(name)
+	}
+
+	// crates.io names are case-insensitive, and treat '-' and '_' as equivalent
+	if p.Ecosystem == osvconstants.EcosystemCratesIO {
+		return strings.ReplaceAll(strings.ToLower(name), "_", "-")
+	}
+
+	// PyPI names are normalized per https://www.python.org/dev/peps/pep-0503/#normalized-names
+	if p.Ecosystem == osvconstants.EcosystemPyPI {
+		return strings.ToLower(pypiNameNormalizerRe.ReplaceAllString(name, "-"))
+	}
+
+	return name
+}
+
 // GetValidity checks if the ecosystem is a valid OSV ecosystem value. Returns nil if valid, error otherwise.
 func (p Parsed) GetValidity() error {
 	if p.IsEmpty() {
@@ -94,25 +131,31 @@ func (p Parsed) GetValidity() error {
 	}
 
 	// Missing ecosystems here would be caught by the "exhaustive" linter
+	//exhaustive:enforce
 	switch p.Ecosystem {
 	case osvconstants.EcosystemAlmaLinux,
 		osvconstants.EcosystemAlpaquita,
 		osvconstants.EcosystemAlpine,
 		osvconstants.EcosystemAndroid,
-		osvconstants.EcosystemCleanStart,
+		osvconstants.EcosystemAzureLinux,
 		osvconstants.EcosystemBellSoftHardenedContainers,
 		osvconstants.EcosystemBioconductor,
 		osvconstants.EcosystemBitnami,
 		osvconstants.EcosystemChainguard,
+		osvconstants.EcosystemCleanStart,
 		osvconstants.EcosystemConanCenter,
 		osvconstants.EcosystemCRAN,
 		osvconstants.EcosystemCratesIO,
 		osvconstants.EcosystemDebian,
+		osvconstants.EcosystemDockerHardenedImages,
+		osvconstants.EcosystemEcho,
+		osvconstants.EcosystemFreeBSD,
 		osvconstants.EcosystemGHC,
 		osvconstants.EcosystemGitHubActions,
 		osvconstants.EcosystemGo,
 		osvconstants.EcosystemHackage,
 		osvconstants.EcosystemHex,
+		osvconstants.EcosystemJulia,
 		osvconstants.EcosystemKubernetes,
 		osvconstants.EcosystemLinux,
 		osvconstants.EcosystemMageia,
@@ -130,10 +173,13 @@ func (p Parsed) GetValidity() error {
 		osvconstants.EcosystemPyPI,
 		osvconstants.EcosystemRedHat,
 		osvconstants.EcosystemRockyLinux,
+		osvconstants.EcosystemRoot,
 		osvconstants.EcosystemRubyGems,
 		osvconstants.EcosystemSUSE,
 		osvconstants.EcosystemSwiftURL,
+		osvconstants.EcosystemTuxCare,
 		osvconstants.EcosystemUbuntu,
+		osvconstants.EcosystemVSCode,
 		osvconstants.EcosystemWolfi,
 		// GIT is a pseudo ecosystem that can be used in queries, so should be considered valid.
 		"GIT":

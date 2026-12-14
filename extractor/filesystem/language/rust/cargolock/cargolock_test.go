@@ -106,10 +106,39 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "addr2line",
-					Version:  "0.15.2",
+					Name:       "addr2line",
+					Version:    "0.15.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/one-package.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+			},
+		},
+		{
+			Name: "commits",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/commits.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "regex",
+					Version:  "1.5.4",
 					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/one-package.lock"),
+					Location: extractor.LocationFromPathAndLine("testdata/commits.lock", 2),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Repo:   "https://github.com/rust-lang/regex",
+						Commit: "ae70b41d4f46641dbc45c7a4f87954aea356283e",
+					},
+				},
+				{
+					Name:     "regex-syntax",
+					Version:  "0.6.25",
+					PURLType: purl.TypeCargo,
+					Location: extractor.LocationFromPathAndLine("testdata/commits.lock", 12),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Repo:   "https://github.com/rust-lang/regex",
+						Commit: "ae70b41d4f46641dbc45c7a4f87954aea356283e",
+					},
 				},
 			},
 		},
@@ -120,16 +149,18 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "addr2line",
-					Version:  "0.15.2",
-					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/two-packages.lock"),
+					Name:       "addr2line",
+					Version:    "0.15.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/two-packages.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 				{
-					Name:     "syn",
-					Version:  "1.0.73",
-					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/two-packages.lock"),
+					Name:       "syn",
+					Version:    "1.0.73",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/two-packages.lock", 15),
+					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 			},
 		},
@@ -140,16 +171,18 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "addr2line",
-					Version:  "0.15.2",
-					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/two-packages-with-local.lock"),
+					Name:       "addr2line",
+					Version:    "0.15.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/two-packages-with-local.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 				{
-					Name:     "local-rust-pkg",
-					Version:  "0.1.0",
-					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/two-packages-with-local.lock"),
+					Name:       "local-rust-pkg",
+					Version:    "0.1.0",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/two-packages-with-local.lock", 15),
+					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 			},
 		},
@@ -160,10 +193,110 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "wasi",
-					Version:  "0.10.2+wasi-snapshot-preview1",
+					Name:       "wasi",
+					Version:    "0.10.2+wasi-snapshot-preview1",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/package-with-build-string.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+			},
+		},
+		// We can disambiguate duplicate packages because cargolock defines packages
+		// in sequential blocks.
+		{
+			Name: "duplicate packages",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/duplicate.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "syn",
+					Version:    "1.0.73",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/duplicate.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "syn",
+					Version:    "2.0.0",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/duplicate.lock", 12),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+			},
+		},
+		{
+			Name: "package with comments",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/package-with-comments.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "addr2line",
+					Version:    "0.15.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/package-with-comments.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:     "syn",
+					Version:  "1.0.73",
 					PURLType: purl.TypeCargo,
-					Location: extractor.LocationFromPath("testdata/package-with-build-string.lock"),
+					Location: extractor.LocationFromPathAndLine("testdata/package-with-comments.lock", 13),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Repo:   "https://github.com/rust-lang/cargo",
+						Commit: "061a9ab4cfabf2a403dbeab4bbcb8ff97d344dff",
+					},
+				},
+			},
+		},
+		{
+			Name: "many packages in appearance order",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/many-packages.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "zstd",
+					Version:    "0.11.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 6),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "aho-corasick",
+					Version:    "0.7.18",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 12),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "memchr",
+					Version:    "2.4.1",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 21),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "syn",
+					Version:    "1.0.109",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 27),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "libc",
+					Version:    "0.2.140",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 33),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "syn",
+					Version:    "2.0.15",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/many-packages.lock", 39),
+					SourceCode: &extractor.SourceCodeIdentifier{},
 				},
 			},
 		},

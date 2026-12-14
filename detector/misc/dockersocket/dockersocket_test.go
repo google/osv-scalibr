@@ -81,11 +81,11 @@ type fakeFile struct {
 	offset int
 }
 
-func (f fakeFile) Stat() (fs.FileInfo, error) {
+func (f *fakeFile) Stat() (fs.FileInfo, error) {
 	return f.info, nil
 }
 
-func (f fakeFile) Close() error {
+func (f *fakeFile) Close() error {
 	return nil
 }
 
@@ -635,7 +635,7 @@ func TestDetectorInterface(t *testing.T) {
 
 	reqs := d.Requirements()
 	if reqs.OS != plugin.OSUnix {
-		t.Errorf("Requirements().OS = %q, want %q", reqs.OS, plugin.OSUnix)
+		t.Errorf("Requirements().OS = %v, want %v", reqs.OS, plugin.OSUnix)
 	}
 
 	// Test DetectedFinding

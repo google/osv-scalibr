@@ -34,6 +34,7 @@ type Inventory struct {
 	Secrets                []*Secret
 	ContainerImageMetadata []*extractor.ContainerImageMetadata
 	EmbeddedFSs            []*EmbeddedFS
+	SensitiveInformation   []*SensitiveInformation
 }
 
 // EmbeddedFS represents a mountable filesystem extracted from
@@ -68,11 +69,12 @@ func (i *Inventory) Append(other ...Inventory) {
 		i.Secrets = append(i.Secrets, o.Secrets...)
 		i.ContainerImageMetadata = append(i.ContainerImageMetadata, o.ContainerImageMetadata...)
 		i.EmbeddedFSs = append(i.EmbeddedFSs, o.EmbeddedFSs...)
+		i.SensitiveInformation = append(i.SensitiveInformation, o.SensitiveInformation...)
 	}
 }
 
 // IsEmpty returns true if there are no packages, findings, etc. in this Inventory.
-func (i Inventory) IsEmpty() bool {
+func (i *Inventory) IsEmpty() bool {
 	if len(i.Packages) != 0 {
 		return false
 	}
@@ -91,12 +93,15 @@ func (i Inventory) IsEmpty() bool {
 	if len(i.ContainerImageMetadata) != 0 {
 		return false
 	}
+	if len(i.SensitiveInformation) != 0 {
+		return false
+	}
 	return true
 }
 
 // ExpandPathsToAbsolute changes the paths of the inventory
 // items from relative to absolute paths.
-func (i Inventory) ExpandPathsToAbsolute() error {
+func (i *Inventory) ExpandPathsToAbsolute() error {
 	var errs []error
 	for _, p := range i.Packages {
 		absRoot, err := filepath.Abs(p.ScanRoot)
@@ -113,6 +118,10 @@ func (i Inventory) ExpandPathsToAbsolute() error {
 
 func expandPathToAbsolute(absRoot string, l *location.Location) {
 	if l == nil || l.File == nil {
+		return
+	}
+
+	if filepath.IsAbs(l.File.Path) {
 		return
 	}
 

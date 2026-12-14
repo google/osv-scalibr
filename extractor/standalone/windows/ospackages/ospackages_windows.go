@@ -28,6 +28,8 @@ import (
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
+
+	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
 
 const (
@@ -40,53 +42,33 @@ const (
 	googetPrefix = "GooGet -"
 )
 
-// Configuration for the extractor.
-type Configuration struct {
-	// Opener is the registry engine to use (offline, live or mock).
-	Opener registry.Opener
-}
-
-// DefaultConfiguration for the extractor. It uses the live registry of the running system.
-func DefaultConfiguration() Configuration {
-	return Configuration{
-		Opener: registry.NewLiveOpener(),
-	}
-}
-
 // Name of the extractor
 const Name = "windows/ospackages"
 
 // Extractor implements the ospackages extractor.
 type Extractor struct {
-	opener registry.Opener
+	Opener registry.Opener
 }
 
-// New creates a new Extractor from a given configuration.
-func New(config Configuration) standalone.Extractor {
-	return &Extractor{
-		opener: config.Opener,
-	}
-}
-
-// NewDefault returns an extractor with the default config settings.
-func NewDefault() standalone.Extractor {
-	return New(DefaultConfiguration())
+// New returns a new instance of the extractor.
+func New(cfg *cpb.PluginConfig) (standalone.Extractor, error) {
+	return &Extractor{Opener: registry.NewLiveOpener()}, nil
 }
 
 // Name of the extractor.
-func (e Extractor) Name() string { return Name }
+func (e *Extractor) Name() string { return Name }
 
 // Version of the extractor.
-func (e Extractor) Version() int { return 0 }
+func (e *Extractor) Version() int { return 0 }
 
 // Requirements of the extractor.
-func (e Extractor) Requirements() *plugin.Capabilities {
+func (e *Extractor) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{OS: plugin.OSWindows, RunningSystem: true}
 }
 
 // Extract retrieves the patch level from the Windows registry.
 func (e *Extractor) Extract(ctx context.Context, input *standalone.ScanInput) (inventory.Inventory, error) {
-	reg, err := e.opener.Open()
+	reg, err := e.Opener.Open()
 	if err != nil {
 		return inventory.Inventory{}, err
 	}

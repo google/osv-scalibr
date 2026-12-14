@@ -18,21 +18,23 @@ package osvdev
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
 
-	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/enricher"
+	osvutil "github.com/google/osv-scalibr/enricher/vulnmatch/osvutil"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/plugin"
-	scalibrversion "github.com/google/osv-scalibr/version"
 	"golang.org/x/sync/errgroup"
 	"osv.dev/bindings/go/osvdev"
 	"osv.dev/bindings/go/osvdevexperimental"
 
+	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
+	"github.com/google/osv-scalibr/plugin/config"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
 	osvapipb "osv.dev/bindings/go/api"
 )
@@ -59,19 +61,26 @@ type Enricher struct {
 }
 
 // New creates a new Enricher with the given configuration.
-func New(cfg *cpb.PluginConfig) (enricher.Enricher, error) {
-	client := osvdev.DefaultClient()
-	userAgent := "osv-scalibr/" + scalibrversion.ScannerVersion
-	if cfg.UserAgent != "" {
-		userAgent = cfg.UserAgent
+func New(cfg *config.PluginConfig) (enricher.Enricher, error) {
+	if cfg == nil || cfg.ClientFactories == nil {
+		return nil, fmt.Errorf("client factories not configured for %s", Name)
 	}
-	client.Config.UserAgent = userAgent
+	httpClient := cfg.ClientFactories.HTTPClient()
+	if httpClient == nil {
+		return nil, fmt.Errorf("HTTP client is nil for %s", Name)
+	}
+
+	client := osvdev.DefaultClient()
+	client.HTTPClient = httpClient
+	client.Config.UserAgent = ""
 
 	initialQueryTimeout := 5 * time.Minute
-	specific := plugin.FindConfig(cfg, func(c *cpb.PluginSpecificConfig) *cpb.OSVDevConfig { return c.GetOsvdev() })
-	if specific != nil {
-		if specific.InitialQueryTimeoutSeconds > 0 {
-			initialQueryTimeout = time.Duration(specific.InitialQueryTimeoutSeconds) * time.Second
+	if cfg.ProtoConfig != nil {
+		specific := plugin.FindConfig(cfg.ProtoConfig, func(c *cpb.PluginSpecificConfig) *cpb.OSVDevConfig { return c.GetOsvdev() })
+		if specific != nil {
+			if specific.InitialQueryTimeoutSeconds > 0 {
+				initialQueryTimeout = time.Duration(specific.InitialQueryTimeoutSeconds) * time.Second
+			}
 		}
 	}
 
@@ -90,18 +99,18 @@ func NewWithClient(c Client, initialQueryTimeout time.Duration) enricher.Enriche
 }
 
 // Name of the Enricher.
-func (Enricher) Name() string {
+func (*Enricher) Name() string {
 	return Name
 }
 
 // Version of the Enricher.
-func (Enricher) Version() int {
+func (*Enricher) Version() int {
 	return version
 }
 
 // Requirements of the Enricher.
 // Needs network access so it can query the osv.dev api
-func (Enricher) Requirements() *plugin.Capabilities {
+func (*Enricher) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{
 		Network: plugin.NetworkOnline,
 	}
@@ -110,7 +119,7 @@ func (Enricher) Requirements() *plugin.Capabilities {
 // RequiredPlugins returns the plugins that are required to be enabled for this
 // Enricher to run. While it works on the results of other extractors,
 // the Enricher itself can run independently.
-func (Enricher) RequiredPlugins() []string {
+func (*Enricher) RequiredPlugins() []string {
 	return []string{}
 }
 
@@ -233,23 +242,37 @@ func (e *Enricher) makeVulnerabilitiesRequest(ctx context.Context, vulnIDs []str
 }
 
 func pkgToQuery(pkg *extractor.Package) *osvapipb.Query {
-	if pkg.Name != "" && !pkg.Ecosystem().IsEmpty() && pkg.Version != "" {
-		// TODO(#1222): Ecosystems could return ecosystems
+	if osvutil.IsLocal(pkg) {
+		return nil
+	}
+
+	np := osvutil.ParsePackage(pkg)
+
+	// If the ecosystem is GIT, we prioritize commit queries.
+	if np.Ecosystem.String() == "GIT" && np.Commit != "" {
 		return &osvapipb.Query{
-			Package: &osvpb.Package{
-				Name:      pkg.Name,
-				Ecosystem: pkg.Ecosystem().String(),
-			},
-			Param: &osvapipb.Query_Version{
-				Version: pkg.Version,
+			Param: &osvapipb.Query_Commit{
+				Commit: np.Commit,
 			},
 		}
 	}
 
-	if pkg.SourceCode != nil && pkg.SourceCode.Commit != "" {
+	if np.Name != "" && !np.Ecosystem.IsEmpty() && np.Version != "" {
+		return &osvapipb.Query{
+			Package: &osvpb.Package{
+				Name:      np.Name,
+				Ecosystem: np.Ecosystem.String(),
+			},
+			Param: &osvapipb.Query_Version{
+				Version: np.Version,
+			},
+		}
+	}
+
+	if np.Commit != "" {
 		return &osvapipb.Query{
 			Param: &osvapipb.Query_Commit{
-				Commit: pkg.SourceCode.Commit,
+				Commit: np.Commit,
 			},
 		}
 	}

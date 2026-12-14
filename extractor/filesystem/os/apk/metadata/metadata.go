@@ -19,8 +19,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/osv-scalibr/log"
-
 	"github.com/google/osv-scalibr/binary/proto/metadata"
 	pb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
 )
@@ -44,7 +42,6 @@ func (m *Metadata) ToNamespace() string {
 	if m.OSID != "" {
 		return m.OSID
 	}
-	log.Errorf("os-release[ID] not set, fallback to 'alpine'")
 	return "alpine"
 }
 
@@ -54,7 +51,6 @@ func (m *Metadata) ToDistro() string {
 	if m.OSVersionID != "" {
 		return m.OSVersionID
 	}
-	log.Errorf("VERSION_ID not set in os-release")
 	return ""
 }
 
@@ -62,7 +58,7 @@ func (m *Metadata) ToDistro() string {
 // The Alpine OS info might include minor versions such as 3.12.1 while advisories are
 // only published against the minor and major versions, i.e. v3.12. Therefore we trim
 // any minor versions before putting the value into the Ecosystem.
-func (Metadata) TrimDistroVersion(distro string) string {
+func (*Metadata) TrimDistroVersion(distro string) string {
 	parts := strings.Split(distro, ".")
 	if len(parts) < 2 {
 		return "v" + distro
