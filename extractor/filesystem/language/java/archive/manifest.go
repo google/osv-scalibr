@@ -142,7 +142,7 @@ func getFirstValidGroupID(h textproto.MIMEHeader, names []string) string {
 }
 
 func validGroupID(name string) bool {
-	return name != "" && !strings.Contains(name, " ") && !containsPlaceholder(name)
+	return name != "" && !strings.ContainsAny(name, " /") && !containsPlaceholder(name)
 }
 
 func getArtifactID(h textproto.MIMEHeader) string {
@@ -246,7 +246,7 @@ func getFirstValidArtifactID(h textproto.MIMEHeader, names []string) string {
 }
 
 func validArtifactID(name string) bool {
-	if name == "" || strings.Contains(name, " ") {
+	if name == "" || strings.ContainsAny(name, " /") {
 		return false
 	}
 

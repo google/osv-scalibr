@@ -188,6 +188,7 @@ func TestExtract(t *testing.T) {
 		hashJars          bool
 		path              string
 		contentPath       string
+		manifestContent   string
 		want              []*extractor.Package
 		wantErr           error
 		wantResultMetric  stats.FileExtractedResult
@@ -807,15 +808,47 @@ func TestExtract(t *testing.T) {
 			extractFromPomXML: true,
 			want:              []*extractor.Package{},
 		},
+		{
+			name: "manifest_rejects_slash_in_group_id",
+			path: "bsh.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Bundle-SymbolicName: n/a\n" +
+				"Implementation-Vendor-Id: http://www.beanshell.org/\n" +
+				"Automatic-Module-Name: org.beanshell\n" +
+				"Bundle-Name: bsh\n" +
+				"Implementation-Version: 2.0.0\n",
+			want: []*extractor.Package{{
+				Name:     "org.beanshell:bsh",
+				Version:  "2.0.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "bsh", GroupID: "org.beanshell"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "bsh.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("bsh.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
+		{
+			name: "manifest_rejects_slash_in_artifact_id",
+			path: "class-entry.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Implementation-Vendor-Id: com.example\n" +
+				"Name: javax/swing/JRadioButton.class\n" +
+				"Implementation-Version: 1.0.0\n",
+			want: []*extractor.Package{},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var f *os.File
 			var err error
-			if tt.contentPath != "" {
+			switch {
+			case tt.manifestContent != "":
+				f = mustJarFromBytes(t, "MANIFEST.MF", []byte(tt.manifestContent))
+			case tt.contentPath != "":
 				f = mustJar(t, tt.contentPath)
-			} else {
+			default:
 				f, err = os.Open(tt.path)
 				if err != nil {
 					t.Fatalf("os.Open(%s) unexpected error: %v", tt.path, err)
@@ -919,6 +952,12 @@ func mustJar(t *testing.T, path string) *os.File {
 		t.Fatalf("os.ReadFile(%s) unexpected error: %v", path, err)
 	}
 
+	return mustJarFromBytes(t, filepath.Base(path), content)
+}
+
+func mustJarFromBytes(t *testing.T, name string, content []byte) *os.File {
+	t.Helper()
+
 	jarFile, err := os.CreateTemp(t.TempDir(), "temp-*.jar")
 	if err != nil {
 		t.Fatalf("os.CreateTemp(\"temp-*.jar\") unexpected error: %v", err)
@@ -928,13 +967,13 @@ func mustJar(t *testing.T, path string) *os.File {
 
 	zipWriter := zip.NewWriter(jarFile)
 
-	fileWriter, err := zipWriter.Create(filepath.Base(path))
+	fileWriter, err := zipWriter.Create(name)
 	if err != nil {
-		t.Fatalf("zipWriter.Create(%s) unexpected error: %v", filepath.Base(path), err)
+		t.Fatalf("zipWriter.Create(%s) unexpected error: %v", name, err)
 	}
 	_, err = fileWriter.Write(content)
 	if err != nil {
-		t.Fatalf("fileWriter.Write(%s) unexpected error: %v", filepath.Base(path), err)
+		t.Fatalf("fileWriter.Write(%s) unexpected error: %v", name, err)
 	}
 
 	err = zipWriter.Close()
