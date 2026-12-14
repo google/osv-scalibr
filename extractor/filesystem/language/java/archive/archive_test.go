@@ -837,6 +837,24 @@ func TestExtract(t *testing.T) {
 				"Implementation-Version: 1.0.0\n",
 			want: []*extractor.Package{},
 		},
+		{
+			name: "manifest_preserves_mixed_case_group_id",
+			path: "bnd.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Bundle-SymbolicName: biz.aQute.bnd\n" +
+				"Implementation-Title: bnd\n" +
+				"Bundle-Version: 6.4.0\n",
+			want: []*extractor.Package{{
+				Name:     "biz.aQute.bnd:bnd",
+				Version:  "6.4.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "bnd", GroupID: "biz.aQute.bnd"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "bnd.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("bnd.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
 	}
 
 	for _, tt := range tests {

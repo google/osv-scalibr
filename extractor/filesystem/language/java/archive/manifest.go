@@ -135,7 +135,7 @@ func getFirstValidGroupID(h textproto.MIMEHeader, names []string) string {
 			groupID = transform(groupID)
 		}
 		if validGroupID(groupID) {
-			return strings.ToLower(groupID)
+			return groupID
 		}
 	}
 	return ""
