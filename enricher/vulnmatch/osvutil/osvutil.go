@@ -213,6 +213,14 @@ func version(pkg *extractor.Package, name string, eco osvecosystem.Parsed) strin
 		}
 	}
 
+	// dpkg packages are matched by their source package name (see name), and
+	// Debian/Ubuntu advisories express versions as source versions, so use the
+	// source version too. The Source field only carries a version when it
+	// differs from the binary version, so otherwise keep the binary version.
+	if m, ok := pkg.Metadata.(*dpkgmeta.Metadata); ok && m.SourceName != "" && m.SourceVersion != "" {
+		return m.SourceVersion
+	}
+
 	version := pkg.Version
 	// scalibr stores the RPM epoch separately from the version string. For
 	// ecosystems whose OSV records encode it, prepend the epoch when non-zero

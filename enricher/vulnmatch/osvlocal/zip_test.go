@@ -463,6 +463,52 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 					{Package: &osvpb.Package{Name: "pkg-2"}},
 				},
 			},
+			"GHSA-7.json": {
+				Id: "GHSA-7",
+				Affected: []*osvpb.Affected{
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "https://github.com/some/repo.git"}}},
+				},
+			},
+			"GHSA-8.json": {
+				Id: "GHSA-8",
+				Affected: []*osvpb.Affected{
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "https://github.com/other/repo"}}},
+				},
+			},
+			"GHSA-9.json": {
+				Id: "GHSA-9",
+				Affected: []*osvpb.Affected{
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT}}},
+				},
+			},
+			"GHSA-10.json": {
+				Id: "GHSA-10",
+				Affected: []*osvpb.Affected{
+					{
+						Ranges: []*osvpb.Range{
+							{Type: osvpb.Range_SEMVER},
+							{Type: osvpb.Range_GIT, Repo: "https://github.com/org/repo"},
+						},
+					},
+				},
+			},
+			"GHSA-11.json": {
+				Id: "GHSA-11",
+				Affected: []*osvpb.Affected{
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_SEMVER}}},
+					{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "git://github.com/org/repo.git"}}},
+				},
+			},
+			"GHSA-12.json": {
+				Id: "GHSA-12",
+				Affected: []*osvpb.Affected{
+					{
+						Ranges: []*osvpb.Range{
+							{Type: osvpb.Range_GIT, Repo: "https://github.com/anotherorg/anotherrepo"},
+						},
+					},
+				},
+			},
 		})
 	})
 
@@ -472,7 +518,17 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 		"my-db",
 		ts.URL,
 		false,
-		[]*extractor.Package{{Name: "pkg-1"}, {Name: "pkg-3"}},
+		[]*extractor.Package{
+			{Name: "pkg-1"},
+			{Name: "pkg-3"},
+			{
+				Name:       "some-git-dep",
+				Version:    "1.0.0",
+				PURLType:   purl.TypeGit,
+				SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/some/repo"},
+			},
+			{Name: "https://github.com/org/repo"},
+		},
 		http.DefaultClient,
 	)
 
@@ -501,6 +557,28 @@ func TestNewZippedDB_WithSpecificPackages(t *testing.T) {
 				{Package: &osvpb.Package{Name: "pkg-2"}},
 			},
 		},
+		{
+			Id: "GHSA-7",
+			Affected: []*osvpb.Affected{
+				{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "https://github.com/some/repo.git"}}},
+			},
+		},
+		{
+			Id: "GHSA-10",
+			Affected: []*osvpb.Affected{
+				{Ranges: []*osvpb.Range{
+					{Type: osvpb.Range_SEMVER},
+					{Type: osvpb.Range_GIT, Repo: "https://github.com/org/repo"},
+				}},
+			},
+		},
+		{
+			Id: "GHSA-11",
+			Affected: []*osvpb.Affected{
+				{Ranges: []*osvpb.Range{{Type: osvpb.Range_SEMVER}}},
+				{Ranges: []*osvpb.Range{{Type: osvpb.Range_GIT, Repo: "git://github.com/org/repo.git"}}},
+			},
+		},
 	})
 }
 
@@ -527,6 +605,12 @@ func TestNewZippedDB_WithSpecificPackages_NormalizedNames(t *testing.T) {
 					{Package: &osvpb.Package{Ecosystem: "npm", Name: "jquery-querybuilder"}},
 				},
 			},
+			"GHSA-4.json": {
+				Id: "GHSA-4",
+				Affected: []*osvpb.Affected{
+					{Package: &osvpb.Package{Ecosystem: "PyPI", Name: "Sphinx_RTD.Theme"}},
+				},
+			},
 		})
 	})
 
@@ -539,6 +623,7 @@ func TestNewZippedDB_WithSpecificPackages_NormalizedNames(t *testing.T) {
 		[]*extractor.Package{
 			{Name: "Newtonsoft.Json", PURLType: purl.TypeNuget},
 			{Name: "serde_json", PURLType: purl.TypeCargo},
+			{Name: "Sphinx_-RTD.Theme", PURLType: purl.TypePyPi},
 			{Name: "jQuery-QueryBuilder", PURLType: purl.TypeNPM},
 		},
 		http.DefaultClient,
@@ -559,6 +644,12 @@ func TestNewZippedDB_WithSpecificPackages_NormalizedNames(t *testing.T) {
 			Id: "GHSA-2",
 			Affected: []*osvpb.Affected{
 				{Package: &osvpb.Package{Ecosystem: "crates.io", Name: "Serde-Json"}},
+			},
+		},
+		{
+			Id: "GHSA-4",
+			Affected: []*osvpb.Affected{
+				{Package: &osvpb.Package{Ecosystem: "PyPI", Name: "Sphinx_RTD.Theme"}},
 			},
 		},
 	})
