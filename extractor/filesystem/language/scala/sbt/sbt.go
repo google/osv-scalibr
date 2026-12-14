@@ -44,33 +44,33 @@ const (
 	defaultMaxFileSizeBytes = 10 * units.MiB
 )
 
-// Regex pattern strings for SBT dependency extraction.
-const (
-	// depWithInlineVersionPattern matches SBT dependency declarations with an inline string version:
+// Compiled regexes for SBT dependency extraction.
+var (
+	// depWithInlineVersionReg matches SBT dependency declarations with an inline string version:
 	//   libraryDependencies += "groupId" %{1,3} "artifactId" % "version"
 	// The version must be numeric (digits and dots only, e.g. "1.0.0").
 	// It also handles an optional 4th part (configuration) like `% Test` which is ignored.
 	// Capture groups: 1=groupId, 2=artifactId, 3=version
-	depWithInlineVersionPattern = `libraryDependencies\s*\+=\s*"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*"([0-9]+(?:\.[0-9]+)*)"`
+	depWithInlineVersionReg = regexp.MustCompile(`libraryDependencies\s*\+=\s*"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*"([0-9]+(?:\.[0-9]+)*)"`)
 
-	// depWithVarVersionPattern matches SBT dependency declarations where the version is a variable reference:
+	// depWithVarVersionReg matches SBT dependency declarations where the version is a variable reference:
 	//   libraryDependencies += "groupId" %{1,3} "artifactId" % someVariable
 	// Capture groups: 1=groupId, 2=artifactId, 3=variableName
-	depWithVarVersionPattern = `libraryDependencies\s*\+=\s*"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*([a-zA-Z_][a-zA-Z0-9_]*)`
+	depWithVarVersionReg = regexp.MustCompile(`libraryDependencies\s*\+=\s*"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*([a-zA-Z_][a-zA-Z0-9_]*)`)
 
-	// seqBlockPattern matches the body of a libraryDependencies ++= Seq(...) block.
+	// seqBlockReg matches the body of a libraryDependencies ++= Seq(...) block.
 	// Capture group: 1=contents inside Seq(...)
-	seqBlockPattern = `libraryDependencies\s*\+\+=\s*Seq\s*\(((?:[^)]*\n?)*?)\)`
+	seqBlockReg = regexp.MustCompile(`libraryDependencies\s*\+\+=\s*Seq\s*\(((?:[^)]*\n?)*?)\)`)
 
-	// seqDepInlineVersionPattern matches a single dependency entry inside a Seq block with an inline version:
+	// seqDepInlineVersionReg matches a single dependency entry inside a Seq block with an inline version:
 	//   "groupId" %{1,3} "artifactId" % "version"
 	// Capture groups: 1=groupId, 2=artifactId, 3=version
-	seqDepInlineVersionPattern = `"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*"([0-9]+(?:\.[0-9]+)*)"`
+	seqDepInlineVersionReg = regexp.MustCompile(`"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*"([0-9]+(?:\.[0-9]+)*)"`)
 
-	// seqDepVarVersionPattern matches a single dependency entry inside a Seq block with a variable version:
+	// seqDepVarVersionReg matches a single dependency entry inside a Seq block with a variable version:
 	//   "groupId" %{1,3} "artifactId" % someVariable
 	// Capture groups: 1=groupId, 2=artifactId, 3=variableName
-	seqDepVarVersionPattern = `"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*([a-zA-Z_][a-zA-Z0-9_]*)`
+	seqDepVarVersionReg = regexp.MustCompile(`"([^"]+)"\s*%%?%?\s*"([^"]+)"\s*%\s*([a-zA-Z_][a-zA-Z0-9_]*)`)
 )
 
 // resolveVariable looks up a variable's string value in the full file content
@@ -151,27 +151,6 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 		return inventory.Inventory{}, fmt.Errorf("sbt file %s exceeds maximum size of %d bytes", input.Path, e.maxFileSizeBytes)
 	}
 	text := string(content)
-
-	depWithInlineVersionReg, err := regexp.Compile(depWithInlineVersionPattern)
-	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("sbt: failed to compile depWithInlineVersion regex: %w", err)
-	}
-	depWithVarVersionReg, err := regexp.Compile(depWithVarVersionPattern)
-	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("sbt: failed to compile depWithVarVersion regex: %w", err)
-	}
-	seqBlockReg, err := regexp.Compile(seqBlockPattern)
-	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("sbt: failed to compile seqBlock regex: %w", err)
-	}
-	seqDepInlineVersionReg, err := regexp.Compile(seqDepInlineVersionPattern)
-	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("sbt: failed to compile seqDepInlineVersion regex: %w", err)
-	}
-	seqDepVarVersionReg, err := regexp.Compile(seqDepVarVersionPattern)
-	if err != nil {
-		return inventory.Inventory{}, fmt.Errorf("sbt: failed to compile seqDepVarVersion regex: %w", err)
-	}
 
 	var packages []*extractor.Package
 

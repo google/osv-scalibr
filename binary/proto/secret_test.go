@@ -31,6 +31,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
+	"github.com/google/osv-scalibr/veles/secrets/sap"
 	"google.golang.org/protobuf/testing/protocmp"
 
 	spb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
@@ -188,6 +189,138 @@ var (
 			},
 		},
 	}
+	secretSAPAccessTokenStruct = &inventory.Secret{
+		Secret: sap.AccessToken{
+			Token: "sap-access-token",
+			URL:   "https://example.sap.com",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPAccessTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapAccessToken{
+				SapAccessToken: &spb.SecretData_SAPAccessToken{
+					Token: "sap-access-token",
+					Url:   "https://example.sap.com",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretSAPSuccessFactorsAccessTokenStruct = &inventory.Secret{
+		Secret: sap.SuccessFactorsAccessToken{
+			Token: "sap-sf-access-token",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPSuccessFactorsAccessTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapSuccessFactorsAccessToken{
+				SapSuccessFactorsAccessToken: &spb.SecretData_SAPSuccessFactorsAccessToken{
+					Token: "sap-sf-access-token",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretSAPAribaOAuth2ClientCredentialsStruct = &inventory.Secret{
+		Secret: sap.AribaOAuth2ClientCredentials{
+			ID:     "sap-ariba-client-id",
+			Secret: "sap-ariba-client-secret",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPAribaOAuth2ClientCredentialsProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapAribaOauth2ClientCredentials{
+				SapAribaOauth2ClientCredentials: &spb.SecretData_SAPAribaOAuth2ClientCredentials{
+					Id:     "sap-ariba-client-id",
+					Secret: "sap-ariba-client-secret",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretSAPBTPOAuth2ClientCredentialsStruct = &inventory.Secret{
+		Secret: sap.BTPOAuth2ClientCredentials{
+			ID:       "sap-btp-client-id",
+			Secret:   "sap-btp-client-secret",
+			TokenURL: "https://auth.example.sap.com/oauth/token",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPBTPOAuth2ClientCredentialsProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapBtpOauth2ClientCredentials{
+				SapBtpOauth2ClientCredentials: &spb.SecretData_SAPBTPOAuth2ClientCredentials{
+					Id:       "sap-btp-client-id",
+					Secret:   "sap-btp-client-secret",
+					TokenUrl: "https://auth.example.sap.com/oauth/token",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretSAPConcurAccessTokenStruct = &inventory.Secret{
+		Secret: sap.ConcurAccessToken{
+			Token: "sap-concur-access-token",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPConcurAccessTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapConcurAccessToken{
+				SapConcurAccessToken: &spb.SecretData_SAPConcurAccessToken{
+					Token: "sap-concur-access-token",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretSAPConcurRefreshTokenStruct = &inventory.Secret{
+		Secret: sap.ConcurRefreshToken{
+			ID:     "sap-concur-client-id",
+			Secret: "sap-concur-client-secret",
+			Token:  "sap-concur-refresh-token",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretSAPConcurRefreshTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_SapConcurRefreshToken{
+				SapConcurRefreshToken: &spb.SecretData_SAPConcurRefreshToken{
+					Id:     "sap-concur-client-id",
+					Secret: "sap-concur-client-secret",
+					Token:  "sap-concur-refresh-token",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
 )
 
 // --- Struct to Proto
@@ -250,6 +383,36 @@ func TestSecretToProto(t *testing.T) {
 			desc: "NuGet_proxy_credential",
 			s:    secretNuGetProxyCredentialStruct,
 			want: secretNuGetProxyCredentialProto,
+		},
+		{
+			desc: "SAP_access_token",
+			s:    secretSAPAccessTokenStruct,
+			want: secretSAPAccessTokenProto,
+		},
+		{
+			desc: "SAP_SuccessFactors_access_token",
+			s:    secretSAPSuccessFactorsAccessTokenStruct,
+			want: secretSAPSuccessFactorsAccessTokenProto,
+		},
+		{
+			desc: "SAP_Ariba_OAuth2_client_credentials",
+			s:    secretSAPAribaOAuth2ClientCredentialsStruct,
+			want: secretSAPAribaOAuth2ClientCredentialsProto,
+		},
+		{
+			desc: "SAP_BTP_OAuth2_client_credentials",
+			s:    secretSAPBTPOAuth2ClientCredentialsStruct,
+			want: secretSAPBTPOAuth2ClientCredentialsProto,
+		},
+		{
+			desc: "SAP_Concur_access_token",
+			s:    secretSAPConcurAccessTokenStruct,
+			want: secretSAPConcurAccessTokenProto,
+		},
+		{
+			desc: "SAP_Concur_refresh_token",
+			s:    secretSAPConcurRefreshTokenStruct,
+			want: secretSAPConcurRefreshTokenProto,
 		},
 	}
 
@@ -340,6 +503,36 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "NuGet_proxy_credential",
 			s:    secretNuGetProxyCredentialProto,
 			want: secretNuGetProxyCredentialStruct,
+		},
+		{
+			desc: "SAP_access_token",
+			s:    secretSAPAccessTokenProto,
+			want: secretSAPAccessTokenStruct,
+		},
+		{
+			desc: "SAP_SuccessFactors_access_token",
+			s:    secretSAPSuccessFactorsAccessTokenProto,
+			want: secretSAPSuccessFactorsAccessTokenStruct,
+		},
+		{
+			desc: "SAP_Ariba_OAuth2_client_credentials",
+			s:    secretSAPAribaOAuth2ClientCredentialsProto,
+			want: secretSAPAribaOAuth2ClientCredentialsStruct,
+		},
+		{
+			desc: "SAP_BTP_OAuth2_client_credentials",
+			s:    secretSAPBTPOAuth2ClientCredentialsProto,
+			want: secretSAPBTPOAuth2ClientCredentialsStruct,
+		},
+		{
+			desc: "SAP_Concur_access_token",
+			s:    secretSAPConcurAccessTokenProto,
+			want: secretSAPConcurAccessTokenStruct,
+		},
+		{
+			desc: "SAP_Concur_refresh_token",
+			s:    secretSAPConcurRefreshTokenProto,
+			want: secretSAPConcurRefreshTokenStruct,
 		},
 	}
 
