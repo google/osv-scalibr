@@ -487,6 +487,42 @@ func TestExtract(t *testing.T) {
 					},
 					Metadata: &requirements.Metadata{Requirement: "SymPy"},
 				},
+				{
+					Name:     "pkg1",
+					Version:  "1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/trailing_backslash.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pkg1==1.0"},
+				},
+				{
+					Name:     "pyjwt",
+					Version:  "2.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 4}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/extras.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pyjwt [crypto] == 2.1.0"},
+				},
+				{
+					Name:     "celery",
+					Version:  "4.4.7",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 4}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/extras.txt", LineNumber: 2}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "celery [redis, pytest] == 4.4.7"},
+				},
 			},
 			wantResultMetric: stats.FileExtractedResultSuccess,
 		},

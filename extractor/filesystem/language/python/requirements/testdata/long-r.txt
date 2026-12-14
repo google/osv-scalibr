@@ -1,2 +1,6 @@
 --requirement other-requirements.txt
 --requirement=no_version.txt
+--requirement "trailing_backslash.txt"
+--requirement='extras.txt'
+--requirements env_var.txt
+--requirementenv_var.txt
