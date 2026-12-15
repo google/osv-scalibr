@@ -48,7 +48,9 @@ func formatDateIfExists(ts *timestamppb.Timestamp) string {
 }
 
 func buildCDXLicenses(licenses []string) *cyclonedx.Licenses {
-	if expr, _ := spdx.LicenseExpression(licenses); expr != spdx.NoAssertion {
+	// custom licenses would become dangling LicenseRef- identifiers in an expression,
+	// so use the list form for them instead, which can name arbitrary licenses
+	if expr, custom := spdx.LicenseExpression(licenses); expr != spdx.NoAssertion && custom.Empty() {
 		return &cyclonedx.Licenses{{Expression: expr}}
 	}
 

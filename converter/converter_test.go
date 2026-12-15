@@ -268,11 +268,14 @@ func TestToCDX(t *testing.T) {
 						PackageURL: "pkg:npm/multiple-licenses@1.0.0",
 					},
 					{
-						BOMRef:     "6325253f-ec73-4dd7-a9e2-8bf921119c16",
-						Type:       "library",
-						Name:       "custom-license",
-						Version:    "1.0.0",
-						Licenses:   &cyclonedx.Licenses{{Expression: "LicenseRef-My-Custom-License AND MIT"}},
+						BOMRef:  "6325253f-ec73-4dd7-a9e2-8bf921119c16",
+						Type:    "library",
+						Name:    "custom-license",
+						Version: "1.0.0",
+						Licenses: &cyclonedx.Licenses{
+							{License: &cyclonedx.License{ID: "MIT"}},
+							{License: &cyclonedx.License{Name: "My Custom License"}},
+						},
 						PackageURL: "pkg:npm/custom-license@1.0.0",
 					},
 					{
@@ -1426,12 +1429,16 @@ func TestToCDX_Licenses(t *testing.T) {
 			licenses: []string{"MIT", "Apache-2.0"},
 			want:     &cyclonedx.Licenses{{Expression: "Apache-2.0 AND MIT"}},
 		},
+		// the following cannot be represented as an expression, so the list form is used
 		{
 			name:     "custom_license",
 			licenses: []string{"MIT", "My Custom License"},
-			want:     &cyclonedx.Licenses{{Expression: "LicenseRef-My-Custom-License AND MIT"}},
+			// custom licenses would be dangling LicenseRef- identifiers in an expression
+			want: &cyclonedx.Licenses{
+				{License: &cyclonedx.License{ID: "MIT"}},
+				{License: &cyclonedx.License{Name: "My Custom License"}},
+			},
 		},
-		// the following cannot be represented as an expression, so the list form is used
 		{
 			name:     "non_standard_license",
 			licenses: []string{"non-standard"},
