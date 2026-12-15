@@ -60,6 +60,7 @@ import (
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
 	velesibmclouduserkey "github.com/google/osv-scalibr/veles/secrets/ibmclouduserkey"
+	"github.com/google/osv-scalibr/veles/secrets/jdbcurlcreds"
 	"github.com/google/osv-scalibr/veles/secrets/jwt"
 	velesmistralapikey "github.com/google/osv-scalibr/veles/secrets/mistralapikey"
 	"github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken"
@@ -68,6 +69,7 @@ import (
 	velesopenai "github.com/google/osv-scalibr/veles/secrets/openai"
 	velesopenrouter "github.com/google/osv-scalibr/veles/secrets/openrouter"
 	velespackagist "github.com/google/osv-scalibr/veles/secrets/packagist"
+	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	velespaystacksecretkey "github.com/google/osv-scalibr/veles/secrets/paystacksecretkey"
 	velesperplexity "github.com/google/osv-scalibr/veles/secrets/perplexityapikey"
 	velespostmanapikey "github.com/google/osv-scalibr/veles/secrets/postmanapikey"
@@ -81,6 +83,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2refresh"
+	"github.com/google/osv-scalibr/veles/secrets/sap"
 	"github.com/google/osv-scalibr/veles/secrets/sendgrid"
 	velesslacktoken "github.com/google/osv-scalibr/veles/secrets/slacktoken"
 	velessquareapikey "github.com/google/osv-scalibr/veles/secrets/squareapikey"
@@ -266,6 +269,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return stripeWebhookSecretToProto(t), nil
 	case gcpoauth2client.Credentials:
 		return gcpOAuth2ClientCredentialsToProto(t), nil
+	case paypal.Credentials:
+		return payPalCredentialsToProto(t), nil
 	case gcpoauth2access.Token:
 		return gcpOAuth2AccessTokenToProto(t), nil
 	case gcshmackey.HMACKey:
@@ -310,6 +315,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return elasticCloudAPIKeyToProto(t), nil
 	case urlcreds.Credentials:
 		return urlCredentialsToProto(t), nil
+	case jdbcurlcreds.Credentials:
+		return jdbcURLCredsToProto(t), nil
 	case velespaystacksecretkey.PaystackSecret:
 		return paystackSecretKeyToProto(t), nil
 	case velesherokuplatformkey.HerokuSecret:
@@ -354,6 +361,18 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return httpCookieToProto(t), nil
 	case qwenpat.QwenPAT:
 		return qwenPATToProto(t), nil
+	case sap.AccessToken:
+		return sapAccessTokenToProto(t), nil
+	case sap.SuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToProto(t), nil
+	case sap.AribaOAuth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToProto(t), nil
+	case sap.BTPOAuth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToProto(t), nil
+	case sap.ConcurAccessToken:
+		return sapConcurAccessTokenToProto(t), nil
+	case sap.ConcurRefreshToken:
+		return sapConcurRefreshTokenToProto(t), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s)
 	}
@@ -405,6 +424,16 @@ func urlCredentialsToProto(s urlcreds.Credentials) *spb.SecretData {
 		Secret: &spb.SecretData_UrlCredentials{
 			UrlCredentials: &spb.SecretData_URLCredentials{
 				Url: s.FullURL,
+			},
+		},
+	}
+}
+func jdbcURLCredsToProto(s jdbcurlcreds.Credentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_JdbcUrlCredentials{
+			JdbcUrlCredentials: &spb.SecretData_JDBCURLCredentials{
+				Url:             s.FullURL,
+				IsLocalDatabase: s.IsLocalDB,
 			},
 		},
 	}
@@ -1089,6 +1118,17 @@ func gcpOAuth2ClientCredentialsToProto(s gcpoauth2client.Credentials) *spb.Secre
 	}
 }
 
+func payPalCredentialsToProto(s paypal.Credentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_PaypalCredentials{
+			PaypalCredentials: &spb.SecretData_PayPalCredentials{
+				Id:     s.ID,
+				Secret: s.Secret,
+			},
+		},
+	}
+}
+
 func gcpOAuth2AccessTokenToProto(s gcpoauth2access.Token) *spb.SecretData {
 	return &spb.SecretData{
 		Secret: &spb.SecretData_GcpOauth2AccessToken{
@@ -1289,6 +1329,72 @@ func qwenPATToProto(s qwenpat.QwenPAT) *spb.SecretData {
 		Secret: &spb.SecretData_QwenPat_{
 			QwenPat: &spb.SecretData_QwenPat{
 				Pat: s.Pat,
+			},
+		},
+	}
+}
+
+func sapAccessTokenToProto(s sap.AccessToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapAccessToken{
+			SapAccessToken: &spb.SecretData_SAPAccessToken{
+				Token: s.Token,
+				Url:   s.URL,
+			},
+		},
+	}
+}
+
+func sapSuccessFactorsAccessTokenToProto(s sap.SuccessFactorsAccessToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapSuccessFactorsAccessToken{
+			SapSuccessFactorsAccessToken: &spb.SecretData_SAPSuccessFactorsAccessToken{
+				Token: s.Token,
+			},
+		},
+	}
+}
+
+func sapAribaOAuth2ClientCredentialsToProto(s sap.AribaOAuth2ClientCredentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapAribaOauth2ClientCredentials{
+			SapAribaOauth2ClientCredentials: &spb.SecretData_SAPAribaOAuth2ClientCredentials{
+				Id:     s.ID,
+				Secret: s.Secret,
+			},
+		},
+	}
+}
+
+func sapBTPOAuth2ClientCredentialsToProto(s sap.BTPOAuth2ClientCredentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapBtpOauth2ClientCredentials{
+			SapBtpOauth2ClientCredentials: &spb.SecretData_SAPBTPOAuth2ClientCredentials{
+				Id:       s.ID,
+				Secret:   s.Secret,
+				TokenUrl: s.TokenURL,
+			},
+		},
+	}
+}
+
+func sapConcurAccessTokenToProto(s sap.ConcurAccessToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapConcurAccessToken{
+			SapConcurAccessToken: &spb.SecretData_SAPConcurAccessToken{
+				Token: s.Token,
+			},
+		},
+	}
+}
+
+func sapConcurRefreshTokenToProto(s sap.ConcurRefreshToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_SapConcurRefreshToken{
+			SapConcurRefreshToken: &spb.SecretData_SAPConcurRefreshToken{
+				Id:     s.ID,
+				Secret: s.Secret,
+				Token:  s.Token,
 			},
 		},
 	}
@@ -1501,6 +1607,8 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		}, nil
 	case *spb.SecretData_GcpOauth2ClientCredentials:
 		return gcpOAuth2ClientCredentialsToStruct(s.GetGcpOauth2ClientCredentials()), nil
+	case *spb.SecretData_PaypalCredentials:
+		return payPalCredentialsToStruct(s.GetPaypalCredentials()), nil
 	case *spb.SecretData_GcpOauth2AccessToken:
 		return gcpOAuth2AccessTokenToStruct(s.GetGcpOauth2AccessToken()), nil
 	case *spb.SecretData_OnepasswordSecretKey:
@@ -1601,6 +1709,11 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return urlcreds.Credentials{
 			FullURL: s.GetUrlCredentials().GetUrl(),
 		}, nil
+	case *spb.SecretData_JdbcUrlCredentials:
+		return jdbcurlcreds.Credentials{
+			FullURL:   s.GetJdbcUrlCredentials().GetUrl(),
+			IsLocalDB: s.GetJdbcUrlCredentials().GetIsLocalDatabase(),
+		}, nil
 	case *spb.SecretData_PaystackSecretKey_:
 		return velespaystacksecretkey.PaystackSecret{
 			Key: s.GetPaystackSecretKey().GetKey(),
@@ -1678,6 +1791,18 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		}, nil
 	case *spb.SecretData_QwenPat_:
 		return qwenPATToStruct(s.GetQwenPat()), nil
+	case *spb.SecretData_SapAccessToken:
+		return sapAccessTokenToStruct(s.GetSapAccessToken()), nil
+	case *spb.SecretData_SapSuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToStruct(s.GetSapSuccessFactorsAccessToken()), nil
+	case *spb.SecretData_SapAribaOauth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToStruct(s.GetSapAribaOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapBtpOauth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToStruct(s.GetSapBtpOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapConcurAccessToken:
+		return sapConcurAccessTokenToStruct(s.GetSapConcurAccessToken()), nil
+	case *spb.SecretData_SapConcurRefreshToken:
+		return sapConcurRefreshTokenToStruct(s.GetSapConcurRefreshToken()), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s.GetSecret())
 	}
@@ -1778,6 +1903,13 @@ func huggingfaceAPIKeyToStruct(kPB *spb.SecretData_HuggingfaceAPIKey) huggingfac
 
 func gcpOAuth2ClientCredentialsToStruct(kPB *spb.SecretData_GCPOAuth2ClientCredentials) gcpoauth2client.Credentials {
 	return gcpoauth2client.Credentials{
+		ID:     kPB.GetId(),
+		Secret: kPB.GetSecret(),
+	}
+}
+
+func payPalCredentialsToStruct(kPB *spb.SecretData_PayPalCredentials) paypal.Credentials {
+	return paypal.Credentials{
 		ID:     kPB.GetId(),
 		Secret: kPB.GetSecret(),
 	}
@@ -1947,6 +2079,48 @@ func salesforceOAuth2ClientCredentialsToStruct(credsPB *spb.SecretData_Salesforc
 		ID:     credsPB.GetId(),
 		Secret: credsPB.GetSecret(),
 		URL:    credsPB.GetUrl(),
+	}
+}
+
+func sapAccessTokenToStruct(credsPB *spb.SecretData_SAPAccessToken) sap.AccessToken {
+	return sap.AccessToken{
+		Token: credsPB.GetToken(),
+		URL:   credsPB.GetUrl(),
+	}
+}
+
+func sapSuccessFactorsAccessTokenToStruct(credsPB *spb.SecretData_SAPSuccessFactorsAccessToken) sap.SuccessFactorsAccessToken {
+	return sap.SuccessFactorsAccessToken{
+		Token: credsPB.GetToken(),
+	}
+}
+
+func sapAribaOAuth2ClientCredentialsToStruct(credsPB *spb.SecretData_SAPAribaOAuth2ClientCredentials) sap.AribaOAuth2ClientCredentials {
+	return sap.AribaOAuth2ClientCredentials{
+		ID:     credsPB.GetId(),
+		Secret: credsPB.GetSecret(),
+	}
+}
+
+func sapBTPOAuth2ClientCredentialsToStruct(credsPB *spb.SecretData_SAPBTPOAuth2ClientCredentials) sap.BTPOAuth2ClientCredentials {
+	return sap.BTPOAuth2ClientCredentials{
+		ID:       credsPB.GetId(),
+		Secret:   credsPB.GetSecret(),
+		TokenURL: credsPB.GetTokenUrl(),
+	}
+}
+
+func sapConcurAccessTokenToStruct(credsPB *spb.SecretData_SAPConcurAccessToken) sap.ConcurAccessToken {
+	return sap.ConcurAccessToken{
+		Token: credsPB.GetToken(),
+	}
+}
+
+func sapConcurRefreshTokenToStruct(credsPB *spb.SecretData_SAPConcurRefreshToken) sap.ConcurRefreshToken {
+	return sap.ConcurRefreshToken{
+		ID:     credsPB.GetId(),
+		Secret: credsPB.GetSecret(),
+		Token:  credsPB.GetToken(),
 	}
 }
 

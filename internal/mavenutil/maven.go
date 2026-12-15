@@ -32,6 +32,7 @@ import (
 	"github.com/google/osv-scalibr/clients/datasource"
 	"github.com/google/osv-scalibr/extractor/filesystem"
 	scalibrfs "github.com/google/osv-scalibr/fs"
+	"github.com/google/osv-scalibr/internal/mavenutil/pom"
 	"github.com/google/osv-scalibr/log"
 )
 
@@ -145,7 +146,7 @@ func loadParentLocal(input *filesystem.ScanInput, parent maven.Parent, path stri
 	if err != nil {
 		return false, "", fmt.Errorf("failed to open parent file %s: %w", parentPath, err)
 	}
-	err = datasource.NewMavenDecoder(f).Decode(result)
+	err = pom.NewDecoder(f).Decode(result)
 	if closeErr := f.Close(); closeErr != nil {
 		return false, "", fmt.Errorf("failed to close file: %w", err)
 	}
@@ -184,14 +185,7 @@ func loadParentRemote(ctx context.Context, mavenClient *datasource.MavenRegistry
 // ProjectKey returns a project key with empty groupId/version
 // filled by corresponding fields in parent.
 func ProjectKey(proj maven.Project) maven.ProjectKey {
-	if proj.GroupID == "" {
-		proj.GroupID = proj.Parent.GroupID
-	}
-	if proj.Version == "" {
-		proj.Version = proj.Parent.Version
-	}
-
-	return proj.ProjectKey
+	return pom.ProjectKey(proj)
 }
 
 // ParentPOMPath returns the path of a parent pom.xml.
@@ -355,7 +349,7 @@ func DiscoverModules(scanRoot *scalibrfs.ScanRoot, initialPaths []string, client
 			continue
 		}
 		var project maven.Project
-		if err := datasource.NewMavenDecoder(bytes.NewReader(content)).Decode(&project); err != nil {
+		if err := pom.NewDecoder(bytes.NewReader(content)).Decode(&project); err != nil {
 			log.Errorf("Failed to decode pom.xml at %s: %v", path, err)
 			continue
 		}

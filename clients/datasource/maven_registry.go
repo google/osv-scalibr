@@ -32,8 +32,8 @@ import (
 
 	"deps.dev/util/maven"
 	"deps.dev/util/semver"
+	"github.com/google/osv-scalibr/internal/mavenutil/pom"
 	"github.com/google/osv-scalibr/log"
-	"golang.org/x/net/html/charset"
 	"golang.org/x/oauth2/google"
 )
 
@@ -596,12 +596,5 @@ func writeFile(path string, data []byte) error {
 
 // NewMavenDecoder returns an xml decoder with CharsetReader and Entity set.
 func NewMavenDecoder(reader io.Reader) *xml.Decoder {
-	decoder := xml.NewDecoder(reader)
-	// Set charset reader for conversion from non-UTF-8 charset into UTF-8.
-	decoder.CharsetReader = charset.NewReaderLabel
-	// Set HTML entity map for translation between non-standard entity names
-	// and string replacements.
-	decoder.Entity = xml.HTMLEntity
-
-	return decoder
+	return pom.NewDecoder(reader)
 }

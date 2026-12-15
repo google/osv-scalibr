@@ -60,6 +60,11 @@ func TestExtractorsFromName(t *testing.T) {
 			wantExts: []string{"ruby/gem", "ruby/gemfilelock", "ruby/gemspec"},
 		},
 		{
+			desc:     "Find_all_scala_extractors",
+			name:     "scala",
+			wantExts: []string{"scala/sbt"},
+		},
+		{
 			desc:     "Nonexistent_plugin",
 			name:     "nonexistent",
 			wantErr:  cmpopts.AnyError,

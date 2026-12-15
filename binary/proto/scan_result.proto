@@ -969,6 +969,14 @@ message SecretData {
     QwenPat qwen_pat = 96;
     ClojarsDeployToken clojars_deploy_token = 97;
     IBMCloudUserSecretKey ibm_cloud_secret_key = 98;
+    PayPalCredentials paypal_credentials = 99;
+    JDBCURLCredentials jdbc_url_credentials = 100;
+    SAPAccessToken sap_access_token = 101;
+    SAPSuccessFactorsAccessToken sap_success_factors_access_token = 102;
+    SAPAribaOAuth2ClientCredentials sap_ariba_oauth2_client_credentials = 103;
+    SAPBTPOAuth2ClientCredentials sap_btp_oauth2_client_credentials = 104;
+    SAPConcurAccessToken sap_concur_access_token = 105;
+    SAPConcurRefreshToken sap_concur_refresh_token = 106;
   }
 
   message GCPSAK {
@@ -1235,6 +1243,15 @@ message SecretData {
     string secret = 2;
   }
 
+  message PayPalCredentials {
+    // PayPal REST API Client ID. URL-safe string, commonly prefixed with "A",
+    // typically ~80 characters.
+    string id = 1;
+    // PayPal REST API Client Secret. URL-safe string, commonly prefixed with
+    // "E", typically ~80 characters.
+    string secret = 2;
+  }
+
   message GCPOAuth2AccessToken {
     // GCP OAuth2 access token, typically in format:
     // "ya29.[alphanumeric_string]"
@@ -1432,6 +1449,36 @@ message SecretData {
     string private_key = 3;
   }
 
+  message SAPAccessToken {
+    string token = 1;
+    string url = 2;
+  }
+
+  message SAPSuccessFactorsAccessToken {
+    string token = 1;
+  }
+
+  message SAPAribaOAuth2ClientCredentials {
+    string id = 1;
+    string secret = 2;
+  }
+
+  message SAPBTPOAuth2ClientCredentials {
+    string id = 1;
+    string secret = 2;
+    string token_url = 3;
+  }
+
+  message SAPConcurAccessToken {
+    string token = 1;
+  }
+
+  message SAPConcurRefreshToken {
+    string id = 1;
+    string secret = 2;
+    string token = 3;
+  }
+
   message BitwardenOAuth2AccessToken {
     // Bitwarden OAuth2 Access Token
     string client_id = 1;
@@ -1469,6 +1516,11 @@ message SecretData {
 
   message URLCredentials {
     string url = 1;
+  }
+
+  message JDBCURLCredentials {
+    string url = 1;
+    bool is_local_database = 2;
   }
 
   message SquarePersonalAccessToken {
