@@ -20,11 +20,24 @@ import (
 
 	"github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/osv-scalibr/converter/spdx"
+	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/internal/severity"
+	"github.com/google/osv-scalibr/log"
 	"github.com/google/uuid"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+// generateCDXBOMRef returns a BOMRef for name from the package ID generator, or
+// a random UUID if that fails.
+func generateCDXBOMRef(name string) string {
+	id, err := extractor.GetIDGenerator().GenerateID(name)
+	if err != nil {
+		log.Warnf("Failed to generate ID for %q: %v", name, err)
+		return uuid.New().String()
+	}
+	return id
+}
 
 func formatDateIfExists(ts *timestamppb.Timestamp) string {
 	if ts == nil {
@@ -74,7 +87,7 @@ func buildCDXLicenses(licenses []string) *cyclonedx.Licenses {
 
 func buildCDXVulnerability(vuln *osvpb.Vulnerability) *cyclonedx.Vulnerability {
 	return &cyclonedx.Vulnerability{
-		BOMRef:      uuid.New().String(),
+		BOMRef:      generateCDXBOMRef(vuln.GetId()),
 		ID:          vuln.GetId(),
 		References:  buildCDXReferences(vuln),
 		Ratings:     buildCDXRatings(vuln),

@@ -24,8 +24,8 @@ import (
 
 // IDGenerator is an interface for generating IDs for packages.
 type IDGenerator interface {
-	// GenerateID generates an ID for the given package.
-	GenerateID(pkgName string) (string, error)
+	// GenerateID generates an ID for the thing with the given name, usually a package.
+	GenerateID(name string) (string, error)
 }
 
 var instance IDGenerator = &RandomIDGenerator{}
@@ -46,7 +46,7 @@ func GetIDGenerator() IDGenerator {
 type RandomIDGenerator struct{}
 
 // GenerateID generates a random UUID for the given package.
-func (g *RandomIDGenerator) GenerateID(pkgName string) (string, error) {
+func (g *RandomIDGenerator) GenerateID(name string) (string, error) {
 	randomID, err := uuid.NewRandom()
 	if err != nil {
 		return "", fmt.Errorf("failed to generate random UUID: %w", err)
@@ -61,7 +61,7 @@ var sequentialIDCounter atomic.Uint64
 type SequentialIDGenerator struct{}
 
 // GenerateID generates a sequential ID for the given package.
-func (g *SequentialIDGenerator) GenerateID(pkgName string) (string, error) {
-	hash := sha256.Sum256([]byte(pkgName))
+func (g *SequentialIDGenerator) GenerateID(name string) (string, error) {
+	hash := sha256.Sum256([]byte(name))
 	return fmt.Sprintf("pkg-%x-%d", hash[:16], sequentialIDCounter.Add(1)), nil
 }
