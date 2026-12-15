@@ -428,6 +428,18 @@ func TestToCDX_Vulnerabilities_Affects(t *testing.T) {
 			},
 		},
 		{
+			name: "same_vulnerability_multiple_packages_out_of_order",
+			vulns: []*inventory.PackageVuln{
+				{Vulnerability: &osvpb.Vulnerability{Id: "GHSA-1"}, Package: pkgC},
+				{Vulnerability: &osvpb.Vulnerability{Id: "GHSA-1"}, Package: pkgB},
+				{Vulnerability: &osvpb.Vulnerability{Id: "GHSA-1"}, Package: pkgA},
+			},
+			// affected components should be in the same order as the components
+			want: []vulnAffects{
+				{ID: "GHSA-1", Affects: []string{"0", "1", "2"}},
+			},
+		},
+		{
 			name: "same_package_different_occurrences",
 			vulns: []*inventory.PackageVuln{
 				{Vulnerability: &osvpb.Vulnerability{Id: "GHSA-1"}, Package: pkgA},

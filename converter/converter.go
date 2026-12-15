@@ -17,6 +17,7 @@
 package converter
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -142,12 +143,12 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 		comps = append(comps, comp)
 	}
 	bom.Components = &comps
-	bom.Vulnerabilities = buildCDXVulnerabilities(i.PackageVulns, pkgRefs)
+	bom.Vulnerabilities = buildCDXVulnerabilities(i.PackageVulns, pkgRefs, comps)
 
 	return bom
 }
 
-func buildCDXVulnerabilities(vulns []*inventory.PackageVuln, pkgRefs map[*extractor.Package]string) *[]cyclonedx.Vulnerability {
+func buildCDXVulnerabilities(vulns []*inventory.PackageVuln, pkgRefs map[*extractor.Package]string, comps []cyclonedx.Component) *[]cyclonedx.Vulnerability {
 	if len(vulns) == 0 {
 		return nil
 	}
@@ -170,8 +171,20 @@ func buildCDXVulnerabilities(vulns []*inventory.PackageVuln, pkgRefs map[*extrac
 		}
 	}
 
+	// order affected components the same as the components list, since the order
+	// of vulns sharing an ID is not guaranteed and the refs themselves may be random
+	refPositions := make(map[string]int, len(comps))
+	for i, comp := range comps {
+		if _, ok := refPositions[comp.BOMRef]; !ok {
+			refPositions[comp.BOMRef] = i
+		}
+	}
+
 	sliced := make([]cyclonedx.Vulnerability, 0, len(cdxVulns))
 	for _, cdxVuln := range cdxVulns {
+		slices.SortFunc(*cdxVuln.Affects, func(a, b cyclonedx.Affects) int {
+			return cmp.Compare(refPositions[a.Ref], refPositions[b.Ref])
+		})
 		sliced = append(sliced, *cdxVuln)
 	}
 
