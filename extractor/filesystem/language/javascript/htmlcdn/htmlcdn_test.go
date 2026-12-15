@@ -381,29 +381,8 @@ func TestExtract(t *testing.T) {
 		{
 			name: "Test jsDelivr explicit/implicit latest",
 			path: "testdata/jsdelivr/latest.html",
-			wantPackages: []*extractor.Package{
-				{
-					Name:     "a",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/latest.html"),
-					Metadata: &htmlcdn.Metadata{RawVersion: "latest", FullURL: "https://cdn.jsdelivr.net/npm/a@latest"},
-				},
-				{
-					Name:     "b",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/b/index.js"},
-				},
-				{
-					Name:     "c",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/c"},
-				},
-			},
+			// No packages here as latest/wildcard support is not well supported
+			wantPackages: []*extractor.Package{},
 		},
 		{
 			name: "jsDelivr based SemVer versions",
@@ -444,20 +423,6 @@ func TestExtract(t *testing.T) {
 					Metadata: &htmlcdn.Metadata{RawVersion: "3.5.35", FullURL: "https://cdn.jsdelivr.net/npm/@vue/runtime-dom@3.5.35"},
 				},
 				{
-					Name:     "@vue/runtime-dom",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@vue/runtime-dom/index.js"},
-				},
-				{
-					Name:     "@vue/runtime-dom",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@vue/runtime-dom"},
-				},
-				{
 					Name:     "@u/p",
 					Version:  "1.2.3",
 					PURLType: purl.TypeNPM,
@@ -471,49 +436,14 @@ func TestExtract(t *testing.T) {
 					Location: extractor.LocationFromPath("testdata/jsdelivr/user_package.html"),
 					Metadata: &htmlcdn.Metadata{RawVersion: "1.2.3", FullURL: "https://cdn.jsdelivr.net/npm/@u/p@1.2.3"},
 				},
-				{
-					Name:     "@u/p",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@u/p/index.js"},
-				},
-				{
-					Name:     "@u/p",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/jsdelivr/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@u/p"},
-				},
 			},
 		},
 		// UNPKG specific tests
 		{
 			name: "Test UNPKG explicit/implicit latest",
 			path: "testdata/unpkg/latest.html",
-			wantPackages: []*extractor.Package{
-				{
-					Name:     "a",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/latest.html"),
-					Metadata: &htmlcdn.Metadata{RawVersion: "latest", FullURL: "https://unpkg.com/a@latest"},
-				},
-				{
-					Name:     "b",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/b/index.js"},
-				},
-				{
-					Name:     "c",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/c"},
-				},
-			},
+			// No packages here as latest/wildcard support is not well supported
+			wantPackages: []*extractor.Package{},
 		},
 		{
 			name: "UNPKG CDN URL with explicit version and file",
@@ -589,20 +519,6 @@ func TestExtract(t *testing.T) {
 				},
 				{
 					Name:     "cookie-parser",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/semver.html"),
-					Metadata: &htmlcdn.Metadata{RawVersion: "*", FullURL: "https://unpkg.com/cookie-parser@*"},
-				},
-				{
-					Name:     "cookie-parser",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/semver.html"),
-					Metadata: &htmlcdn.Metadata{RawVersion: "x", FullURL: "https://unpkg.com/cookie-parser@x"},
-				},
-				{
-					Name:     "cookie-parser",
 					Version:  "1.0.0",
 					PURLType: purl.TypeNPM,
 					Location: extractor.LocationFromPath("testdata/unpkg/semver.html"),
@@ -642,13 +558,6 @@ func TestExtract(t *testing.T) {
 					Location: extractor.LocationFromPath("testdata/unpkg/esm.html"),
 					Metadata: &htmlcdn.Metadata{RawVersion: "1", FullURL: "https://esm.unpkg.com/cookie-parser@1"},
 				},
-				{
-					Name:     "cookie-parser",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/esm.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.unpkg.com/cookie-parser"},
-				},
 			},
 		},
 		{
@@ -670,20 +579,6 @@ func TestExtract(t *testing.T) {
 					Metadata: &htmlcdn.Metadata{RawVersion: "3.5.35", FullURL: "https://unpkg.com/@vue/runtime-dom@3.5.35"},
 				},
 				{
-					Name:     "@vue/runtime-dom",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@vue/runtime-dom/index.js"},
-				},
-				{
-					Name:     "@vue/runtime-dom",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@vue/runtime-dom"},
-				},
-				{
 					Name:     "@u/p",
 					Version:  "1.2.3",
 					PURLType: purl.TypeNPM,
@@ -696,20 +591,6 @@ func TestExtract(t *testing.T) {
 					PURLType: purl.TypeNPM,
 					Location: extractor.LocationFromPath("testdata/unpkg/user_package.html"),
 					Metadata: &htmlcdn.Metadata{RawVersion: "1.2.3", FullURL: "https://unpkg.com/@u/p@1.2.3"},
-				},
-				{
-					Name:     "@u/p",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@u/p/index.js"},
-				},
-				{
-					Name:     "@u/p",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/unpkg/user_package.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@u/p"},
 				},
 			},
 		},
@@ -743,29 +624,8 @@ func TestExtract(t *testing.T) {
 		{
 			name: "Test esm.run explicit/implicit latest",
 			path: "testdata/esmrun/latest.html",
-			wantPackages: []*extractor.Package{
-				{
-					Name:     "a",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/esmrun/latest.html"),
-					Metadata: &htmlcdn.Metadata{RawVersion: "latest", FullURL: "https://esm.run/a@latest"},
-				},
-				{
-					Name:     "b",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/esmrun/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/b/index.js"},
-				},
-				{
-					Name:     "c",
-					Version:  "0.0.0",
-					PURLType: purl.TypeNPM,
-					Location: extractor.LocationFromPath("testdata/esmrun/latest.html"),
-					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/c"},
-				},
-			},
+			// No packages here as latest/wildcard support is not well supported
+			wantPackages: []*extractor.Package{},
 		},
 		// Importmap specific tests
 		{
@@ -854,21 +714,21 @@ func TestExtract(t *testing.T) {
 					Version:  "0.0.0",
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					PURLType: "npm",
-					Metadata: &htmlcdn.Metadata{FullURL: "https://cdn.jsdelivr.net/npm/@material/web/"},
+					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://cdn.jsdelivr.net/npm/@material/web@0.0.0/"},
 				},
 				{
 					Name:     "@material/web",
 					Version:  "0.0.0",
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					PURLType: "npm",
-					Metadata: &htmlcdn.Metadata{FullURL: "https://esm.run/@material/web/"},
+					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://esm.run/@material/web@0.0.0/"},
 				},
 				{
 					Name:     "@material/web",
 					Version:  "0.0.0",
 					Location: extractor.LocationFromPath("testdata/importmap.html"),
 					PURLType: "npm",
-					Metadata: &htmlcdn.Metadata{FullURL: "https://unpkg.com/@material/web/"},
+					Metadata: &htmlcdn.Metadata{RawVersion: "0.0.0", FullURL: "https://unpkg.com/@material/web@0.0.0/"},
 				},
 			},
 		},

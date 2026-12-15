@@ -337,8 +337,8 @@ func parseEsmRunCdnPath(filePath string, url *url.URL, isInsideImportMap bool) [
 func parseNpmVersion(filePath string, url *url.URL, packageName string, rawVersion string) []*extractor.Package {
 	version := rawVersion
 
-	if slices.Contains([]string{"", "latest"}, version) {
-		version = "x.x.x"
+	if strings.Trim(strings.ToLower(rawVersion), "*x. ") == "" {
+		return []*extractor.Package{}
 	}
 
 	constraint, err := semver.NPM.ParseConstraint(version)
