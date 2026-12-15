@@ -96,10 +96,8 @@ func NewDetector() veles.Detector {
 
 			if validChecksum(b) {
 				likelihood = sensitiveinformation.LikelihoodVeryLikely
-			} else {
-				if contextMatch {
-					likelihood = sensitiveinformation.LikelihoodLikely
-				}
+			} else if contextMatch {
+				likelihood = sensitiveinformation.LikelihoodLikely
 			}
 
 			finding := sensitiveinformation.SensitiveInformation{
