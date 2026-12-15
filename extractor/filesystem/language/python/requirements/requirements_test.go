@@ -836,6 +836,7 @@ func TestExtract(t *testing.T) {
 
 type openRecordingFS struct {
 	fstest.MapFS
+
 	opened []string
 }
 
