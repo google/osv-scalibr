@@ -543,34 +543,6 @@ func TestToCDX_Vulnerabilities_Affects(t *testing.T) {
 }
 
 func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
-	goStdlibVuln := &osvpb.Vulnerability{
-		Id:        "GO-2022-1144",
-		Modified:  &timestamppb.Timestamp{},
-		Published: &timestamppb.Timestamp{},
-		Withdrawn: &timestamppb.Timestamp{},
-		Aliases:   []string{"CVE-2022-41717", "GHSA-xrjj-mj9h-534m"},
-		Summary:   "Excessive memory growth in net/http and golang.org/x/net/http2",
-		Details: "An attacker can cause excessive memory growth in a Go server accepting HTTP/2 requests.\n\n" +
-			"HTTP/2 server connections contain a cache of HTTP header keys sent by the client. While the total " +
-			"number of entries in this cache is capped, an attacker sending very large keys can cause the " +
-			"server to allocate approximately 64 MiB per open connection.",
-		Affected: []*osvpb.Affected{
-			{
-				Package: &osvpb.Package{Ecosystem: "Go", Name: "stdlib"},
-			},
-		},
-		References: []*osvpb.Reference{
-			{Type: osvpb.Reference_REPORT, Url: "https://go.dev/issue/56350"},
-			{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455717"},
-			{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455635"},
-			{
-				Type: osvpb.Reference_WEB,
-				Url:  "https://groups.google.com/g/golang-announce/c/L_3rmdT0BMU/m/yZDrXjIiBQAJ",
-			},
-		},
-		Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
-	}
-
 	tests := []struct {
 		name  string
 		vulns []*inventory.PackageVuln
@@ -611,7 +583,7 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 		{
 			name: "fulsome_vulnerability",
 			vulns: []*inventory.PackageVuln{
-				{Vulnerability: goStdlibVuln},
+				{Vulnerability: osvtest.FulsomeVuln},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
@@ -705,7 +677,7 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 						Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
 					},
 				},
-				{Vulnerability: goStdlibVuln},
+				{Vulnerability: osvtest.FulsomeVuln},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
