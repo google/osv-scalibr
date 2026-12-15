@@ -29,6 +29,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpapikey"
 	"github.com/google/osv-scalibr/veles/secrets/gcpoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	veleshttp "github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"github.com/google/osv-scalibr/veles/secrets/sap"
@@ -114,6 +115,24 @@ var (
 				PaypalCredentials: &spb.SecretData_PayPalCredentials{
 					Id:     "AYSq3RDGsmBLJE-otTkBtMjBRd1TCQwFf9RGfwddNXWz0uFU9ztymylOhRS",
 					Secret: "EGnHDxD_qRPdaLdZz8iKr8N7MzF-YHPTkjs6NKYQvQSBngp4PTTVWkPZRbL",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
+	secretGitlabWorkspaceTokenStruct = &inventory.Secret{
+		Secret:   gitlab.WorkspaceToken{Token: "glwt-b3N2LXNjYWxpYnItdGVzdGM6MQpvOjEKdTphCw.01.120iqaywi"},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabWorkspaceTokenProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabWorkspaceToken_{
+				GitlabWorkspaceToken: &spb.SecretData_GitlabWorkspaceToken{
+					Token: "glwt-b3N2LXNjYWxpYnItdGVzdGM6MQpvOjEKdTphCw.01.120iqaywi",
 				},
 			},
 		},
@@ -375,6 +394,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretPayPalCredentialsProto,
 		},
 		{
+			desc: "GitLab_workspace_token",
+			s:    secretGitlabWorkspaceTokenStruct,
+			want: secretGitlabWorkspaceTokenProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -493,6 +517,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "PayPal_credentials",
 			s:    secretPayPalCredentialsProto,
 			want: secretPayPalCredentialsStruct,
+		},
+		{
+			desc: "GitLab_workspace_token",
+			s:    secretGitlabWorkspaceTokenProto,
+			want: secretGitlabWorkspaceTokenStruct,
 		},
 		{
 			desc: "HTTP_CSRF",
