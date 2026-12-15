@@ -29,6 +29,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+// Packages that are affected by (or deliberately unrelated to) the vulnerabilities below.
 var (
 	JsPkg      = &extractor.Package{Name: "express", Version: "4.17.1", PURLType: purl.TypeNPM}
 	LocalJsPkg = &extractor.Package{
@@ -55,6 +56,7 @@ var (
 	}
 )
 
+// Vulnerabilities based on real advisories, except for those with an ID of "mockID".
 var (
 	GoVuln1 = &osvpb.Vulnerability{
 		SchemaVersion: "1.7.0",
