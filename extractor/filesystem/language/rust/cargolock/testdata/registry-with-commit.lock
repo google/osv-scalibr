@@ -1,0 +1,11 @@
+[[package]]
+name = "addr2line"
+version = "0.15.2"
+source = "registry+https://github.com/rust-lang/crates.io-index#ae70b41d4f46641dbc45c7a4f87954aea356283e"
+checksum = "e7a2e47a1fbe209ee101dd6d61285226744c6c8d3c21c8dc878ba6cb9f467f3a"
+
+[[package]]
+name = "syn"
+version = "1.0.73"
+source = "sparse+https://my-sparse-registry.org#ae70b41d4f46641dbc45c7a4f87954aea356283e"
+checksum = "f71489ff30030d2ae598524f61326b902466f72a0fb1a8564c001cc63425bcc7"

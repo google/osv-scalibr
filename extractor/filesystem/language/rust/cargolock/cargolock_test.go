@@ -143,6 +143,28 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "registry packages with commit",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/registry-with-commit.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "addr2line",
+					Version:    "0.15.2",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/registry-with-commit.lock", 2),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "syn",
+					Version:    "1.0.73",
+					PURLType:   purl.TypeCargo,
+					Location:   extractor.LocationFromPathAndLine("testdata/registry-with-commit.lock", 8),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+			},
+		},
+		{
 			Name: "two packages",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/two-packages.lock",
