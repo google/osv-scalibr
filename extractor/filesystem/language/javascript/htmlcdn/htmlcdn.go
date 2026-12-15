@@ -56,6 +56,8 @@ const (
 )
 
 var (
+	// jsDelivrPathRegex only checks for `/npm/` URLs. URLs which combine multiple
+	// packages such as `/combine/` are not supported.
 	jsDelivrPathRegex = regexp.MustCompile(`^/npm/(@[^@/]+/[^@/]+|[^@/]+)(@([^/]+))?`)
 	unpkgPathRegex    = regexp.MustCompile(`^/((?:@[\w.~-]+/)?[\w.~-]+)(?:@([^@/]+))?(/[^@]*)?$`)
 )

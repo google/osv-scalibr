@@ -92,13 +92,13 @@ func TestFileRequired(t *testing.T) {
 			wantResultMetric: stats.FileRequiredResultOK,
 		},
 		{
-			name:             "Jinja Template",
+			name:             "Jinja Template 2",
 			path:             "filetypes/index.jinja2",
 			wantRequired:     true,
 			wantResultMetric: stats.FileRequiredResultOK,
 		},
 		{
-			name:             "Jinja Template",
+			name:             "Jinja Template 3",
 			path:             "filetypes/index.j2",
 			wantRequired:     true,
 			wantResultMetric: stats.FileRequiredResultOK,
