@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -34,6 +35,7 @@ import (
 	"github.com/google/osv-scalibr/purl"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
 	"google.golang.org/protobuf/testing/protocmp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestRequirements(t *testing.T) {
@@ -129,6 +131,20 @@ func TestEnrich(t *testing.T) {
 				},
 			},
 		}
+
+		// would match osvtest.JsPkg if it were not withdrawn, so should never be reported
+		withdrawnVuln = &osvpb.Vulnerability{
+			Id:        "GHSA-withdrawn-test-vuln",
+			Withdrawn: timestamppb.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)),
+			Affected: []*osvpb.Affected{
+				{
+					Package: &osvpb.Package{Ecosystem: "npm", Name: osvtest.JsPkg.Name},
+					Ranges: []*osvpb.Range{
+						{Type: osvpb.Range_SEMVER, Events: []*osvpb.Event{{Introduced: "0"}}},
+					},
+				},
+			},
+		}
 	)
 
 	ts := fakeserver.CreateZipServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +162,7 @@ func TestEnrich(t *testing.T) {
 			_, _ = fakeserver.WriteOSVsZip(t, w, map[string]*osvpb.Vulnerability{
 				osvtest.JsVuln1.Id + ".json": osvtest.JsVuln1,
 				osvtest.JsVuln2.Id + ".json": osvtest.JsVuln2,
+				withdrawnVuln.Id + ".json":   withdrawnVuln,
 			})
 
 			return
@@ -225,6 +242,7 @@ func TestEnrich(t *testing.T) {
 				{Vulnerability: osvtest.GoVuln2, Package: osvtest.GoPkg, Plugins: []string{Name}},
 				{Vulnerability: osvtest.GoVuln3, Package: osvtest.GoPkg, Plugins: []string{Name}},
 				{Vulnerability: osvtest.JsVuln1, Package: osvtest.JsPkg, Plugins: []string{Name}},
+				{Vulnerability: osvtest.JsVuln2, Package: osvtest.JsPkg, Plugins: []string{Name}},
 			},
 		},
 		{
@@ -236,6 +254,7 @@ func TestEnrich(t *testing.T) {
 			wantPackageVulns: []*inventory.PackageVuln{
 				{Vulnerability: osvtest.FzfVulnLocal, Package: osvtest.FzfPkg, Plugins: []string{"mock/plugin"}},
 				{Vulnerability: osvtest.JsVuln1, Package: osvtest.JsPkg, Plugins: []string{Name}},
+				{Vulnerability: osvtest.JsVuln2, Package: osvtest.JsPkg, Plugins: []string{Name}},
 			},
 		},
 		{
@@ -246,6 +265,7 @@ func TestEnrich(t *testing.T) {
 			packages: []*extractor.Package{osvtest.JsPkg},
 			wantPackageVulns: []*inventory.PackageVuln{
 				{Vulnerability: osvtest.JsVuln1, Package: osvtest.JsPkg, Plugins: []string{Name, "mock/plugin"}},
+				{Vulnerability: osvtest.JsVuln2, Package: osvtest.JsPkg, Plugins: []string{Name}},
 			},
 		},
 		{
@@ -318,6 +338,7 @@ func TestEnrich(t *testing.T) {
 				{Vulnerability: osvtest.GoVuln2, Package: osvtest.GoPkg, Plugins: []string{Name}},
 				{Vulnerability: osvtest.GoVuln3, Package: osvtest.GoPkg, Plugins: []string{Name}},
 				{Vulnerability: osvtest.JsVuln1, Package: osvtest.JsPkg, Plugins: []string{Name}},
+				{Vulnerability: osvtest.JsVuln2, Package: osvtest.JsPkg, Plugins: []string{Name}},
 			},
 		},
 	}

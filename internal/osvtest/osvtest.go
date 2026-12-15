@@ -275,13 +275,11 @@ var (
 		return v
 	}()
 
-	// JsVuln2 is withdrawn, so osvlocal should never match it; osvdev returns whatever the API gives it
 	JsVuln2 = &osvpb.Vulnerability{
 		SchemaVersion: "1.7.0",
 		Id:            "GHSA-rv95-896h-c2vc",
 		Modified:      timestamppb.New(time.Date(2025, 7, 21, 16, 57, 31, 0, time.UTC)),
 		Published:     timestamppb.New(time.Date(2024, 3, 25, 19, 40, 26, 0, time.UTC)),
-		Withdrawn:     timestamppb.New(time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)),
 		Aliases:       []string{"CVE-2024-29041"},
 		Related:       []string{"CGA-5389-98xc-vr78", "CGA-qg2p-wmx3-mx9q", "CGA-rjrm-49wc-v48x", "CGA-w26h-h47r-f6rx", "CVE-2024-29041"},
 		Summary:       "Express.js Open Redirect in malformed URLs",
