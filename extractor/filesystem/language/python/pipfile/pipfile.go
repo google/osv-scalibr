@@ -85,7 +85,8 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 }
 
 func addPackages(details map[string]*extractor.Package, packages map[string]any, groups []string, path string) {
-	for rawName, val := range packages {
+	for _, rawName := range slices.Sorted(maps.Keys(packages)) {
+		val := packages[rawName]
 		name := pyinternal.NormalizeName(rawName)
 		// Production packages take precedence over dev packages with the same name.
 		if details[name] != nil || !pyinternal.IsValidName(name) {
@@ -97,8 +98,7 @@ func addPackages(details map[string]*extractor.Package, packages map[string]any,
 			continue
 		}
 
-		verPart, _, _ := strings.Cut(rawSpec, ";")
-		version, comparator := pyinternal.ParseVersionSpec(verPart)
+		version, comparator := pyinternal.ParseVersionSpec(rawSpec)
 		requirement := pyinternal.BuildRequirement(name, extras, rawSpec)
 
 		details[name] = &extractor.Package{
@@ -107,7 +107,7 @@ func addPackages(details map[string]*extractor.Package, packages map[string]any,
 			PURLType: purl.TypePyPi,
 			Location: extractor.LocationFromPath(path),
 			Metadata: &requirements.Metadata{
-				DepGroupVals:      groups,
+				DepGroupVals:      slices.Clone(groups),
 				Requirement:       requirement,
 				VersionComparator: comparator,
 			},
@@ -120,13 +120,11 @@ func addPackages(details map[string]*extractor.Package, packages map[string]any,
 // It returns ok=true for PyPI dependencies and ok=false for VCS, path, URI,
 // editable=true, env-var, or unsupported TOML value types that must be skipped.
 func extractSpec(val any) (string, []string, bool) {
+	var spec string
+	var extras []string
 	switch v := val.(type) {
 	case string:
-		spec := strings.TrimSpace(v)
-		if isNonPyPISpec(spec) {
-			return "", nil, false
-		}
-		return spec, nil, true
+		spec = v
 	case map[string]any:
 		// Skip entries that declare a non-PyPI source or editable = true.
 		for k, attr := range v {
@@ -139,74 +137,52 @@ func extractSpec(val any) (string, []string, bool) {
 				}
 			}
 		}
-		extras := extractExtras(v["extras"])
-		verVal, hasVer := v["version"]
-		if !hasVer {
-			return "", extras, true
+		extras = extractExtras(v["extras"])
+		if verVal, hasVer := v["version"]; hasVer {
+			ver, isStr := verVal.(string)
+			if !isStr {
+				return "", nil, false
+			}
+			spec = ver
 		}
-		ver, isStr := verVal.(string)
-		if !isStr {
-			return "", nil, false
+		if markers, ok := v["markers"].(string); ok {
+			if markers = strings.TrimSpace(markers); markers != "" && !strings.Contains(spec, ";") {
+				spec += "; " + markers
+			}
 		}
-		spec := strings.TrimSpace(ver)
-		if isNonPyPISpec(spec) {
-			return "", nil, false
-		}
-		return spec, extras, true
+	default:
+		return "", nil, false
 	}
-	return "", nil, false
+
+	spec = strings.TrimSpace(spec)
+	if isNonPyPISpec(spec) {
+		return "", nil, false
+	}
+	return spec, extras, true
 }
 
 func isNonPyPISpec(spec string) bool {
-	verPart, _, _ := strings.Cut(spec, ";")
-	verPart = strings.TrimSpace(verPart)
-	if verPart == "" || verPart == "*" {
-		return false
-	}
-	if strings.ContainsAny(spec, "$@") || strings.Contains(verPart, "://") ||
-		strings.ContainsAny(verPart, `/\:`) {
+	if strings.ContainsAny(spec, "$@\r\n") || strings.Contains(spec, "://") {
 		return true
 	}
-	lower := strings.ToLower(verPart)
-	for _, prefix := range []string{"git+", "hg+", "svn+", "bzr+", "file:", "."} {
-		if strings.HasPrefix(lower, prefix) {
-			return true
-		}
-	}
-	for clause := range strings.SplitSeq(verPart, ",") {
-		clause = strings.TrimSpace(clause)
-		if clause == "" {
-			return true
-		}
-		for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", ">", "<"} {
-			if after, ok := strings.CutPrefix(clause, sep); ok {
-				clause = strings.TrimSpace(after)
-				break
-			}
-		}
-		if strings.ContainsAny(clause, " \t") {
-			return true
-		}
-	}
-	return false
+	verPart, _, _ := strings.Cut(spec, ";")
+	verPart = strings.TrimSpace(verPart)
+	return strings.ContainsAny(verPart, `/\:`) || strings.HasPrefix(verPart, ".")
 }
 
 func extractExtras(raw any) []string {
+	items, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
 	var extras []string
-	switch v := raw.(type) {
-	case []any:
-		for _, item := range v {
-			if s, ok := item.(string); ok {
-				if trimmed := strings.TrimSpace(s); trimmed != "" {
-					extras = append(extras, trimmed)
-				}
-			}
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			continue
 		}
-	case []string:
-		for _, s := range v {
-			if trimmed := strings.TrimSpace(s); trimmed != "" {
-				extras = append(extras, trimmed)
-			}
+		if trimmed := strings.TrimSpace(s); pyinternal.IsValidName(trimmed) {
+			extras = append(extras, trimmed)
 		}
 	}
 	return extras

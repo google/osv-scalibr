@@ -29,7 +29,7 @@ var (
 	// reUnsupportedConstraints matches version constraints that cannot be resolved
 	// to a single concrete version: wildcards (*), exclusive < or > ranges,
 	// not-equal (!=), or compound (comma-separated) constraints.
-	reUnsupportedConstraints = regexp.MustCompile(`\*|<([^=]|$)|>([^=]|$)|,|!=`)
+	reUnsupportedConstraints = regexp.MustCompile(`\*|<[^=]|>[^=]|,|!=`)
 )
 
 // NormalizeName normalizes a Python package name per PEP 503:
@@ -49,9 +49,9 @@ func HasUnsupportedConstraint(spec string) bool {
 	return reUnsupportedConstraints.MatchString(spec)
 }
 
-// ParseVersionSpec parses the version-spec portion of a Pipfile dependency value
-// (e.g. "===1.0", "==2.31.0", ">=1.0", "~=4.2.0", "4.0.0", "*") and returns the
-// bare version string and comparator operator.
+// ParseVersionSpec parses a Python version specifier (e.g. "===1.0", "==2.31.0",
+// ">=1.0", "~=4.2.0", "4.0.0", "*") and returns the bare version string and
+// comparator operator. Any trailing "; <env marker>" suffix is ignored.
 //
 // For wildcards ("*"), empty strings, malformed operator-only inputs (e.g. ">=",
 // "=1.0", "<"), or unsupported constraints (compound constraints with commas,
@@ -62,20 +62,15 @@ func HasUnsupportedConstraint(spec string) bool {
 // For a bare version with no operator (e.g. "4.0.0"), equality is inferred so
 // VersionComparator and Metadata.Requirement agree.
 func ParseVersionSpec(spec string) (version, comparator string) {
+	spec, _, _ = strings.Cut(spec, ";")
 	spec = strings.TrimSpace(spec)
-	if spec == "" || spec == "*" || HasUnsupportedConstraint(spec) {
+	if spec == "" || HasUnsupportedConstraint(spec) {
 		return "", ""
 	}
-	for _, sep := range []string{"===", "==", ">=", "<=", "~="} {
-		if v, ok := strings.CutPrefix(spec, sep); ok {
-			v = strings.TrimSpace(v)
-			if v == "" || strings.ContainsAny(v, "=<>!~") {
-				return "", ""
-			}
-			return v, sep
-		}
+	if comp, ver, ok := splitClause(spec); ok {
+		return ver, comp
 	}
-	if strings.ContainsAny(spec, "=<>!~") {
+	if hasInvalidVersionChars(spec) {
 		return "", ""
 	}
 	// Bare version (no operator) — infer equality so VersionComparator and
@@ -87,50 +82,51 @@ func ParseVersionSpec(spec string) (version, comparator string) {
 // package name, optional extras, and a raw version spec (which may include a
 // "; <env marker>" suffix).
 func BuildRequirement(name string, extras []string, spec string) string {
-	base := name
-	if len(extras) > 0 {
-		base += "[" + strings.Join(extras, ",") + "]"
-	}
-
-	spec = strings.TrimSpace(spec)
-	verSpec, marker, _ := strings.Cut(spec, ";")
-	verSpec = strings.TrimSpace(verSpec)
-	marker = strings.TrimSpace(marker)
-
-	req := base
-	if verSpec != "" && verSpec != "*" {
-		if formatted := formatVersionClauses(verSpec); formatted != "" {
-			req += formatted
+	req := name
+	var validExtras []string
+	for _, extra := range extras {
+		if trimmed := strings.TrimSpace(extra); IsValidName(trimmed) {
+			validExtras = append(validExtras, trimmed)
 		}
 	}
-	if marker != "" {
+	if len(validExtras) > 0 {
+		req += "[" + strings.Join(validExtras, ",") + "]"
+	}
+
+	verSpec, marker, _ := strings.Cut(spec, ";")
+	req += formatVersionClauses(strings.TrimSpace(verSpec))
+	if marker = strings.TrimSpace(marker); marker != "" {
 		req += "; " + marker
 	}
 	return req
 }
 
 func formatVersionClauses(verSpec string) string {
-	if !strings.Contains(verSpec, ",") && !strings.ContainsAny(verSpec, "=<>!~") {
+	if verSpec == "" || verSpec == "*" {
+		return ""
+	}
+	if !strings.Contains(verSpec, ",") && !hasInvalidVersionChars(verSpec) {
 		// Bare version — assume equality.
 		return "==" + verSpec
 	}
 	for clause := range strings.SplitSeq(verSpec, ",") {
-		if !isValidClause(strings.TrimSpace(clause)) {
+		if _, _, ok := splitClause(strings.TrimSpace(clause)); !ok {
 			return ""
 		}
 	}
 	return verSpec
 }
 
-func isValidClause(clause string) bool {
-	if clause == "" {
-		return false
-	}
+func splitClause(clause string) (comp, ver string, ok bool) {
 	for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", ">", "<"} {
-		if v, ok := strings.CutPrefix(clause, sep); ok {
+		if v, found := strings.CutPrefix(clause, sep); found {
 			v = strings.TrimSpace(v)
-			return v != "" && !strings.ContainsAny(v, "=<>!~")
+			return sep, v, v != "" && !hasInvalidVersionChars(v)
 		}
 	}
-	return false
+	return "", "", false
+}
+
+func hasInvalidVersionChars(s string) bool {
+	return strings.ContainsAny(s, "=<>~ \t") || strings.Contains(s, "!=") || strings.HasPrefix(s, "!")
 }

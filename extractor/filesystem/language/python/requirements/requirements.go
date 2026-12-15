@@ -305,7 +305,7 @@ func (e Extractor) exportStats(input *filesystem.ScanInput, err error) {
 }
 
 func nameFromRequirement(s string) string {
-	for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", "<"} {
+	for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", "<", ">"} {
 		s, _, _ = strings.Cut(s, sep)
 	}
 	return strings.TrimSpace(s)

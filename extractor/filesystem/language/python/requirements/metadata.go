@@ -38,10 +38,13 @@ type Metadata struct {
 	DepGroupVals []string
 }
 
-var _ osv.DepGroups = Metadata{}
+var _ osv.DepGroups = (*Metadata)(nil)
 
 // DepGroups returns the dependency groups for the package.
-func (m Metadata) DepGroups() []string {
+func (m *Metadata) DepGroups() []string {
+	if m == nil {
+		return nil
+	}
 	return m.DepGroupVals
 }
 

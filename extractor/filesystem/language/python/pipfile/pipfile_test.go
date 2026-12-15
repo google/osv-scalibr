@@ -145,6 +145,17 @@ func TestExtractor_Extract(t *testing.T) {
 						},
 					},
 					{
+						Name:     "epoch-pkg",
+						Version:  "1!2.0.0",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "epoch-pkg==1!2.0.0",
+							VersionComparator: "==",
+						},
+					},
+					{
 						Name:     "flask",
 						Version:  "",
 						PURLType: purl.TypePyPi,
@@ -164,6 +175,17 @@ func TestExtractor_Extract(t *testing.T) {
 							DepGroupVals:      []string{},
 							Requirement:       "gt-pkg>2.0.0",
 							VersionComparator: "",
+						},
+					},
+					{
+						Name:     "multi-extras",
+						Version:  "2.0.7",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "multi-extras[socks,brotli]==2.0.7",
+							VersionComparator: "==",
 						},
 					},
 					{
@@ -234,6 +256,17 @@ func TestExtractor_Extract(t *testing.T) {
 						},
 					},
 					{
+						Name:     "table-marker",
+						Version:  "1.2.3",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "table-marker==1.2.3; os_name == 'nt'",
+							VersionComparator: "==",
+						},
+					},
+					{
 						Name:     "unversioned-extras",
 						Version:  "",
 						PURLType: purl.TypePyPi,
@@ -256,6 +289,17 @@ func TestExtractor_Extract(t *testing.T) {
 						},
 					},
 					{
+						Name:     "wildcard-marker",
+						Version:  "",
+						PURLType: purl.TypePyPi,
+						Location: extractor.LocationFromPath("testdata/valid.toml"),
+						Metadata: &requirements.Metadata{
+							DepGroupVals:      []string{},
+							Requirement:       "wildcard-marker; sys_platform == 'win32'",
+							VersionComparator: "",
+						},
+					},
+					{
 						Name:     "yolo",
 						Version:  "1.0",
 						PURLType: purl.TypePyPi,
@@ -266,8 +310,10 @@ func TestExtractor_Extract(t *testing.T) {
 							VersionComparator: "===",
 						},
 					},
-					// -bad-name, mypkg, locallib, urilib, devtool, vcs-plain, url-plain,
-					// path-plain, env-var-plain, bad-int, bad-bool must NOT appear.
+					// -bad-name, mypkg, git-upper, locallib, urilib, devtool, editable-only,
+					// bad-table-ver, bad-table-url, table-marker-secret, vcs-plain, url-plain,
+					// path-plain, env-var-plain, env-var-marker, url-marker, newline-spec,
+					// bad-int, bad-bool must NOT appear.
 				},
 			},
 		},
