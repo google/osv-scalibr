@@ -23,6 +23,8 @@ import (
 	npmpurl "github.com/google/osv-scalibr/extractor/filesystem/language/javascript/purl"
 	composerpurl "github.com/google/osv-scalibr/extractor/filesystem/language/php/purl"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/pypipurl"
+	elfbinarymeta "github.com/google/osv-scalibr/extractor/filesystem/misc/elfbinary/metadata"
+	elfbinarypurl "github.com/google/osv-scalibr/extractor/filesystem/misc/elfbinary/purl"
 	osecosystem "github.com/google/osv-scalibr/extractor/filesystem/os/ecosystem"
 	ospurl "github.com/google/osv-scalibr/extractor/filesystem/os/purl"
 	cdxmeta "github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx/metadata"
@@ -60,6 +62,8 @@ func typeSpecificPURL(p *Package) *purl.PackageURL {
 		return spdxpurl.MakePackageURL(m)
 	case *cdxmeta.Metadata:
 		return cdxpurl.MakePackageURL(m)
+	case *elfbinarymeta.Metadata:
+		return elfbinarypurl.MakePackageURL(p.Name, p.Version, m)
 	}
 
 	switch p.PURLType {
