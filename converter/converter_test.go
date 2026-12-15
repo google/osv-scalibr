@@ -15,7 +15,6 @@
 package converter_test
 
 import (
-	"fmt"
 	"math/rand"
 	"strconv"
 	"testing"
@@ -31,7 +30,7 @@ import (
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/uuid"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
-	structpb "google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -543,6 +542,10 @@ func TestToCDX_Vulnerabilities_Affects(t *testing.T) {
 }
 
 func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
+	fulsomeVulnWithoutDetails := proto.Clone(osvtest.FulsomeVuln).(*osvpb.Vulnerability)
+	fulsomeVulnWithoutDetails.Summary = "Excessive memory growth in net/http"
+	fulsomeVulnWithoutDetails.Details = ""
+
 	tests := []struct {
 		name  string
 		vulns []*inventory.PackageVuln
@@ -615,31 +618,19 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 			vulns: []*inventory.PackageVuln{
 				{
 					Vulnerability: &osvpb.Vulnerability{
-						SchemaVersion: "1.7.0",
-						Id:            "GHSA-rv95-896h-c2vc",
-						Modified:      timestamppb.New(time.Date(2025, 7, 21, 16, 57, 31, 0, time.UTC)),
-						Published:     timestamppb.New(time.Date(2024, 3, 25, 19, 40, 26, 0, time.UTC)),
-						Withdrawn:     timestamppb.New(time.Date(2025, 7, 22, 16, 57, 31, 0, time.UTC)),
-						Summary:       "Express.js Open Redirect in malformed URLs",
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{Ecosystem: "npm", Name: "express", Purl: "pkg:npm/express"},
-								Ranges:  []*osvpb.Range{{Type: osvpb.Range_SEMVER, Events: []*osvpb.Event{{Introduced: "0"}, {Fixed: "4.19.2"}}}},
-								DatabaseSpecific: &structpb.Struct{
-									Fields: map[string]*structpb.Value{
-										"source": {Kind: &structpb.Value_StringValue{StringValue: "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2024/03/GHSA-rv95-896h-c2vc/GHSA-rv95-896h-c2vc.json"}},
-									},
-								},
-							},
-						},
+						Id:        "GHSA-withdrawn-test-vuln",
+						Modified:  timestamppb.New(time.Date(2025, 7, 21, 16, 57, 31, 0, time.UTC)),
+						Published: timestamppb.New(time.Date(2024, 3, 25, 19, 40, 26, 0, time.UTC)),
+						Withdrawn: timestamppb.New(time.Date(2025, 7, 22, 16, 57, 31, 0, time.UTC)),
+						Summary:   "This vulnerability has been withdrawn",
 					},
 				},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
 					BOMRef:      "52fdfc07-2182-454f-963f-5f0f9a621d72",
-					ID:          "GHSA-rv95-896h-c2vc",
-					Description: "Express.js Open Redirect in malformed URLs",
+					ID:          "GHSA-withdrawn-test-vuln",
+					Description: "This vulnerability has been withdrawn",
 					Affects:     &[]cyclonedx.Affects{},
 					Published:   "2024-03-25T19:40:26Z",
 					Updated:     "2025-07-21T16:57:31Z",
@@ -652,31 +643,7 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 			// then we just use the details of the first version
 			name: "repeated_vulnerability",
 			vulns: []*inventory.PackageVuln{
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:        "GO-2022-1144",
-						Modified:  &timestamppb.Timestamp{},
-						Published: &timestamppb.Timestamp{},
-						Withdrawn: &timestamppb.Timestamp{},
-						Aliases:   []string{"CVE-2022-41717", "GHSA-xrjj-mj9h-534m"},
-						Summary:   "Excessive memory growth in net/http",
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{Ecosystem: "Go", Name: "stdlib"},
-							},
-						},
-						References: []*osvpb.Reference{
-							{Type: osvpb.Reference_REPORT, Url: "https://go.dev/issue/56350"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455717"},
-							{Type: osvpb.Reference_FIX, Url: "https://go.dev/cl/455635"},
-							{
-								Type: osvpb.Reference_WEB,
-								Url:  "https://groups.google.com/g/golang-announce/c/L_3rmdT0BMU/m/yZDrXjIiBQAJ",
-							},
-						},
-						Credits: []*osvpb.Credit{{Name: "Josselin Costanzi"}},
-					},
-				},
+				{Vulnerability: fulsomeVulnWithoutDetails},
 				{Vulnerability: osvtest.FulsomeVuln},
 			},
 			want: &[]cyclonedx.Vulnerability{
@@ -704,129 +671,13 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 		{
 			name: "various_vulnerabilities",
 			vulns: []*inventory.PackageVuln{
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:      "CVE-2020-11978",
-						Summary: "CVE-2020-11978",
-						Details: "CVE-2020-11978",
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{Name: "apache-airflow"},
-								Severity: []*osvpb.Severity{
-									{
-										Type:  osvpb.Severity_CVSS_V3,
-										Score: "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
-									},
-								},
-								Ranges: []*osvpb.Range{{
-									Type:   osvpb.Range_ECOSYSTEM,
-									Events: []*osvpb.Event{{Introduced: "0"}, {Fixed: "1.10.11"}},
-								}},
-							},
-						},
-						DatabaseSpecific: &structpb.Struct{
-							Fields: map[string]*structpb.Value{
-								"extra": {Kind: &structpb.Value_StringValue{
-									StringValue: fmt.Sprintf("%s %s %s", "unknown", "1.0.0", "")},
-								},
-							},
-						},
-					},
-				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id: "VULN-001",
-						Severity: []*osvpb.Severity{
-							{Type: osvpb.Severity_CVSS_V3, Score: "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:H"}, // 6.6
-							{Type: osvpb.Severity_CVSS_V2, Score: "AV:L/AC:L/Au:S/C:P/I:P/A:C"},                   // 5.7
-						},
-						Aliases: []string{"CVE-111", "OSV-2"},
-					},
-				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:      "VULN-003",
-						Aliases: []string{"CVE-111", "OSV-2"},
-						Affected: []*osvpb.Affected{
-							{
-								Package: &osvpb.Package{
-									Ecosystem: "npm",
-									Name:      "pkg",
-								},
-								Ranges: []*osvpb.Range{
-									{
-										Type: osvpb.Range_SEMVER,
-										Events: []*osvpb.Event{
-											{Introduced: "0"},
-											{Fixed: "1.9.1"},
-										},
-									},
-								},
-								Severity: []*osvpb.Severity{
-									{Type: osvpb.Severity_CVSS_V4, Score: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:H/SA:H"}, // 9.9
-								},
-							},
-							{
-								Package: &osvpb.Package{
-									Ecosystem: "npm",
-									Name:      "pkg",
-								},
-								Ranges: []*osvpb.Range{
-									{
-										Type: osvpb.Range_SEMVER,
-										Events: []*osvpb.Event{
-											{Introduced: "2.0.0"},
-											{Fixed: "2.9.9"},
-										},
-									},
-								},
-								Severity: []*osvpb.Severity{
-									{Type: osvpb.Severity_CVSS_V4, Score: "CVSS:4.0/AV:L/AC:H/AT:P/PR:H/UI:A/VC:H/VI:H/VA:L/SC:N/SI:H/SA:H"}, // 7.0
-								},
-							},
-						},
-					},
-				},
-				{
-					Vulnerability: &osvpb.Vulnerability{
-						Id:      "CVE-2023-38408",
-						Summary: "CVE-2023-38408",
-						Details: "CVE-2023-38408",
-						Affected: []*osvpb.Affected{{
-							Package: &osvpb.Package{
-								Name: "openssh",
-							},
-							Severity: []*osvpb.Severity{{
-								Type:  osvpb.Severity_CVSS_V3,
-								Score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-							}},
-							Ranges: []*osvpb.Range{{
-								Type:   osvpb.Range_ECOSYSTEM,
-								Events: []*osvpb.Event{{Introduced: "0"}, {Fixed: "9.3.p2"}},
-							}},
-						}},
-					},
-				},
 				{Vulnerability: osvtest.GoVuln1},
 				{Vulnerability: osvtest.GoVuln3},
+				{Vulnerability: osvtest.JsVuln1},
 			},
 			want: &[]cyclonedx.Vulnerability{
 				{
-					BOMRef:      "52fdfc07-2182-454f-963f-5f0f9a621d72",
-					ID:          "CVE-2020-11978",
-					Affects:     &[]cyclonedx.Affects{},
-					Description: "CVE-2020-11978",
-					Detail:      "CVE-2020-11978",
-				},
-				{
-					BOMRef:      "6694d2c4-22ac-4208-a007-2939487f6999",
-					ID:          "CVE-2023-38408",
-					Affects:     &[]cyclonedx.Affects{},
-					Description: "CVE-2023-38408",
-					Detail:      "CVE-2023-38408",
-				},
-				{
-					BOMRef: "eb9d18a4-4784-445d-87f3-c67cf22746e9",
+					BOMRef: "52fdfc07-2182-454f-963f-5f0f9a621d72",
 					ID:     "GHSA-2c4m-59x9-fr2g",
 					References: &[]cyclonedx.VulnerabilityReference{
 						{ID: "CVE-2023-29401", Source: &cyclonedx.Source{}},
@@ -842,7 +693,24 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 					Rejected:    "",
 				},
 				{
-					BOMRef: "95af5a25-3679-41ba-a2ff-6cd471c483f1",
+					BOMRef: "81855ad8-681d-4d86-91e9-1e00167939cb",
+					ID:     "GHSA-qw6h-vgh9-j6wx",
+					References: &[]cyclonedx.VulnerabilityReference{
+						{ID: "CVE-2024-43796", Source: &cyclonedx.Source{}},
+					},
+					Ratings: &[]cyclonedx.VulnerabilityRating{
+						{Score: new(5.0), Severity: "medium", Method: "CVSSv3", Vector: "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:L"},
+						{Score: new(2.3), Severity: "low", Method: "CVSSv4", Vector: "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:L"},
+					},
+					Affects:     &[]cyclonedx.Affects{},
+					Description: "express vulnerable to XSS via response.redirect()",
+					Detail:      "In express <4.20.0, passing untrusted user input ...",
+					Advisories:  &[]cyclonedx.Advisory{{URL: "https://nvd.nist.gov/vuln/detail/CVE-2024-43796"}},
+					Published:   "2024-09-10T19:41:04Z",
+					Updated:     "2024-11-18T16:27:11Z",
+				},
+				{
+					BOMRef: "9566c74d-1003-4c4d-bbbb-0407d1e2c649",
 					ID:     "GO-2023-1737",
 					References: &[]cyclonedx.VulnerabilityReference{
 						{ID: "CVE-2023-29401", Source: &cyclonedx.Source{}},
@@ -859,28 +727,6 @@ func TestToCDX_Vulnerabilities_Fields(t *testing.T) {
 							{Name: "motoyasu-saburi"},
 						},
 					},
-				},
-				{
-					BOMRef: "9566c74d-1003-4c4d-bbbb-0407d1e2c649",
-					ID:     "VULN-001",
-					References: &[]cyclonedx.VulnerabilityReference{
-						{ID: "CVE-111", Source: &cyclonedx.Source{}},
-						{ID: "OSV-2", Source: &cyclonedx.Source{}},
-					},
-					Ratings: &[]cyclonedx.VulnerabilityRating{
-						{Score: new(6.6), Severity: "medium", Method: "CVSSv3", Vector: "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:H"},
-						{Score: new(5.7), Severity: "medium", Method: "CVSSv2", Vector: "AV:L/AC:L/Au:S/C:P/I:P/A:C"},
-					},
-					Affects: &[]cyclonedx.Affects{},
-				},
-				{
-					BOMRef: "81855ad8-681d-4d86-91e9-1e00167939cb",
-					ID:     "VULN-003",
-					References: &[]cyclonedx.VulnerabilityReference{
-						{ID: "CVE-111", Source: &cyclonedx.Source{}},
-						{ID: "OSV-2", Source: &cyclonedx.Source{}},
-					},
-					Affects: &[]cyclonedx.Affects{},
 				},
 			},
 		},
