@@ -62,8 +62,12 @@ func (*Annotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inv
 
 		attrsByDiffID := map[string][]string{}
 		addAttr := func(sha, tag string) {
-			if !slices.Contains(attrsByDiffID[sha], tag) {
-				attrsByDiffID[sha] = append(attrsByDiffID[sha], "buildpacks/"+tag)
+			if sha == "" {
+				return
+			}
+			fullTag := "buildpacks/" + tag
+			if !slices.Contains(attrsByDiffID[sha], fullTag) {
+				attrsByDiffID[sha] = append(attrsByDiffID[sha], fullTag)
 			}
 		}
 
@@ -73,9 +77,26 @@ func (*Annotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inv
 		addAttr(meta.SBOM.SHA, "sbom")
 		addAttr(meta.Config.SHA, "config")
 		addAttr(meta.Launcher.SHA, "launcher")
+		addAttr(meta.ProcessTypes.SHA, "process-types")
 		for _, pack := range meta.Buildpacks {
 			for name, layer := range pack.Layers {
 				addAttr(layer.SHA, fmt.Sprintf("buildpack/%s/%s", pack.Key, name))
+			}
+		}
+		if meta.RunImage.TopLayer != "" {
+			topLayerIdx := -1
+			for _, lm := range cim.LayerMetadata {
+				if lm.DiffID.String() == meta.RunImage.TopLayer {
+					topLayerIdx = lm.Index
+					break
+				}
+			}
+			if topLayerIdx >= 0 {
+				for _, lm := range cim.LayerMetadata {
+					if lm.Index <= topLayerIdx {
+						addAttr(lm.DiffID.String(), "run-image")
+					}
+				}
 			}
 		}
 
@@ -100,11 +121,17 @@ func (*Annotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inv
 const metadataLabel = "io.buildpacks.lifecycle.metadata"
 
 type metadata struct {
-	App        []layer `json:"app"`
-	SBOM       layer   `json:"sbom"`
-	Config     layer   `json:"config"`
-	Launcher   layer   `json:"launcher"`
-	Buildpacks []pack  `json:"buildpacks"`
+	App          []layer  `json:"app"`
+	SBOM         layer    `json:"sbom"`
+	Config       layer    `json:"config"`
+	Launcher     layer    `json:"launcher"`
+	ProcessTypes layer    `json:"process-types"`
+	RunImage     runImage `json:"runImage"`
+	Buildpacks   []pack   `json:"buildpacks"`
+}
+
+type runImage struct {
+	TopLayer string `json:"topLayer"`
 }
 
 type layer struct {

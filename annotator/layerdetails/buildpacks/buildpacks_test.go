@@ -56,7 +56,9 @@ func TestAnnotate(t *testing.T) {
 			}
 		],
 		"config": {"sha": "sha256:diff-id-8"},
-		"launcher": {"sha": "sha256:diff-id-7"}
+		"launcher": {"sha": "sha256:diff-id-7"},
+		"process-types": {"sha": "sha256:diff-id-9"},
+		"runImage": {"topLayer": "sha256:diff-id-1"}
 	}`
 
 	tests := []struct {
@@ -123,6 +125,7 @@ func TestAnnotate(t *testing.T) {
 					},
 					LayerMetadata: []*extractor.LayerMetadata{
 						{Index: 0, DiffID: "sha256:diff-id-0"},
+						{Index: 1, DiffID: "sha256:diff-id-1"},
 						{Index: 3, DiffID: "sha256:diff-id-3"},
 						{Index: 4, DiffID: "sha256:diff-id-4"},
 						{Index: 5, DiffID: "sha256:diff-id-5"},
@@ -131,6 +134,7 @@ func TestAnnotate(t *testing.T) {
 						{Index: 8, DiffID: "sha256:diff-id-8"},
 						{Index: 9, DiffID: "sha256:diff-id-9"},
 						{Index: 10, DiffID: "sha256:diff-id-shared"},
+						{Index: 11, DiffID: "sha256:diff-id-unmatched"},
 					},
 				}},
 			},
@@ -140,8 +144,13 @@ func TestAnnotate(t *testing.T) {
 						"io.buildpacks.lifecycle.metadata": lifecycleMetadataJSON,
 					},
 					LayerMetadata: []*extractor.LayerMetadata{{
-						Index:  0,
-						DiffID: "sha256:diff-id-0",
+						Index:      0,
+						DiffID:     "sha256:diff-id-0",
+						Attributes: createAttributes("buildpacks/run-image"),
+					}, {
+						Index:      1,
+						DiffID:     "sha256:diff-id-1",
+						Attributes: createAttributes("buildpacks/run-image"),
 					}, {
 						Index:  3,
 						DiffID: "sha256:diff-id-3",
@@ -169,8 +178,9 @@ func TestAnnotate(t *testing.T) {
 						DiffID:     "sha256:diff-id-8",
 						Attributes: createAttributes("buildpacks/config"),
 					}, {
-						Index:  9,
-						DiffID: "sha256:diff-id-9",
+						Index:      9,
+						DiffID:     "sha256:diff-id-9",
+						Attributes: createAttributes("buildpacks/process-types"),
 					}, {
 						Index:  10,
 						DiffID: "sha256:diff-id-shared",
@@ -178,7 +188,35 @@ func TestAnnotate(t *testing.T) {
 							"buildpacks/app",
 							"buildpacks/buildpack/example.build/shared",
 						),
+					}, {
+						Index:  11,
+						DiffID: "sha256:diff-id-unmatched",
 					}},
+				}},
+			},
+		},
+		{
+			name: "run_image_top_layer_not_found_does_not_tag_layers",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{"runImage":{"topLayer":"sha256:missing"}}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+						{Index: 1, DiffID: "sha256:diff-id-1"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{"runImage":{"topLayer":"sha256:missing"}}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+						{Index: 1, DiffID: "sha256:diff-id-1"},
+					},
 				}},
 			},
 		},
