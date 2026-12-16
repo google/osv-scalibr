@@ -66,6 +66,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denojson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denotssource"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/electronasar"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/htmlcdn"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagelockjson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
@@ -274,6 +275,10 @@ var (
 		pnpmlock.Name:        {protoCfg(pnpmlock.New)},
 		yarnlock.Name:        {protoCfg(yarnlock.New)},
 		bunlock.Name:         {protoCfg(bunlock.New)},
+	}
+	// JavascriptExperimental defines experimental opt-in extractors for Javascript.
+	JavascriptExperimental = InitMap{
+		htmlcdn.Name: {protoCfg(htmlcdn.New)},
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
@@ -626,6 +631,7 @@ var (
 		JavaSource,
 		ScalaSource,
 		JavascriptSource,
+		JavascriptExperimental,
 		PythonSource,
 		GoSource,
 		DartSource,
