@@ -122,8 +122,7 @@ func extractFromGitDir(input *filesystem.ScanInput) (inventory.Inventory, error)
 			},
 		}
 
-		domain := parseDomain(u)
-		if domain == "github.com" || strings.HasSuffix(domain, ".github.com") {
+		if isGitHubDomain(parseDomain(u)) {
 			pkg.PURLType = purl.TypeGithub
 		}
 		packages = append(packages, pkg)
@@ -293,8 +292,7 @@ func extractSubmodules(fsys scalibrfs.FS, dotGitPath, relativePath string, visit
 			},
 		}
 
-		domain := parseDomain(normalizedSubURL)
-		if domain == "github.com" || strings.HasSuffix(domain, ".github.com") {
+		if isGitHubDomain(parseDomain(normalizedSubURL)) {
 			subPkg.PURLType = purl.TypeGithub
 		}
 		packages = append(packages, subPkg)
@@ -341,9 +339,24 @@ func resolveSubmoduleGitDir(fsys scalibrfs.FS, parentDotGit, subRelativePath, su
 // Low-Level Parsers
 // ============================================================================
 
+func splitPathSegments(p string) []string {
+	trimmed := strings.Trim(p, "/")
+	if trimmed == "" {
+		return nil
+	}
+	var parts []string
+	for _, seg := range strings.Split(trimmed, "/") {
+		if seg != "" {
+			parts = append(parts, seg)
+		}
+	}
+	return parts
+}
+
 // normalizeURL normalizes a git remote URL to a standard HTTPS format if possible,
 // stripping SSH users and .git suffixes.
 func normalizeURL(remoteURL string) string {
+	remoteURL = strings.TrimSpace(remoteURL)
 	if remoteURL == "" {
 		return ""
 	}
@@ -361,7 +374,7 @@ func normalizeURL(remoteURL string) string {
 
 	u, err := url.Parse(remoteURL)
 	if err != nil {
-		return strings.TrimSuffix(remoteURL, ".git")
+		return strings.TrimSuffix(strings.TrimRight(remoteURL, "/"), ".git")
 	}
 
 	if u.Scheme == "ssh" || u.Scheme == "git" || u.Scheme == "http" {
@@ -370,13 +383,47 @@ func normalizeURL(remoteURL string) string {
 
 	u.User = nil
 
-	res := u.String()
+	res := strings.TrimRight(u.String(), "/")
 	return strings.TrimSuffix(res, ".git")
 }
 
+func isGitHubDomain(domain string) bool {
+	d := strings.ToLower(domain)
+	return d == "github.com" || strings.HasSuffix(d, ".github.com")
+}
+
+func extractGitHubOwnerRepo(rawURL string) string {
+	parseInput := rawURL
+	if !strings.Contains(parseInput, "://") {
+		parseInput = "https://" + parseInput
+	}
+	u, err := url.Parse(parseInput)
+	if err != nil {
+		return ""
+	}
+	parts := splitPathSegments(u.Path)
+	if len(parts) < 2 {
+		return ""
+	}
+	repo := strings.TrimSuffix(parts[1], ".git")
+	if repo == "" {
+		return ""
+	}
+	return parts[0] + "/" + repo
+}
+
+// inferRepoName returns "owner/repo" for GitHub remotes (e.g.
+// "https://github.com/google/foo.git" -> "google/foo"), or the repository
+// basename for other remotes (e.g. "https://gitlab.com/google/foo.git" -> "foo").
 func inferRepoName(remoteURL, dotGitDir string) string {
 	if remoteURL != "" {
-		base := path.Base(remoteURL)
+		normalized := normalizeURL(remoteURL)
+		if isGitHubDomain(parseDomain(normalized)) {
+			if ownerRepo := extractGitHubOwnerRepo(normalized); ownerRepo != "" {
+				return ownerRepo
+			}
+		}
+		base := path.Base(strings.TrimRight(remoteURL, "/"))
 		return strings.TrimSuffix(base, ".git")
 	}
 	parent := path.Dir(path.Clean(dotGitDir))

@@ -228,7 +228,7 @@ func TestScan_ConfinedFS_MultiPluginEndToEnd(t *testing.T) {
 		"golang.org/x/text@0.14.0",
 		"requests@2.31.0",
 		"deep-pkg@0.0.1",
-		"demo@",
+		"example/demo@",
 	}
 	for _, want := range wantPkgs {
 		if !pkgs[want] {
@@ -385,7 +385,7 @@ func TestScan_RealFS_MultiPluginEndToEnd(t *testing.T) {
 		"web-app@1.2.3",
 		"golang.org/x/text@0.14.0",
 		"requests@2.31.0",
-		"demo@",
+		"example/demo@",
 	} {
 		if !pkgs[want] {
 			t.Errorf("Scan() packages = %v, want %q", pkgs, want)

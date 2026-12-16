@@ -93,7 +93,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  commitSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -118,7 +118,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  packedSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -147,7 +147,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  packedSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -175,7 +175,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -197,7 +197,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -238,7 +238,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -261,7 +261,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -291,7 +291,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -300,7 +300,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 					},
 				},
 				{
-					Name:     "repo-bar",
+					Name:     "google/repo-bar",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -354,7 +354,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -363,7 +363,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 					},
 				},
 				{
-					Name:     "submodule-bar",
+					Name:     "google/submodule-bar",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath("sub/bar"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -465,6 +465,8 @@ func TestNormalizeURL(t *testing.T) {
 		{name: "Empty", url: "", want: ""},
 		{name: "HTTPS standard", url: "https://github.com/google/repo-foo", want: "https://github.com/google/repo-foo"},
 		{name: "HTTPS with .git", url: "https://github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
+		{name: "HTTPS with trailing slash", url: "https://github.com/google/repo-foo/", want: "https://github.com/google/repo-foo"},
+		{name: "HTTPS with .git and trailing slash", url: "https://github.com/google/repo-foo.git/", want: "https://github.com/google/repo-foo"},
 		{name: "HTTP with .git", url: "http://github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
 		{name: "SSH standard", url: "ssh://git@github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
 		{name: "SCP-like SSH", url: "git@github.com:google/repo-foo.git", want: "https://github.com/google/repo-foo"},
@@ -519,14 +521,38 @@ func TestInferRepoName(t *testing.T) {
 		want      string
 	}{
 		{
-			name:      "Standard HTTPS URL",
+			name:      "Standard GitHub HTTPS URL",
 			remoteURL: "https://github.com/google/repo-foo.git",
 			dotGitDir: "/foo/bar/.git",
-			want:      "repo-foo",
+			want:      "google/repo-foo",
 		},
 		{
-			name:      "HTTPS URL without .git",
+			name:      "GitHub HTTPS URL without .git",
 			remoteURL: "https://github.com/google/repo-foo",
+			dotGitDir: "/foo/bar/.git",
+			want:      "google/repo-foo",
+		},
+		{
+			name:      "GitHub SCP SSH URL",
+			remoteURL: "git@github.com:google/repo-foo.git",
+			dotGitDir: "/foo/bar/.git",
+			want:      "google/repo-foo",
+		},
+		{
+			name:      "GitHub Enterprise subdomain URL",
+			remoteURL: "https://enterprise.github.com/my-org/my-repo.git",
+			dotGitDir: "/foo/bar/.git",
+			want:      "my-org/my-repo",
+		},
+		{
+			name:      "GitHub URL without repo segment falls back to base",
+			remoteURL: "https://github.com/only-owner",
+			dotGitDir: "/foo/bar/.git",
+			want:      "only-owner",
+		},
+		{
+			name:      "Non-GitHub HTTPS URL",
+			remoteURL: "https://gitlab.org/google/repo-foo.git",
 			dotGitDir: "/foo/bar/.git",
 			want:      "repo-foo",
 		},
