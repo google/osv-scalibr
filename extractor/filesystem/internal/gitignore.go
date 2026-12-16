@@ -38,6 +38,11 @@ func EmptyGitignore() GitignorePattern {
 // like gitignore.Matcher, they are checked from the last one backwards and the
 // first match decides, without copying them into a new slice.
 func GitignoreMatch(gitignores []GitignorePattern, filePath []string, isDir bool) bool {
+	// The walker names the scan root ".". That token is not a real path
+	// component, and a root pattern such as "*" must not skip the root itself.
+	if len(filePath) == 1 && (filePath[0] == "." || filePath[0] == "") {
+		filePath = nil
+	}
 	for i := len(gitignores) - 1; i >= 0; i-- {
 		patterns := gitignores[i]
 		for j := len(patterns) - 1; j >= 0; j-- {
@@ -64,12 +69,20 @@ func ParseDirForGitignore(fs scalibrfs.FS, dirPath string) (GitignorePattern, er
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
 	ps := []gitignore.Pattern{}
-	pathTokens := strings.Split(dirPath, "/")
+	// The scan root is walked as "." but every other path is relative to it
+	// and has no "." prefix. A domain of ["."] would never match those paths.
+	var pathTokens []string
+	if dirPath != "." && dirPath != "" {
+		pathTokens = strings.Split(dirPath, "/")
+	}
 	for scanner.Scan() {
 		s := scanner.Text()
 		if !strings.HasPrefix(s, "#") && len(strings.TrimSpace(s)) > 0 {
 			ps = append(ps, gitignore.ParsePattern(s, pathTokens))
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
 	}
 	return ps, nil
 }
