@@ -21,6 +21,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -103,6 +104,22 @@ func TestValidateFlags(t *testing.T) {
 			flags: &cli.Flags{
 				Root:   "/",
 				Output: []string{"proto=result.png"},
+			},
+			wantErr: cmpopts.AnyError,
+		}, {
+			desc: "SBOM_timestamp",
+			flags: &cli.Flags{
+				Root:          "/",
+				Output:        []string{"cdx-json=result.cdx.json"},
+				SBOMTimestamp: "1700000000",
+			},
+			wantErr: nil,
+		}, {
+			desc: "SBOM_timestamp_not_in_Unix_seconds",
+			flags: &cli.Flags{
+				Root:          "/",
+				Output:        []string{"cdx-json=result.cdx.json"},
+				SBOMTimestamp: "2023-11-14T22:13:20Z",
 			},
 			wantErr: cmpopts.AnyError,
 		}, {
@@ -1119,5 +1136,53 @@ func TestRemoteImageOptions(t *testing.T) {
 				t.Errorf("RemoteImageOptions() returned %d options, want %d", len(opts), tc.wantLen)
 			}
 		})
+	}
+}
+
+func TestGetCDXConfig_Authors(t *testing.T) {
+	testCases := []struct {
+		desc    string
+		authors string
+		want    []string
+	}{
+		{
+			desc:    "no_authors",
+			authors: "",
+			want:    nil,
+		},
+		{
+			desc:    "one_author",
+			authors: "author",
+			want:    []string{"author"},
+		},
+		{
+			desc:    "multiple_authors",
+			authors: "author1,author2",
+			want:    []string{"author1", "author2"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.desc, func(t *testing.T) {
+			flags := &cli.Flags{CDXAuthors: tc.authors}
+
+			got := flags.GetCDXConfig().Authors
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("%+v.GetCDXConfig().Authors unexpected diff (-want +got):\n%s", flags, diff)
+			}
+		})
+	}
+}
+
+func TestGetSBOMConfigs_Timestamp(t *testing.T) {
+	flags := &cli.Flags{SBOMTimestamp: "1700000000"}
+	want := time.Unix(1700000000, 0)
+
+	if got := flags.GetSPDXConfig().Created; !got.Equal(want) {
+		t.Errorf("%+v.GetSPDXConfig().Created = %v, want %v", flags, got, want)
+	}
+	if got := flags.GetCDXConfig().Timestamp; !got.Equal(want) {
+		t.Errorf("%+v.GetCDXConfig().Timestamp = %v, want %v", flags, got, want)
 	}
 }

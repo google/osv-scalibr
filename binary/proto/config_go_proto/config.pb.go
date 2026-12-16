@@ -198,6 +198,9 @@ type PluginSpecificConfig struct {
 	//	*PluginSpecificConfig_Freebsd
 	//	*PluginSpecificConfig_HaskellCabalProjectFreeze
 	//	*PluginSpecificConfig_HaskellCabalConf
+	//	*PluginSpecificConfig_GoWork
+	//	*PluginSpecificConfig_HaskellStack
+	//	*PluginSpecificConfig_Sbt
 	Config        isPluginSpecificConfig_Config `protobuf_oneof:"config"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -880,6 +883,33 @@ func (x *PluginSpecificConfig) GetHaskellCabalConf() *HaskellCabalConfConfig {
 	return nil
 }
 
+func (x *PluginSpecificConfig) GetGoWork() *GoWorkConfig {
+	if x != nil {
+		if x, ok := x.Config.(*PluginSpecificConfig_GoWork); ok {
+			return x.GoWork
+		}
+	}
+	return nil
+}
+
+func (x *PluginSpecificConfig) GetHaskellStack() *HaskellStackConfig {
+	if x != nil {
+		if x, ok := x.Config.(*PluginSpecificConfig_HaskellStack); ok {
+			return x.HaskellStack
+		}
+	}
+	return nil
+}
+
+func (x *PluginSpecificConfig) GetSbt() *SBT {
+	if x != nil {
+		if x, ok := x.Config.(*PluginSpecificConfig_Sbt); ok {
+			return x.Sbt
+		}
+	}
+	return nil
+}
+
 type isPluginSpecificConfig_Config interface {
 	isPluginSpecificConfig_Config()
 }
@@ -1169,6 +1199,18 @@ type PluginSpecificConfig_HaskellCabalConf struct {
 	HaskellCabalConf *HaskellCabalConfConfig `protobuf:"bytes,87,opt,name=haskell_cabal_conf,json=haskellCabalConf,proto3,oneof"`
 }
 
+type PluginSpecificConfig_GoWork struct {
+	GoWork *GoWorkConfig `protobuf:"bytes,88,opt,name=go_work,json=goWork,proto3,oneof"`
+}
+
+type PluginSpecificConfig_HaskellStack struct {
+	HaskellStack *HaskellStackConfig `protobuf:"bytes,89,opt,name=haskell_stack,json=haskellStack,proto3,oneof"`
+}
+
+type PluginSpecificConfig_Sbt struct {
+	Sbt *SBT `protobuf:"bytes,90,opt,name=sbt,proto3,oneof"`
+}
+
 func (*PluginSpecificConfig_GoBinary) isPluginSpecificConfig_Config() {}
 
 func (*PluginSpecificConfig_Govulncheck) isPluginSpecificConfig_Config() {}
@@ -1311,6 +1353,12 @@ func (*PluginSpecificConfig_HaskellCabalProjectFreeze) isPluginSpecificConfig_Co
 
 func (*PluginSpecificConfig_HaskellCabalConf) isPluginSpecificConfig_Config() {}
 
+func (*PluginSpecificConfig_GoWork) isPluginSpecificConfig_Config() {}
+
+func (*PluginSpecificConfig_HaskellStack) isPluginSpecificConfig_Config() {}
+
+func (*PluginSpecificConfig_Sbt) isPluginSpecificConfig_Config() {}
+
 type BazelAspectConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The Bazel target to evaluate. Defaults to //...
@@ -1369,8 +1417,10 @@ type GoBinaryConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Enables extracting the module version from the Go binary content.
 	VersionFromContent bool `protobuf:"varint,1,opt,name=version_from_content,json=versionFromContent,proto3" json:"version_from_content,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Enables extracting the module dependency relations from the Go binary.
+	ExtractDependencyRelations bool `protobuf:"varint,2,opt,name=extract_dependency_relations,json=extractDependencyRelations,proto3" json:"extract_dependency_relations,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *GoBinaryConfig) Reset() {
@@ -1406,6 +1456,13 @@ func (*GoBinaryConfig) Descriptor() ([]byte, []int) {
 func (x *GoBinaryConfig) GetVersionFromContent() bool {
 	if x != nil {
 		return x.VersionFromContent
+	}
+	return false
+}
+
+func (x *GoBinaryConfig) GetExtractDependencyRelations() bool {
+	if x != nil {
+		return x.ExtractDependencyRelations
 	}
 	return false
 }
@@ -3977,6 +4034,61 @@ func (x *HaskellCabalConfConfig) GetMaxFileSizeBytes() int64 {
 	return 0
 }
 
+type HaskellStackConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The maximum file size the plugin will process.
+	// If set, this overrides the global max_file_size_bytes configuration
+	// for this specific plugin.
+	MaxFileSizeBytes int64  `protobuf:"varint,1,opt,name=max_file_size_bytes,json=maxFileSizeBytes,proto3" json:"max_file_size_bytes,omitempty"`
+	StackRoot        string `protobuf:"bytes,2,opt,name=stack_root,json=stackRoot,proto3" json:"stack_root,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *HaskellStackConfig) Reset() {
+	*x = HaskellStackConfig{}
+	mi := &file_proto_config_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HaskellStackConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HaskellStackConfig) ProtoMessage() {}
+
+func (x *HaskellStackConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_config_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HaskellStackConfig.ProtoReflect.Descriptor instead.
+func (*HaskellStackConfig) Descriptor() ([]byte, []int) {
+	return file_proto_config_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *HaskellStackConfig) GetMaxFileSizeBytes() int64 {
+	if x != nil {
+		return x.MaxFileSizeBytes
+	}
+	return 0
+}
+
+func (x *HaskellStackConfig) GetStackRoot() string {
+	if x != nil {
+		return x.StackRoot
+	}
+	return ""
+}
+
 type JavaArchiveConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The maximum file size the plugin will process.
@@ -4005,7 +4117,7 @@ type JavaArchiveConfig struct {
 
 func (x *JavaArchiveConfig) Reset() {
 	*x = JavaArchiveConfig{}
-	mi := &file_proto_config_proto_msgTypes[56]
+	mi := &file_proto_config_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4017,7 +4129,7 @@ func (x *JavaArchiveConfig) String() string {
 func (*JavaArchiveConfig) ProtoMessage() {}
 
 func (x *JavaArchiveConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[56]
+	mi := &file_proto_config_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4030,7 +4142,7 @@ func (x *JavaArchiveConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JavaArchiveConfig.ProtoReflect.Descriptor instead.
 func (*JavaArchiveConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{56}
+	return file_proto_config_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *JavaArchiveConfig) GetMaxFileSizeBytes() int64 {
@@ -4096,7 +4208,7 @@ type JavascriptPackageJsonConfig struct {
 
 func (x *JavascriptPackageJsonConfig) Reset() {
 	*x = JavascriptPackageJsonConfig{}
-	mi := &file_proto_config_proto_msgTypes[57]
+	mi := &file_proto_config_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4108,7 +4220,7 @@ func (x *JavascriptPackageJsonConfig) String() string {
 func (*JavascriptPackageJsonConfig) ProtoMessage() {}
 
 func (x *JavascriptPackageJsonConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[57]
+	mi := &file_proto_config_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4121,7 +4233,7 @@ func (x *JavascriptPackageJsonConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JavascriptPackageJsonConfig.ProtoReflect.Descriptor instead.
 func (*JavascriptPackageJsonConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{57}
+	return file_proto_config_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *JavascriptPackageJsonConfig) GetMaxFileSizeBytes() int64 {
@@ -4150,7 +4262,7 @@ type JavascriptPackageLockJsonConfig struct {
 
 func (x *JavascriptPackageLockJsonConfig) Reset() {
 	*x = JavascriptPackageLockJsonConfig{}
-	mi := &file_proto_config_proto_msgTypes[58]
+	mi := &file_proto_config_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4162,7 +4274,7 @@ func (x *JavascriptPackageLockJsonConfig) String() string {
 func (*JavascriptPackageLockJsonConfig) ProtoMessage() {}
 
 func (x *JavascriptPackageLockJsonConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[58]
+	mi := &file_proto_config_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4175,7 +4287,7 @@ func (x *JavascriptPackageLockJsonConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JavascriptPackageLockJsonConfig.ProtoReflect.Descriptor instead.
 func (*JavascriptPackageLockJsonConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{58}
+	return file_proto_config_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *JavascriptPackageLockJsonConfig) GetMaxFileSizeBytes() int64 {
@@ -4197,7 +4309,7 @@ type PythonRequirementsConfig struct {
 
 func (x *PythonRequirementsConfig) Reset() {
 	*x = PythonRequirementsConfig{}
-	mi := &file_proto_config_proto_msgTypes[59]
+	mi := &file_proto_config_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4209,7 +4321,7 @@ func (x *PythonRequirementsConfig) String() string {
 func (*PythonRequirementsConfig) ProtoMessage() {}
 
 func (x *PythonRequirementsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[59]
+	mi := &file_proto_config_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4222,7 +4334,7 @@ func (x *PythonRequirementsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PythonRequirementsConfig.ProtoReflect.Descriptor instead.
 func (*PythonRequirementsConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{59}
+	return file_proto_config_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *PythonRequirementsConfig) GetMaxFileSizeBytes() int64 {
@@ -4244,7 +4356,7 @@ type PythonSetupConfig struct {
 
 func (x *PythonSetupConfig) Reset() {
 	*x = PythonSetupConfig{}
-	mi := &file_proto_config_proto_msgTypes[60]
+	mi := &file_proto_config_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4256,7 +4368,7 @@ func (x *PythonSetupConfig) String() string {
 func (*PythonSetupConfig) ProtoMessage() {}
 
 func (x *PythonSetupConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[60]
+	mi := &file_proto_config_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4269,7 +4381,7 @@ func (x *PythonSetupConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PythonSetupConfig.ProtoReflect.Descriptor instead.
 func (*PythonSetupConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{60}
+	return file_proto_config_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PythonSetupConfig) GetMaxFileSizeBytes() int64 {
@@ -4291,7 +4403,7 @@ type PythonCondametaConfig struct {
 
 func (x *PythonCondametaConfig) Reset() {
 	*x = PythonCondametaConfig{}
-	mi := &file_proto_config_proto_msgTypes[61]
+	mi := &file_proto_config_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4303,7 +4415,7 @@ func (x *PythonCondametaConfig) String() string {
 func (*PythonCondametaConfig) ProtoMessage() {}
 
 func (x *PythonCondametaConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[61]
+	mi := &file_proto_config_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4316,7 +4428,7 @@ func (x *PythonCondametaConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PythonCondametaConfig.ProtoReflect.Descriptor instead.
 func (*PythonCondametaConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{61}
+	return file_proto_config_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PythonCondametaConfig) GetMaxFileSizeBytes() int64 {
@@ -4338,7 +4450,7 @@ type PythonWheelEggConfig struct {
 
 func (x *PythonWheelEggConfig) Reset() {
 	*x = PythonWheelEggConfig{}
-	mi := &file_proto_config_proto_msgTypes[62]
+	mi := &file_proto_config_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +4462,7 @@ func (x *PythonWheelEggConfig) String() string {
 func (*PythonWheelEggConfig) ProtoMessage() {}
 
 func (x *PythonWheelEggConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[62]
+	mi := &file_proto_config_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +4475,7 @@ func (x *PythonWheelEggConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PythonWheelEggConfig.ProtoReflect.Descriptor instead.
 func (*PythonWheelEggConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{62}
+	return file_proto_config_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PythonWheelEggConfig) GetMaxFileSizeBytes() int64 {
@@ -4377,13 +4489,18 @@ type GoModConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Excludes indirect dependencies from the extraction.
 	ExcludeIndirect bool `protobuf:"varint,1,opt,name=exclude_indirect,json=excludeIndirect,proto3" json:"exclude_indirect,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Includes the Go standard library (stdlib) version from the go or toolchain
+	// directive as a dependency.
+	// Off by default: the go/toolchain directive is a minimum Go version, not the
+	// build toolchain, so matching it yields stdlib false positives.
+	IncludeStdlib bool `protobuf:"varint,2,opt,name=include_stdlib,json=includeStdlib,proto3" json:"include_stdlib,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GoModConfig) Reset() {
 	*x = GoModConfig{}
-	mi := &file_proto_config_proto_msgTypes[63]
+	mi := &file_proto_config_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4395,7 +4512,7 @@ func (x *GoModConfig) String() string {
 func (*GoModConfig) ProtoMessage() {}
 
 func (x *GoModConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[63]
+	mi := &file_proto_config_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4408,12 +4525,19 @@ func (x *GoModConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoModConfig.ProtoReflect.Descriptor instead.
 func (*GoModConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{63}
+	return file_proto_config_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *GoModConfig) GetExcludeIndirect() bool {
 	if x != nil {
 		return x.ExcludeIndirect
+	}
+	return false
+}
+
+func (x *GoModConfig) GetIncludeStdlib() bool {
+	if x != nil {
+		return x.IncludeStdlib
 	}
 	return false
 }
@@ -4430,7 +4554,7 @@ type WordpressPluginsConfig struct {
 
 func (x *WordpressPluginsConfig) Reset() {
 	*x = WordpressPluginsConfig{}
-	mi := &file_proto_config_proto_msgTypes[64]
+	mi := &file_proto_config_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4442,7 +4566,7 @@ func (x *WordpressPluginsConfig) String() string {
 func (*WordpressPluginsConfig) ProtoMessage() {}
 
 func (x *WordpressPluginsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[64]
+	mi := &file_proto_config_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4455,7 +4579,7 @@ func (x *WordpressPluginsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordpressPluginsConfig.ProtoReflect.Descriptor instead.
 func (*WordpressPluginsConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{64}
+	return file_proto_config_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *WordpressPluginsConfig) GetMaxFileSizeBytes() int64 {
@@ -4479,7 +4603,7 @@ type MariadbConfig struct {
 
 func (x *MariadbConfig) Reset() {
 	*x = MariadbConfig{}
-	mi := &file_proto_config_proto_msgTypes[65]
+	mi := &file_proto_config_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4491,7 +4615,7 @@ func (x *MariadbConfig) String() string {
 func (*MariadbConfig) ProtoMessage() {}
 
 func (x *MariadbConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[65]
+	mi := &file_proto_config_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4504,7 +4628,7 @@ func (x *MariadbConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MariadbConfig.ProtoReflect.Descriptor instead.
 func (*MariadbConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{65}
+	return file_proto_config_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *MariadbConfig) GetMaxFileSizeBytes() int64 {
@@ -4519,6 +4643,53 @@ func (x *MariadbConfig) GetFollowInclude() bool {
 		return *x.FollowInclude
 	}
 	return false
+}
+
+type SBT struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The maximum file size the plugin will process.
+	// If set, this overrides the global max_file_size_bytes configuration
+	// for this specific plugin.
+	MaxFileSizeBytes int64 `protobuf:"varint,1,opt,name=max_file_size_bytes,json=maxFileSizeBytes,proto3" json:"max_file_size_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SBT) Reset() {
+	*x = SBT{}
+	mi := &file_proto_config_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SBT) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SBT) ProtoMessage() {}
+
+func (x *SBT) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_config_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SBT.ProtoReflect.Descriptor instead.
+func (*SBT) Descriptor() ([]byte, []int) {
+	return file_proto_config_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *SBT) GetMaxFileSizeBytes() int64 {
+	if x != nil {
+		return x.MaxFileSizeBytes
+	}
+	return 0
 }
 
 type OSVLocalConfig struct {
@@ -4536,7 +4707,7 @@ type OSVLocalConfig struct {
 
 func (x *OSVLocalConfig) Reset() {
 	*x = OSVLocalConfig{}
-	mi := &file_proto_config_proto_msgTypes[66]
+	mi := &file_proto_config_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4548,7 +4719,7 @@ func (x *OSVLocalConfig) String() string {
 func (*OSVLocalConfig) ProtoMessage() {}
 
 func (x *OSVLocalConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[66]
+	mi := &file_proto_config_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4561,7 +4732,7 @@ func (x *OSVLocalConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSVLocalConfig.ProtoReflect.Descriptor instead.
 func (*OSVLocalConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{66}
+	return file_proto_config_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *OSVLocalConfig) GetDownload() bool {
@@ -4595,7 +4766,7 @@ type OSVDevConfig struct {
 
 func (x *OSVDevConfig) Reset() {
 	*x = OSVDevConfig{}
-	mi := &file_proto_config_proto_msgTypes[67]
+	mi := &file_proto_config_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4607,7 +4778,7 @@ func (x *OSVDevConfig) String() string {
 func (*OSVDevConfig) ProtoMessage() {}
 
 func (x *OSVDevConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[67]
+	mi := &file_proto_config_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4620,7 +4791,7 @@ func (x *OSVDevConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSVDevConfig.ProtoReflect.Descriptor instead.
 func (*OSVDevConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{67}
+	return file_proto_config_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *OSVDevConfig) GetInitialQueryTimeoutSeconds() int64 {
@@ -4644,7 +4815,7 @@ type UbuntuBinaryToSourceConfig struct {
 
 func (x *UbuntuBinaryToSourceConfig) Reset() {
 	*x = UbuntuBinaryToSourceConfig{}
-	mi := &file_proto_config_proto_msgTypes[68]
+	mi := &file_proto_config_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4656,7 +4827,7 @@ func (x *UbuntuBinaryToSourceConfig) String() string {
 func (*UbuntuBinaryToSourceConfig) ProtoMessage() {}
 
 func (x *UbuntuBinaryToSourceConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[68]
+	mi := &file_proto_config_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4669,7 +4840,7 @@ func (x *UbuntuBinaryToSourceConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UbuntuBinaryToSourceConfig.ProtoReflect.Descriptor instead.
 func (*UbuntuBinaryToSourceConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{68}
+	return file_proto_config_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *UbuntuBinaryToSourceConfig) GetBaseUrl() string {
@@ -4698,7 +4869,7 @@ type CodeServerConfig struct {
 
 func (x *CodeServerConfig) Reset() {
 	*x = CodeServerConfig{}
-	mi := &file_proto_config_proto_msgTypes[69]
+	mi := &file_proto_config_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4710,7 +4881,7 @@ func (x *CodeServerConfig) String() string {
 func (*CodeServerConfig) ProtoMessage() {}
 
 func (x *CodeServerConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[69]
+	mi := &file_proto_config_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4723,7 +4894,7 @@ func (x *CodeServerConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CodeServerConfig.ProtoReflect.Descriptor instead.
 func (*CodeServerConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{69}
+	return file_proto_config_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CodeServerConfig) GetRemote() string {
@@ -4754,7 +4925,7 @@ type QCOW2Config struct {
 
 func (x *QCOW2Config) Reset() {
 	*x = QCOW2Config{}
-	mi := &file_proto_config_proto_msgTypes[70]
+	mi := &file_proto_config_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4766,7 +4937,7 @@ func (x *QCOW2Config) String() string {
 func (*QCOW2Config) ProtoMessage() {}
 
 func (x *QCOW2Config) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[70]
+	mi := &file_proto_config_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4779,7 +4950,7 @@ func (x *QCOW2Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QCOW2Config.ProtoReflect.Descriptor instead.
 func (*QCOW2Config) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{70}
+	return file_proto_config_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *QCOW2Config) GetMaxFileSizeBytes() int64 {
@@ -4806,7 +4977,7 @@ type ContainerdRuntimeConfig struct {
 
 func (x *ContainerdRuntimeConfig) Reset() {
 	*x = ContainerdRuntimeConfig{}
-	mi := &file_proto_config_proto_msgTypes[71]
+	mi := &file_proto_config_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4818,7 +4989,7 @@ func (x *ContainerdRuntimeConfig) String() string {
 func (*ContainerdRuntimeConfig) ProtoMessage() {}
 
 func (x *ContainerdRuntimeConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[71]
+	mi := &file_proto_config_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4831,7 +5002,7 @@ func (x *ContainerdRuntimeConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerdRuntimeConfig.ProtoReflect.Descriptor instead.
 func (*ContainerdRuntimeConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{71}
+	return file_proto_config_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ContainerdRuntimeConfig) GetSocketAddr() string {
@@ -4853,7 +5024,7 @@ type FreeBSDConfig struct {
 
 func (x *FreeBSDConfig) Reset() {
 	*x = FreeBSDConfig{}
-	mi := &file_proto_config_proto_msgTypes[72]
+	mi := &file_proto_config_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4865,7 +5036,7 @@ func (x *FreeBSDConfig) String() string {
 func (*FreeBSDConfig) ProtoMessage() {}
 
 func (x *FreeBSDConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_config_proto_msgTypes[72]
+	mi := &file_proto_config_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4878,7 +5049,7 @@ func (x *FreeBSDConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FreeBSDConfig.ProtoReflect.Descriptor instead.
 func (*FreeBSDConfig) Descriptor() ([]byte, []int) {
-	return file_proto_config_proto_rawDescGZIP(), []int{72}
+	return file_proto_config_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *FreeBSDConfig) GetMaxFileSizeBytes() int64 {
@@ -4886,6 +5057,54 @@ func (x *FreeBSDConfig) GetMaxFileSizeBytes() int64 {
 		return x.MaxFileSizeBytes
 	}
 	return 0
+}
+
+type GoWorkConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Includes the Go standard library (stdlib) version from the go or toolchain
+	// directive as a dependency.
+	// Off by default: the go/toolchain directive is a minimum Go version, not the
+	// build toolchain, so matching it yields stdlib false positives.
+	IncludeStdlib bool `protobuf:"varint,1,opt,name=include_stdlib,json=includeStdlib,proto3" json:"include_stdlib,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoWorkConfig) Reset() {
+	*x = GoWorkConfig{}
+	mi := &file_proto_config_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoWorkConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoWorkConfig) ProtoMessage() {}
+
+func (x *GoWorkConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_config_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoWorkConfig.ProtoReflect.Descriptor instead.
+func (*GoWorkConfig) Descriptor() ([]byte, []int) {
+	return file_proto_config_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *GoWorkConfig) GetIncludeStdlib() bool {
+	if x != nil {
+		return x.IncludeStdlib
+	}
+	return false
 }
 
 var File_proto_config_proto protoreflect.FileDescriptor
@@ -4899,7 +5118,7 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x13disable_google_auth\x18\x04 \x01(\bR\x11disableGoogleAuth\x12\x1d\n" +
 	"\n" +
 	"user_agent\x18\x05 \x01(\tR\tuserAgent\x12F\n" +
-	"\x0fplugin_specific\x18\x02 \x03(\v2\x1d.scalibr.PluginSpecificConfigR\x0epluginSpecific\"\x85%\n" +
+	"\x0fplugin_specific\x18\x02 \x03(\v2\x1d.scalibr.PluginSpecificConfigR\x0epluginSpecific\"\x9d&\n" +
 	"\x14PluginSpecificConfig\x126\n" +
 	"\tgo_binary\x18\x01 \x01(\v2\x17.scalibr.GoBinaryConfigH\x00R\bgoBinary\x12>\n" +
 	"\vgovulncheck\x18\x02 \x01(\v2\x1a.scalibr.GovulncheckConfigH\x00R\vgovulncheck\x122\n" +
@@ -4978,15 +5197,19 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x17ubuntu_binary_to_source\x18T \x01(\v2#.scalibr.UbuntuBinaryToSourceConfigH\x00R\x14ubuntuBinaryToSource\x122\n" +
 	"\afreebsd\x18U \x01(\v2\x16.scalibr.FreeBSDConfigH\x00R\afreebsd\x12k\n" +
 	"\x1chaskell_cabal_project_freeze\x18V \x01(\v2(.scalibr.HaskellCabalProjectFreezeConfigH\x00R\x19haskellCabalProjectFreeze\x12O\n" +
-	"\x12haskell_cabal_conf\x18W \x01(\v2\x1f.scalibr.HaskellCabalConfConfigH\x00R\x10haskellCabalConfB\b\n" +
+	"\x12haskell_cabal_conf\x18W \x01(\v2\x1f.scalibr.HaskellCabalConfConfigH\x00R\x10haskellCabalConf\x120\n" +
+	"\ago_work\x18X \x01(\v2\x15.scalibr.GoWorkConfigH\x00R\x06goWork\x12B\n" +
+	"\rhaskell_stack\x18Y \x01(\v2\x1b.scalibr.HaskellStackConfigH\x00R\fhaskellStack\x12 \n" +
+	"\x03sbt\x18Z \x01(\v2\f.scalibr.SBTH\x00R\x03sbtB\b\n" +
 	"\x06configJ\x04\b0\x109J\x04\b;\x10>J\x04\bB\x10DJ\x04\bO\x10Q\"^\n" +
 	"\x11BazelAspectConfig\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\"\n" +
 	"\n" +
 	"keep_going\x18\x02 \x01(\bH\x00R\tkeepGoing\x88\x01\x01B\r\n" +
-	"\v_keep_going\"B\n" +
+	"\v_keep_going\"\x84\x01\n" +
 	"\x0eGoBinaryConfig\x120\n" +
-	"\x14version_from_content\x18\x01 \x01(\bR\x12versionFromContent\"D\n" +
+	"\x14version_from_content\x18\x01 \x01(\bR\x12versionFromContent\x12@\n" +
+	"\x1cextract_dependency_relations\x18\x02 \x01(\bR\x1aextractDependencyRelations\"D\n" +
 	"\x11GovulncheckConfig\x12/\n" +
 	"\x14offline_vuln_db_path\x18\x01 \x01(\tR\x11offlineVulnDbPath\"z\n" +
 	"\rArchiveConfig\x12-\n" +
@@ -5107,7 +5330,11 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x1fHaskellCabalProjectFreezeConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"G\n" +
 	"\x16HaskellCabalConfConfig\x12-\n" +
-	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"\x86\x03\n" +
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"b\n" +
+	"\x12HaskellStackConfig\x12-\n" +
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\x12\x1d\n" +
+	"\n" +
+	"stack_root\x18\x02 \x01(\tR\tstackRoot\"\x86\x03\n" +
 	"\x11JavaArchiveConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\x12\"\n" +
 	"\rmax_zip_depth\x18\x02 \x01(\x05R\vmaxZipDepth\x12(\n" +
@@ -5132,15 +5359,18 @@ const file_proto_config_proto_rawDesc = "" +
 	"\x15PythonCondametaConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"K\n" +
 	"\x14PythonWheelEggConfig\x12-\n" +
-	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytesJ\x04\b\x02\x10\x03\"8\n" +
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytesJ\x04\b\x02\x10\x03\"_\n" +
 	"\vGoModConfig\x12)\n" +
-	"\x10exclude_indirect\x18\x01 \x01(\bR\x0fexcludeIndirect\"G\n" +
+	"\x10exclude_indirect\x18\x01 \x01(\bR\x0fexcludeIndirect\x12%\n" +
+	"\x0einclude_stdlib\x18\x02 \x01(\bR\rincludeStdlib\"G\n" +
 	"\x16WordpressPluginsConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"}\n" +
 	"\rMariadbConfig\x12-\n" +
 	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\x12*\n" +
 	"\x0efollow_include\x18\x02 \x01(\bH\x00R\rfollowInclude\x88\x01\x01B\x11\n" +
-	"\x0f_follow_include\"l\n" +
+	"\x0f_follow_include\"4\n" +
+	"\x03SBT\x12-\n" +
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"l\n" +
 	"\x0eOSVLocalConfig\x12\x1a\n" +
 	"\bdownload\x18\x01 \x01(\bR\bdownload\x12\x1d\n" +
 	"\n" +
@@ -5162,7 +5392,9 @@ const file_proto_config_proto_rawDesc = "" +
 	"\vsocket_addr\x18\x01 \x01(\tR\n" +
 	"socketAddr\">\n" +
 	"\rFreeBSDConfig\x12-\n" +
-	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytesBFB\x06ConfigP\x01Z:github.com/google/osv-scalibr/binary/proto/config_go_protob\x06proto3"
+	"\x13max_file_size_bytes\x18\x01 \x01(\x03R\x10maxFileSizeBytes\"5\n" +
+	"\fGoWorkConfig\x12%\n" +
+	"\x0einclude_stdlib\x18\x01 \x01(\bR\rincludeStdlibBFB\x06ConfigP\x01Z:github.com/google/osv-scalibr/binary/proto/config_go_protob\x06proto3"
 
 var (
 	file_proto_config_proto_rawDescOnce sync.Once
@@ -5176,7 +5408,7 @@ func file_proto_config_proto_rawDescGZIP() []byte {
 	return file_proto_config_proto_rawDescData
 }
 
-var file_proto_config_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
+var file_proto_config_proto_msgTypes = make([]protoimpl.MessageInfo, 76)
 var file_proto_config_proto_goTypes = []any{
 	(*PluginConfig)(nil),                       // 0: scalibr.PluginConfig
 	(*PluginSpecificConfig)(nil),               // 1: scalibr.PluginSpecificConfig
@@ -5234,23 +5466,26 @@ var file_proto_config_proto_goTypes = []any{
 	(*HaskellCabalConfig)(nil),                 // 53: scalibr.HaskellCabalConfig
 	(*HaskellCabalProjectFreezeConfig)(nil),    // 54: scalibr.HaskellCabalProjectFreezeConfig
 	(*HaskellCabalConfConfig)(nil),             // 55: scalibr.HaskellCabalConfConfig
-	(*JavaArchiveConfig)(nil),                  // 56: scalibr.JavaArchiveConfig
-	(*JavascriptPackageJsonConfig)(nil),        // 57: scalibr.JavascriptPackageJsonConfig
-	(*JavascriptPackageLockJsonConfig)(nil),    // 58: scalibr.JavascriptPackageLockJsonConfig
-	(*PythonRequirementsConfig)(nil),           // 59: scalibr.PythonRequirementsConfig
-	(*PythonSetupConfig)(nil),                  // 60: scalibr.PythonSetupConfig
-	(*PythonCondametaConfig)(nil),              // 61: scalibr.PythonCondametaConfig
-	(*PythonWheelEggConfig)(nil),               // 62: scalibr.PythonWheelEggConfig
-	(*GoModConfig)(nil),                        // 63: scalibr.GoModConfig
-	(*WordpressPluginsConfig)(nil),             // 64: scalibr.WordpressPluginsConfig
-	(*MariadbConfig)(nil),                      // 65: scalibr.MariadbConfig
-	(*OSVLocalConfig)(nil),                     // 66: scalibr.OSVLocalConfig
-	(*OSVDevConfig)(nil),                       // 67: scalibr.OSVDevConfig
-	(*UbuntuBinaryToSourceConfig)(nil),         // 68: scalibr.UbuntuBinaryToSourceConfig
-	(*CodeServerConfig)(nil),                   // 69: scalibr.CodeServerConfig
-	(*QCOW2Config)(nil),                        // 70: scalibr.QCOW2Config
-	(*ContainerdRuntimeConfig)(nil),            // 71: scalibr.ContainerdRuntimeConfig
-	(*FreeBSDConfig)(nil),                      // 72: scalibr.FreeBSDConfig
+	(*HaskellStackConfig)(nil),                 // 56: scalibr.HaskellStackConfig
+	(*JavaArchiveConfig)(nil),                  // 57: scalibr.JavaArchiveConfig
+	(*JavascriptPackageJsonConfig)(nil),        // 58: scalibr.JavascriptPackageJsonConfig
+	(*JavascriptPackageLockJsonConfig)(nil),    // 59: scalibr.JavascriptPackageLockJsonConfig
+	(*PythonRequirementsConfig)(nil),           // 60: scalibr.PythonRequirementsConfig
+	(*PythonSetupConfig)(nil),                  // 61: scalibr.PythonSetupConfig
+	(*PythonCondametaConfig)(nil),              // 62: scalibr.PythonCondametaConfig
+	(*PythonWheelEggConfig)(nil),               // 63: scalibr.PythonWheelEggConfig
+	(*GoModConfig)(nil),                        // 64: scalibr.GoModConfig
+	(*WordpressPluginsConfig)(nil),             // 65: scalibr.WordpressPluginsConfig
+	(*MariadbConfig)(nil),                      // 66: scalibr.MariadbConfig
+	(*SBT)(nil),                                // 67: scalibr.SBT
+	(*OSVLocalConfig)(nil),                     // 68: scalibr.OSVLocalConfig
+	(*OSVDevConfig)(nil),                       // 69: scalibr.OSVDevConfig
+	(*UbuntuBinaryToSourceConfig)(nil),         // 70: scalibr.UbuntuBinaryToSourceConfig
+	(*CodeServerConfig)(nil),                   // 71: scalibr.CodeServerConfig
+	(*QCOW2Config)(nil),                        // 72: scalibr.QCOW2Config
+	(*ContainerdRuntimeConfig)(nil),            // 73: scalibr.ContainerdRuntimeConfig
+	(*FreeBSDConfig)(nil),                      // 74: scalibr.FreeBSDConfig
+	(*GoWorkConfig)(nil),                       // 75: scalibr.GoWorkConfig
 }
 var file_proto_config_proto_depIdxs = []int32{
 	1,  // 0: scalibr.PluginConfig.plugin_specific:type_name -> scalibr.PluginSpecificConfig
@@ -5292,44 +5527,47 @@ var file_proto_config_proto_depIdxs = []int32{
 	51, // 36: scalibr.PluginSpecificConfig.elixir_mix_lock:type_name -> scalibr.ElixirMixLockConfig
 	52, // 37: scalibr.PluginSpecificConfig.haskell_stacklock:type_name -> scalibr.HaskellStacklockConfig
 	53, // 38: scalibr.PluginSpecificConfig.haskell_cabal:type_name -> scalibr.HaskellCabalConfig
-	56, // 39: scalibr.PluginSpecificConfig.java_archive:type_name -> scalibr.JavaArchiveConfig
-	57, // 40: scalibr.PluginSpecificConfig.javascript_package_json:type_name -> scalibr.JavascriptPackageJsonConfig
-	58, // 41: scalibr.PluginSpecificConfig.javascript_package_lock_json:type_name -> scalibr.JavascriptPackageLockJsonConfig
-	59, // 42: scalibr.PluginSpecificConfig.python_requirements:type_name -> scalibr.PythonRequirementsConfig
-	60, // 43: scalibr.PluginSpecificConfig.python_setup:type_name -> scalibr.PythonSetupConfig
-	61, // 44: scalibr.PluginSpecificConfig.python_condameta:type_name -> scalibr.PythonCondametaConfig
-	62, // 45: scalibr.PluginSpecificConfig.python_wheel_egg:type_name -> scalibr.PythonWheelEggConfig
-	63, // 46: scalibr.PluginSpecificConfig.go_mod:type_name -> scalibr.GoModConfig
-	64, // 47: scalibr.PluginSpecificConfig.wordpress_plugins:type_name -> scalibr.WordpressPluginsConfig
-	65, // 48: scalibr.PluginSpecificConfig.mariadb:type_name -> scalibr.MariadbConfig
+	57, // 39: scalibr.PluginSpecificConfig.java_archive:type_name -> scalibr.JavaArchiveConfig
+	58, // 40: scalibr.PluginSpecificConfig.javascript_package_json:type_name -> scalibr.JavascriptPackageJsonConfig
+	59, // 41: scalibr.PluginSpecificConfig.javascript_package_lock_json:type_name -> scalibr.JavascriptPackageLockJsonConfig
+	60, // 42: scalibr.PluginSpecificConfig.python_requirements:type_name -> scalibr.PythonRequirementsConfig
+	61, // 43: scalibr.PluginSpecificConfig.python_setup:type_name -> scalibr.PythonSetupConfig
+	62, // 44: scalibr.PluginSpecificConfig.python_condameta:type_name -> scalibr.PythonCondametaConfig
+	63, // 45: scalibr.PluginSpecificConfig.python_wheel_egg:type_name -> scalibr.PythonWheelEggConfig
+	64, // 46: scalibr.PluginSpecificConfig.go_mod:type_name -> scalibr.GoModConfig
+	65, // 47: scalibr.PluginSpecificConfig.wordpress_plugins:type_name -> scalibr.WordpressPluginsConfig
+	66, // 48: scalibr.PluginSpecificConfig.mariadb:type_name -> scalibr.MariadbConfig
 	43, // 49: scalibr.PluginSpecificConfig.dotnet_paket:type_name -> scalibr.DotnetPaketConfig
-	66, // 50: scalibr.PluginSpecificConfig.osvlocal:type_name -> scalibr.OSVLocalConfig
-	69, // 51: scalibr.PluginSpecificConfig.code_server:type_name -> scalibr.CodeServerConfig
+	68, // 50: scalibr.PluginSpecificConfig.osvlocal:type_name -> scalibr.OSVLocalConfig
+	71, // 51: scalibr.PluginSpecificConfig.code_server:type_name -> scalibr.CodeServerConfig
 	6,  // 52: scalibr.PluginSpecificConfig.denojson:type_name -> scalibr.DenoJsonConfig
 	7,  // 53: scalibr.PluginSpecificConfig.denotssource:type_name -> scalibr.DenoTSSourceConfig
-	70, // 54: scalibr.PluginSpecificConfig.qcow2:type_name -> scalibr.QCOW2Config
+	72, // 54: scalibr.PluginSpecificConfig.qcow2:type_name -> scalibr.QCOW2Config
 	12, // 55: scalibr.PluginSpecificConfig.cpan:type_name -> scalibr.PerlCPANConfig
 	16, // 56: scalibr.PluginSpecificConfig.python_requirements_transitive:type_name -> scalibr.PythonRequirementsTransitiveConfig
 	27, // 57: scalibr.PluginSpecificConfig.spack:type_name -> scalibr.SpackConfig
 	35, // 58: scalibr.PluginSpecificConfig.csproj:type_name -> scalibr.CsProjConfig
 	36, // 59: scalibr.PluginSpecificConfig.nuget_cpm:type_name -> scalibr.NugetCPMConfig
-	67, // 60: scalibr.PluginSpecificConfig.osvdev:type_name -> scalibr.OSVDevConfig
+	69, // 60: scalibr.PluginSpecificConfig.osvdev:type_name -> scalibr.OSVDevConfig
 	39, // 61: scalibr.PluginSpecificConfig.hcp_identity:type_name -> scalibr.HCPIdentityConfig
 	38, // 62: scalibr.PluginSpecificConfig.heroku_expiration:type_name -> scalibr.HerokuExpirationConfig
 	37, // 63: scalibr.PluginSpecificConfig.huggingface_meta:type_name -> scalibr.HuggingfaceMetaConfig
-	71, // 64: scalibr.PluginSpecificConfig.containerd_runtime:type_name -> scalibr.ContainerdRuntimeConfig
+	73, // 64: scalibr.PluginSpecificConfig.containerd_runtime:type_name -> scalibr.ContainerdRuntimeConfig
 	44, // 65: scalibr.PluginSpecificConfig.dotnet_project_assets_json:type_name -> scalibr.DotnetProjectAssetsJsonConfig
 	46, // 66: scalibr.PluginSpecificConfig.ruby_gem:type_name -> scalibr.RubyGemConfig
 	47, // 67: scalibr.PluginSpecificConfig.buildzigzon:type_name -> scalibr.ZigBuildZigZonConfig
-	68, // 68: scalibr.PluginSpecificConfig.ubuntu_binary_to_source:type_name -> scalibr.UbuntuBinaryToSourceConfig
-	72, // 69: scalibr.PluginSpecificConfig.freebsd:type_name -> scalibr.FreeBSDConfig
+	70, // 68: scalibr.PluginSpecificConfig.ubuntu_binary_to_source:type_name -> scalibr.UbuntuBinaryToSourceConfig
+	74, // 69: scalibr.PluginSpecificConfig.freebsd:type_name -> scalibr.FreeBSDConfig
 	54, // 70: scalibr.PluginSpecificConfig.haskell_cabal_project_freeze:type_name -> scalibr.HaskellCabalProjectFreezeConfig
 	55, // 71: scalibr.PluginSpecificConfig.haskell_cabal_conf:type_name -> scalibr.HaskellCabalConfConfig
-	72, // [72:72] is the sub-list for method output_type
-	72, // [72:72] is the sub-list for method input_type
-	72, // [72:72] is the sub-list for extension type_name
-	72, // [72:72] is the sub-list for extension extendee
-	0,  // [0:72] is the sub-list for field type_name
+	75, // 72: scalibr.PluginSpecificConfig.go_work:type_name -> scalibr.GoWorkConfig
+	56, // 73: scalibr.PluginSpecificConfig.haskell_stack:type_name -> scalibr.HaskellStackConfig
+	67, // 74: scalibr.PluginSpecificConfig.sbt:type_name -> scalibr.SBT
+	75, // [75:75] is the sub-list for method output_type
+	75, // [75:75] is the sub-list for method input_type
+	75, // [75:75] is the sub-list for extension type_name
+	75, // [75:75] is the sub-list for extension extendee
+	0,  // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_proto_config_proto_init() }
@@ -5409,17 +5647,20 @@ func file_proto_config_proto_init() {
 		(*PluginSpecificConfig_Freebsd)(nil),
 		(*PluginSpecificConfig_HaskellCabalProjectFreeze)(nil),
 		(*PluginSpecificConfig_HaskellCabalConf)(nil),
+		(*PluginSpecificConfig_GoWork)(nil),
+		(*PluginSpecificConfig_HaskellStack)(nil),
+		(*PluginSpecificConfig_Sbt)(nil),
 	}
 	file_proto_config_proto_msgTypes[2].OneofWrappers = []any{}
-	file_proto_config_proto_msgTypes[56].OneofWrappers = []any{}
-	file_proto_config_proto_msgTypes[65].OneofWrappers = []any{}
+	file_proto_config_proto_msgTypes[57].OneofWrappers = []any{}
+	file_proto_config_proto_msgTypes[66].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_config_proto_rawDesc), len(file_proto_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   73,
+			NumMessages:   76,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -293,3 +293,53 @@ func TestCreateSymlinkEscapeFixtureRejectedByOSRoot(t *testing.T) {
 		t.Errorf("root.Open(nested/escape.txt) error = %v, want path escape error", err)
 	}
 }
+
+func TestDirFSAndRealFSScanRoot(t *testing.T) {
+	dir := t.TempDir()
+	mustWriteFile(t, filepath.Join(dir, "file.txt"), "hello")
+
+	fsys := DirFS(t, dir)
+	got, err := fs.ReadFile(fsys, "file.txt")
+	if err != nil {
+		t.Fatalf("fs.ReadFile(DirFS): %v", err)
+	}
+	if string(got) != "hello" {
+		t.Errorf("fs.ReadFile(DirFS) = %q, want %q", got, "hello")
+	}
+
+	root := RealFSScanRoot(t, dir)
+	if root.Path != dir {
+		t.Errorf("RealFSScanRoot().Path = %q, want %q", root.Path, dir)
+	}
+	gotRoot, err := fs.ReadFile(root.FS, "file.txt")
+	if err != nil {
+		t.Fatalf("fs.ReadFile(RealFSScanRoot.FS): %v", err)
+	}
+	if string(gotRoot) != "hello" {
+		t.Errorf("fs.ReadFile(RealFSScanRoot.FS) = %q, want %q", gotRoot, "hello")
+	}
+
+	confinedRoot := ConfinedScanRoot(t, dir)
+	if confinedRoot.Path != dir {
+		t.Errorf("ConfinedScanRoot().Path = %q, want %q", confinedRoot.Path, dir)
+	}
+	gotConfined, err := fs.ReadFile(confinedRoot.FS, "file.txt")
+	if err != nil {
+		t.Fatalf("fs.ReadFile(ConfinedScanRoot.FS): %v", err)
+	}
+	if string(gotConfined) != "hello" {
+		t.Errorf("fs.ReadFile(ConfinedScanRoot.FS) = %q, want %q", gotConfined, "hello")
+	}
+
+	escapeDir, _ := CreateSymlinkEscapeFixture(t, "escape.txt")
+	gotEscape, err := fs.ReadFile(RealFSScanRoot(t, escapeDir).FS, "escape.txt")
+	if err != nil {
+		t.Fatalf("fs.ReadFile(RealFSScanRoot escape.txt): %v", err)
+	}
+	if string(gotEscape) != OutsideFileContent {
+		t.Errorf("fs.ReadFile(RealFSScanRoot escape.txt) = %q, want %q", gotEscape, OutsideFileContent)
+	}
+	if _, err := fs.ReadFile(ConfinedScanRoot(t, escapeDir).FS, "escape.txt"); err == nil {
+		t.Errorf("fs.ReadFile(ConfinedScanRoot escape.txt) succeeded, want symlink escape error")
+	}
+}

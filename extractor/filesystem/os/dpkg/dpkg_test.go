@@ -1319,7 +1319,7 @@ func TestExtract(t *testing.T) {
 				tt.path = "var/lib/dpkg/status"
 			}
 			input := &filesystem.ScanInput{
-				FS: scalibrfs.DirFS(d), Path: tt.path, Reader: r, Root: d, Info: info,
+				FS: fakefs.DirFS(t, d), Path: tt.path, Reader: r, Root: d, Info: info,
 			}
 
 			cfg := tt.cfg
@@ -1385,7 +1385,7 @@ func (l *testLogger) Warnf(format string, args ...any) {
 }
 
 // Infof is the formatted info logging function.
-func (testLogger) Infof(format string, args ...any) {
+func (*testLogger) Infof(format string, args ...any) {
 	golog.Printf(format, args...)
 }
 
@@ -1409,7 +1409,7 @@ func (l *testLogger) Warn(args ...any) {
 }
 
 // Info is the info logging function.
-func (testLogger) Info(args ...any) {
+func (*testLogger) Info(args ...any) {
 	golog.Println(args...)
 }
 
@@ -1615,7 +1615,7 @@ ID_LIKE=debian`
 			}
 
 			input := &filesystem.ScanInput{
-				FS:     scalibrfs.DirFS(d),
+				FS:     fakefs.DirFS(t, d),
 				Path:   tt.scanPath,
 				Reader: r,
 				Root:   d,

@@ -83,6 +83,21 @@ func TestParse_EcosystemWithSuffix(t *testing.T) {
 	}
 }
 
+func TestParse_UnsupportedEcosystem(t *testing.T) {
+	ecosystems := []string{
+		"<unknown>",
+		"Echo:",
+		"Echo:unknown",
+		"Echo:Go",
+	}
+	for _, ecosystem := range ecosystems {
+		_, err := semantic.Parse("1.0.0", ecosystem)
+		if !errors.Is(err, semantic.ErrUnsupportedEcosystem) {
+			t.Errorf("Parse(%q, %q) got error %v, want %v", "1.0.0", ecosystem, err, semantic.ErrUnsupportedEcosystem)
+		}
+	}
+}
+
 func TestParse_InvalidVersions(t *testing.T) {
 	type args struct {
 		versions  []string
@@ -102,7 +117,7 @@ func TestParse_InvalidVersions(t *testing.T) {
 		{
 			name: "invalid_debian_versions",
 			args: args{
-				versions:  []string{"1.2.3-not-a-debian:version!@#$"},
+				versions:  []string{"1.2.3-not-a-debian:version!@#$", "-1:1.0", "+1:1.0"},
 				ecosystem: "Debian",
 			},
 		},
@@ -171,7 +186,7 @@ func TestMustParse_InvalidVersions(t *testing.T) {
 		{
 			name: "invalid_debian_versions",
 			args: args{
-				versions:  []string{"1.2.3-not-a-debian:version!@#$"},
+				versions:  []string{"1.2.3-not-a-debian:version!@#$", "-1:1.0", "+1:1.0"},
 				ecosystem: "Debian",
 			},
 		},
@@ -185,17 +200,19 @@ func TestMustParse_InvalidVersions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			defer func() {
-				if r := recover(); r == nil {
-					t.Errorf("expected panic, got nil")
-				}
-			}()
-
 			for _, version := range tt.args.versions {
-				semantic.MustParse(version, tt.args.ecosystem)
+				t.Run(version, func(t *testing.T) {
+					defer func() {
+						if r := recover(); r == nil {
+							t.Errorf("expected panic, got nil")
+						}
+					}()
 
-				// if we reached here, then we can't have panicked
-				t.Errorf("function did not panic when given invalid version '%s'", version)
+					semantic.MustParse(version, tt.args.ecosystem)
+
+					// if we reached here, then we can't have panicked
+					t.Errorf("function did not panic when given invalid version '%s'", version)
+				})
 			}
 		})
 	}

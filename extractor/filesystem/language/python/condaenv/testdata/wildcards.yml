@@ -1,0 +1,9 @@
+name: wildcards
+dependencies:
+  - numpy=1.26.*
+  - scipy=1.*
+  - pandas=*
+  - matplotlib=3.8.0
+  - pip:
+    - torch==2.0.*
+    - tensorflow==2.10.0

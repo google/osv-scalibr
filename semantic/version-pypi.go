@@ -79,7 +79,7 @@ func parseLetterVersion(letter, number string) (letterAndNumber, error) {
 			letter = "post"
 		}
 
-		num, err := convertToBigInt(number)
+		num, err := convertToUnsignedBigInt(number)
 
 		if err != nil {
 			return letterAndNumber{}, err
@@ -93,7 +93,7 @@ func parseLetterVersion(letter, number string) (letterAndNumber, error) {
 		// the implicit post release syntax (e.g. 1.0-1)
 		letter = "post"
 
-		num, err := convertToBigInt(number)
+		num, err := convertToUnsignedBigInt(number)
 
 		if err != nil {
 			return letterAndNumber{}, err
@@ -185,7 +185,7 @@ func ParsePyPIVersion(str string) (PyPIVersion, error) {
 	version.epoch = big.NewInt(0)
 
 	if epStr := match[pypiVersionFinder.SubexpIndex("epoch")]; epStr != "" {
-		epoch, err := convertToBigInt(epStr)
+		epoch, err := convertToUnsignedBigInt(epStr)
 
 		if err != nil {
 			return PyPIVersion{}, err
@@ -195,7 +195,7 @@ func ParsePyPIVersion(str string) (PyPIVersion, error) {
 	}
 
 	for r := range strings.SplitSeq(match[pypiVersionFinder.SubexpIndex("release")], ".") {
-		release, err := convertToBigInt(r)
+		release, err := convertToUnsignedBigInt(r)
 
 		if err != nil {
 			return PyPIVersion{}, err
@@ -339,8 +339,8 @@ func (pv PyPIVersion) compareLocal(pw PyPIVersion) int {
 	var compare int
 
 	for i := range minVersionLength {
-		ai, aErr := convertToBigInt(pv.local[i])
-		bi, bErr := convertToBigInt(pw.local[i])
+		ai, aErr := convertToUnsignedBigInt(pv.local[i])
+		bi, bErr := convertToUnsignedBigInt(pw.local[i])
 
 		switch {
 		// If a segment consists entirely of ASCII digits then that section should be considered an integer for comparison purposes

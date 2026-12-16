@@ -188,6 +188,7 @@ func TestExtract(t *testing.T) {
 		hashJars          bool
 		path              string
 		contentPath       string
+		manifestContent   string
 		want              []*extractor.Package
 		wantErr           error
 		wantResultMetric  stats.FileExtractedResult
@@ -626,15 +627,246 @@ func TestExtract(t *testing.T) {
 				},
 			}},
 		},
+		{
+			name:            "Known_group_ID_from_filename_when_manifest_has_no_group_ID",
+			description:     "Applies known artifactID-to-groupID mapping when MANIFEST.MF lacks a valid group ID or single-token artifact ID.",
+			path:            filepath.FromSlash("testdata/libthrift-0.12.0.jar"),
+			contentPath:     filepath.FromSlash("testdata/manifest-no-group-id/MANIFEST.MF"),
+			extractFilename: true,
+			want: []*extractor.Package{{
+				Name:     "org.apache.thrift:libthrift",
+				Version:  "0.12.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{
+					ArtifactID: "libthrift",
+					GroupID:    "org.apache.thrift",
+				},
+				Location: extractor.LocationFromPath(filepath.FromSlash("testdata/libthrift-0.12.0.jar")),
+			}},
+		},
+		{
+			name:            "Known_group_ID_from_filename_overrides_manifest_group_ID",
+			description:     "Applies known artifactID-to-groupID mapping from filename when MANIFEST.MF sets a mangled group ID and non-matching artifact ID.",
+			path:            filepath.FromSlash("testdata/derby-10.14.2.0.jar"),
+			contentPath:     filepath.FromSlash("testdata/manifest-symbolicname/MANIFEST.MF"),
+			extractFilename: true,
+			want: []*extractor.Package{{
+				Name:     "org.apache.derby:derby",
+				Version:  "10.14.2.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{
+					ArtifactID: "derby",
+					GroupID:    "org.apache.derby",
+				},
+				Location: extractor.LocationFromPath(filepath.FromSlash("testdata/derby-10.14.2.0.jar")),
+			}},
+		},
+		{
+			name:            "pom_properties_with_placeholder_artifact_falls_back_to_filename",
+			path:            "example-1.2.3.jar",
+			contentPath:     filepath.FromSlash("testdata/pom-placeholder-artifact/pom.properties"),
+			extractFilename: true,
+			want: []*extractor.Package{{
+				Name:     "example:example",
+				Version:  "1.2.3",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "example", GroupID: "example"},
+				Location: extractor.LocationFromPath("example-1.2.3.jar"),
+			}},
+		},
+		{
+			name:            "pom_properties_with_placeholder_version_falls_back_to_filename",
+			path:            "example-lib-2.0.0.jar",
+			contentPath:     filepath.FromSlash("testdata/pom-placeholder-version/pom.properties"),
+			extractFilename: true,
+			want: []*extractor.Package{{
+				Name:     "com.example:example-lib",
+				Version:  "2.0.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "example-lib", GroupID: "com.example"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "example-lib-2.0.0.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("example-lib-2.0.0.jar/pom.properties"))},
+				},
+			}},
+		},
+		{
+			name:              "pom_xml_with_placeholder_version_emits_versionless_when_filename_disabled",
+			path:              "example-lib-2.0.0.jar",
+			contentPath:       filepath.FromSlash("testdata/pom-xml-placeholder-version/pom.xml"),
+			extractFromPomXML: true,
+			want: []*extractor.Package{{
+				Name:     "com.example:example-lib",
+				Version:  "",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{
+					ArtifactID:   "example-lib",
+					GroupID:      "com.example",
+					Dependencies: []maven.Dependency{},
+					Parent:       &maven.ProjectKey{},
+				},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "example-lib-2.0.0.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("example-lib-2.0.0.jar/pom.xml"))},
+				},
+			}},
+		},
+		{
+			name:              "pom_xml_with_placeholder_version_falls_back_to_filename",
+			path:              "example-lib-2.0.0.jar",
+			contentPath:       filepath.FromSlash("testdata/pom-xml-placeholder-version/pom.xml"),
+			extractFromPomXML: true,
+			extractFilename:   true,
+			want: []*extractor.Package{{
+				Name:     "com.example:example-lib",
+				Version:  "2.0.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{
+					ArtifactID:   "example-lib",
+					GroupID:      "com.example",
+					Dependencies: []maven.Dependency{},
+					Parent:       &maven.ProjectKey{},
+				},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "example-lib-2.0.0.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("example-lib-2.0.0.jar/pom.xml"))},
+				},
+			}},
+		},
+		{
+			name:              "pom_xml_with_placeholder_artifact_ignored_when_filename_disabled",
+			path:              "example-1.2.3.jar",
+			contentPath:       filepath.FromSlash("testdata/pom-xml-placeholder-artifact/pom.xml"),
+			extractFromPomXML: true,
+			want:              []*extractor.Package{},
+		},
+		{
+			name:              "pom_xml_with_placeholder_artifact_falls_back_to_filename",
+			path:              "example-1.2.3.jar",
+			contentPath:       filepath.FromSlash("testdata/pom-xml-placeholder-artifact/pom.xml"),
+			extractFromPomXML: true,
+			extractFilename:   true,
+			want: []*extractor.Package{{
+				Name:     "example:example",
+				Version:  "1.2.3",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "example", GroupID: "example"},
+				Location: extractor.LocationFromPath("example-1.2.3.jar"),
+			}},
+		},
+		{
+			name:        "manifest_with_placeholder_version_emits_versionless_when_filename_disabled",
+			path:        "placeholder.jar",
+			contentPath: filepath.FromSlash("testdata/manifest-placeholder/MANIFEST.MF"),
+			want: []*extractor.Package{{
+				Name:     "com.example.foo:foo",
+				Version:  "",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "foo", GroupID: "com.example.foo"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "placeholder.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("placeholder.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
+		{
+			name:            "manifest_with_placeholder_version_combines_with_filename",
+			path:            "foo-2.0.0.jar",
+			contentPath:     filepath.FromSlash("testdata/manifest-placeholder/MANIFEST.MF"),
+			extractFilename: true,
+			want: []*extractor.Package{{
+				Name:     "com.example.foo:foo",
+				Version:  "2.0.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "foo", GroupID: "com.example.foo"},
+				Location: extractor.LocationFromPath("foo-2.0.0.jar"),
+			}},
+		},
+		{
+			name:        "manifest_with_placeholder_headers_falls_back_to_next_valid_headers",
+			path:        "placeholder-fallback.jar",
+			contentPath: filepath.FromSlash("testdata/manifest-placeholder-fallback/MANIFEST.MF"),
+			want: []*extractor.Package{{
+				Name:     "com.example:example-lib",
+				Version:  "1.2.3",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "example-lib", GroupID: "com.example"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "placeholder-fallback.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("placeholder-fallback.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
+		{
+			name: "pom_properties_outside_meta_inf_maven_ignored",
+			path: filepath.FromSlash("testdata/pom_outside_meta_inf.jar"),
+			want: []*extractor.Package{},
+		},
+		{
+			name:              "pom_xml_outside_meta_inf_maven_ignored",
+			path:              filepath.FromSlash("testdata/pom_outside_meta_inf.jar"),
+			extractFromPomXML: true,
+			want:              []*extractor.Package{},
+		},
+		{
+			name: "manifest_rejects_slash_in_group_id",
+			path: "bsh.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Bundle-SymbolicName: n/a\n" +
+				"Implementation-Vendor-Id: http://www.beanshell.org/\n" +
+				"Automatic-Module-Name: org.beanshell\n" +
+				"Bundle-Name: bsh\n" +
+				"Implementation-Version: 2.0.0\n",
+			want: []*extractor.Package{{
+				Name:     "org.beanshell:bsh",
+				Version:  "2.0.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "bsh", GroupID: "org.beanshell"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "bsh.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("bsh.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
+		{
+			name: "manifest_rejects_slash_in_artifact_id",
+			path: "class-entry.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Implementation-Vendor-Id: com.example\n" +
+				"Name: javax/swing/JRadioButton.class\n" +
+				"Implementation-Version: 1.0.0\n",
+			want: []*extractor.Package{},
+		},
+		{
+			name: "manifest_preserves_mixed_case_group_id",
+			path: "bnd.jar",
+			manifestContent: "Manifest-Version: 1.0\n" +
+				"Bundle-SymbolicName: biz.aQute.bnd\n" +
+				"Implementation-Title: bnd\n" +
+				"Bundle-Version: 6.4.0\n",
+			want: []*extractor.Package{{
+				Name:     "biz.aQute.bnd:bnd",
+				Version:  "6.4.0",
+				PURLType: purl.TypeMaven,
+				Metadata: &archivemeta.Metadata{ArtifactID: "bnd", GroupID: "biz.aQute.bnd"},
+				Location: extractor.PackageLocation{
+					Descriptor: &location.Location{File: &location.File{Path: "bnd.jar"}},
+					Related:    []location.Location{location.FromPath(filepath.FromSlash("bnd.jar/MANIFEST.MF"))},
+				},
+			}},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var f *os.File
 			var err error
-			if tt.contentPath != "" {
+			switch {
+			case tt.manifestContent != "":
+				f = mustJarFromBytes(t, "MANIFEST.MF", []byte(tt.manifestContent))
+			case tt.contentPath != "":
 				f = mustJar(t, tt.contentPath)
-			} else {
+			default:
 				f, err = os.Open(tt.path)
 				if err != nil {
 					t.Fatalf("os.Open(%s) unexpected error: %v", tt.path, err)
@@ -738,6 +970,12 @@ func mustJar(t *testing.T, path string) *os.File {
 		t.Fatalf("os.ReadFile(%s) unexpected error: %v", path, err)
 	}
 
+	return mustJarFromBytes(t, filepath.Base(path), content)
+}
+
+func mustJarFromBytes(t *testing.T, name string, content []byte) *os.File {
+	t.Helper()
+
 	jarFile, err := os.CreateTemp(t.TempDir(), "temp-*.jar")
 	if err != nil {
 		t.Fatalf("os.CreateTemp(\"temp-*.jar\") unexpected error: %v", err)
@@ -747,13 +985,13 @@ func mustJar(t *testing.T, path string) *os.File {
 
 	zipWriter := zip.NewWriter(jarFile)
 
-	fileWriter, err := zipWriter.Create(filepath.Base(path))
+	fileWriter, err := zipWriter.Create(name)
 	if err != nil {
-		t.Fatalf("zipWriter.Create(%s) unexpected error: %v", filepath.Base(path), err)
+		t.Fatalf("zipWriter.Create(%s) unexpected error: %v", name, err)
 	}
 	_, err = fileWriter.Write(content)
 	if err != nil {
-		t.Fatalf("fileWriter.Write(%s) unexpected error: %v", filepath.Base(path), err)
+		t.Fatalf("fileWriter.Write(%s) unexpected error: %v", name, err)
 	}
 
 	err = zipWriter.Close()

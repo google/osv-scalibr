@@ -122,6 +122,9 @@ message PluginSpecificConfig {
     FreeBSDConfig freebsd = 85;
     HaskellCabalProjectFreezeConfig haskell_cabal_project_freeze = 86;
     HaskellCabalConfConfig haskell_cabal_conf = 87;
+    GoWorkConfig go_work = 88;
+    HaskellStackConfig haskell_stack = 89;
+    SBT sbt = 90;
   }
 }
 
@@ -135,6 +138,8 @@ message BazelAspectConfig {
 message GoBinaryConfig {
   // Enables extracting the module version from the Go binary content.
   bool version_from_content = 1;
+  // Enables extracting the module dependency relations from the Go binary.
+  bool extract_dependency_relations = 2;
 }
 
 message GovulncheckConfig {
@@ -534,6 +539,14 @@ message HaskellCabalConfConfig {
   int64 max_file_size_bytes = 1;
 }
 
+message HaskellStackConfig {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
+  string stack_root = 2;
+}
+
 message JavaArchiveConfig {
   // The maximum file size the plugin will process.
   // If set, this overrides the global max_file_size_bytes configuration
@@ -606,6 +619,11 @@ message PythonWheelEggConfig {
 message GoModConfig {
   // Excludes indirect dependencies from the extraction.
   bool exclude_indirect = 1;
+  // Includes the Go standard library (stdlib) version from the go or toolchain
+  // directive as a dependency.
+  // Off by default: the go/toolchain directive is a minimum Go version, not the
+  // build toolchain, so matching it yields stdlib false positives.
+  bool include_stdlib = 2;
 }
 
 message WordpressPluginsConfig {
@@ -622,6 +640,12 @@ message MariadbConfig {
   int64 max_file_size_bytes = 1;
   // Tells the extractor to follow the include or not.
   optional bool follow_include = 2;
+}
+message SBT {
+  // The maximum file size the plugin will process.
+  // If set, this overrides the global max_file_size_bytes configuration
+  // for this specific plugin.
+  int64 max_file_size_bytes = 1;
 }
 
 message OSVLocalConfig {
@@ -673,4 +697,12 @@ message FreeBSDConfig {
   // If set, this overrides the global max_file_size_bytes configuration
   // for this specific plugin.
   int64 max_file_size_bytes = 1;
+}
+
+message GoWorkConfig {
+  // Includes the Go standard library (stdlib) version from the go or toolchain
+  // directive as a dependency.
+  // Off by default: the go/toolchain directive is a minimum Go version, not the
+  // build toolchain, so matching it yields stdlib false positives.
+  bool include_stdlib = 1;
 }

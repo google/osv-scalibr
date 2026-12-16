@@ -32,6 +32,8 @@ import (
 	"github.com/google/osv-scalibr/annotator/osduplicate/cos"
 	"github.com/google/osv-scalibr/annotator/osduplicate/dpkg"
 	"github.com/google/osv-scalibr/annotator/osduplicate/rpm"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/javaarchive"
+	"github.com/google/osv-scalibr/annotator/transitivedependency/nodemodules"
 	"github.com/google/osv-scalibr/plugin/config"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
@@ -77,6 +79,12 @@ var Misc = InitMap{
 // FFA (Full Filesystem Accountability) related annotators.
 var FFA = InitMap{unknownbinariesanno.Name: {protoCfg(unknownbinariesanno.New)}}
 
+// TransitiveDependency related annotators.
+var TransitiveDependency = InitMap{
+	javaarchive.Name: {javaarchive.New},
+	nodemodules.Name: {nodemodules.New},
+}
+
 // Default detectors that are recommended to be enabled.
 var Default = InitMap{cachedir.Name: {protoCfg(cachedir.New)}}
 
@@ -86,17 +94,19 @@ var All = concat(
 	VEX,
 	Misc,
 	FFA,
+	TransitiveDependency,
 )
 
 var annotatorNames = concat(All, InitMap{
-	"layerdetails":       vals(LayerDetails),
-	"vex":                vals(VEX),
-	"misc":               vals(Misc),
-	"ffa":                vals(FFA),
-	"annotators/default": vals(Default),
-	"default":            vals(Default),
-	"annotators/all":     vals(All),
-	"all":                vals(All),
+	"layerdetails":         vals(LayerDetails),
+	"vex":                  vals(VEX),
+	"misc":                 vals(Misc),
+	"ffa":                  vals(FFA),
+	"transitivedependency": vals(TransitiveDependency),
+	"annotators/default":   vals(Default),
+	"default":              vals(Default),
+	"annotators/all":       vals(All),
+	"all":                  vals(All),
 })
 
 func concat(initMaps ...InitMap) InitMap {

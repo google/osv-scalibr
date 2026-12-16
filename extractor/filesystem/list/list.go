@@ -32,6 +32,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vdi"
 	"github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vmdk"
 	"github.com/google/osv-scalibr/extractor/filesystem/ffa/unknownbinariesextr"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/clojure/projectclj"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/cpp/conanlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dart/packageconfig"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dart/pubspec"
@@ -46,6 +47,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/projectassetsjson"
 	elixir "github.com/google/osv-scalibr/extractor/filesystem/language/elixir/mixlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/erlang/mixlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/erlang/rebarlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/gleam/gleamtoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gobinary"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gomod"
@@ -53,6 +55,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/vendormodules"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/cabalconf"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/cabalprojectfreeze"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/stack"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/haskell/stacklock"
 	javaarchive "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/java/gradlelockfile"
@@ -68,13 +71,16 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/vsix"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnpnp"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/manifesttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/julia/projecttoml"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/lua/luarocks"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/nim/nimble"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/ocaml/opam"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/perl/cpan"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/php/composerinstalled"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/php/composerlock"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/python/condaenv"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/condameta"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/ipythoninstall"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/pdmlock"
@@ -95,6 +101,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargoauditable"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargolock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/rust/cargotoml"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/scala/sbt"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/packageresolved"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/swift/podfilelock"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/zig/buildzigzon"
@@ -102,6 +109,7 @@ import (
 	browserextensions "github.com/google/osv-scalibr/extractor/filesystem/misc/browser/extensions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/githubactions"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/gitrepo"
+	jenkinsplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/jenkins/plugins"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/netscaler"
 	"github.com/google/osv-scalibr/extractor/filesystem/misc/vscodeextensions"
 	wordpressplugins "github.com/google/osv-scalibr/extractor/filesystem/misc/wordpress/plugins"
@@ -140,6 +148,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/secrets/gitbasicauth/codecommit"
 	"github.com/google/osv-scalibr/extractor/filesystem/secrets/mariadb"
 	"github.com/google/osv-scalibr/extractor/filesystem/secrets/mysqlmylogin"
+	"github.com/google/osv-scalibr/extractor/filesystem/secrets/nugetconfig"
 	"github.com/google/osv-scalibr/extractor/filesystem/secrets/onepasswordconnecttoken"
 	"github.com/google/osv-scalibr/extractor/filesystem/secrets/pgpass"
 	"github.com/google/osv-scalibr/veles"
@@ -147,8 +156,10 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/azurestorageaccountaccesskey"
 	"github.com/google/osv-scalibr/veles/secrets/azuretoken"
 	"github.com/google/osv-scalibr/veles/secrets/circleci"
+	"github.com/google/osv-scalibr/veles/secrets/clojarsdeploytoken"
 	"github.com/google/osv-scalibr/veles/secrets/cratesioapitoken"
 	"github.com/google/osv-scalibr/veles/secrets/cursorapikey"
+	"github.com/google/osv-scalibr/veles/secrets/deepseekapikey"
 	"github.com/google/osv-scalibr/veles/secrets/denopat"
 	"github.com/google/osv-scalibr/veles/secrets/digitaloceanapikey"
 	"github.com/google/osv-scalibr/veles/secrets/discordbottoken"
@@ -168,13 +179,17 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/herokuplatformkey"
 	"github.com/google/osv-scalibr/veles/secrets/http"
 	"github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey"
+	"github.com/google/osv-scalibr/veles/secrets/ibmclouduserkey"
+	"github.com/google/osv-scalibr/veles/secrets/jdbcurlcreds"
 	"github.com/google/osv-scalibr/veles/secrets/jwt"
 	"github.com/google/osv-scalibr/veles/secrets/mistralapikey"
 	"github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken"
+	"github.com/google/osv-scalibr/veles/secrets/nugetapikey"
 	"github.com/google/osv-scalibr/veles/secrets/onepasswordkeys"
 	"github.com/google/osv-scalibr/veles/secrets/openai"
 	"github.com/google/osv-scalibr/veles/secrets/openrouter"
 	"github.com/google/osv-scalibr/veles/secrets/packagist"
+	"github.com/google/osv-scalibr/veles/secrets/paypal"
 	"github.com/google/osv-scalibr/veles/secrets/paystacksecretkey"
 	"github.com/google/osv-scalibr/veles/secrets/perplexityapikey"
 	"github.com/google/osv-scalibr/veles/secrets/postmanapikey"
@@ -182,12 +197,14 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/pypiapitoken"
 	"github.com/google/osv-scalibr/veles/secrets/pyxkeyv1"
 	"github.com/google/osv-scalibr/veles/secrets/pyxkeyv2"
+	"github.com/google/osv-scalibr/veles/secrets/qwenpat"
 	"github.com/google/osv-scalibr/veles/secrets/recaptchakey"
 	"github.com/google/osv-scalibr/veles/secrets/rubygemsapikey"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2access"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2client"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt"
 	"github.com/google/osv-scalibr/veles/secrets/salesforceoauth2refresh"
+	"github.com/google/osv-scalibr/veles/secrets/sap"
 	"github.com/google/osv-scalibr/veles/secrets/sendgrid"
 	"github.com/google/osv-scalibr/veles/secrets/slacktoken"
 	"github.com/google/osv-scalibr/veles/secrets/squareapikey"
@@ -240,6 +257,10 @@ var (
 		gradleversioncatalog.Name:          {protoCfg(gradleversioncatalog.New)},
 		pomxml.Name:                        {protoCfg(pomxml.New)},
 	}
+	// ScalaSource extractors for Java.
+	ScalaSource = InitMap{
+		sbt.Name: {protoCfg(sbt.New)},
+	}
 	// JavaArtifact extractors for Java.
 	JavaArtifact = InitMap{
 		javaarchive.Name: {protoCfg(javaarchive.New)},
@@ -256,6 +277,7 @@ var (
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
+		yarnpnp.Name:      {protoCfg(yarnpnp.New)},
 		packagejson.Name:  {protoCfg(packagejson.New)},
 		denojson.Name:     {protoCfg(denojson.New)},
 		electronasar.Name: {protoCfg(electronasar.New)},
@@ -271,6 +293,7 @@ var (
 		poetrylock.Name:     {protoCfg(poetrylock.New)},
 		pylock.Name:         {protoCfg(pylock.New)},
 		condameta.Name:      {protoCfg(condameta.New)},
+		condaenv.Name:       {protoCfg(condaenv.New)},
 		ipythoninstall.Name: {protoCfg(ipythoninstall.New)},
 		uvlock.Name:         {protoCfg(uvlock.New)},
 		pyprojecttoml.Name:  {protoCfg(pyprojecttoml.New)},
@@ -295,8 +318,13 @@ var (
 		packageconfig.Name: {protoCfg(packageconfig.New)},
 		pubspec.Name:       {protoCfg(pubspec.New)},
 	}
+	// ClojureSource extractors for Clojure.
+	ClojureSource = InitMap{projectclj.Name: {protoCfg(projectclj.New)}}
 	// ErlangSource extractors for Erlang.
-	ErlangSource = InitMap{mixlock.Name: {protoCfg(mixlock.New)}}
+	ErlangSource = InitMap{
+		mixlock.Name:   {protoCfg(mixlock.New)},
+		rebarlock.Name: {protoCfg(rebarlock.New)},
+	}
 	// GleamSource extractors for Gleam.
 	GleamSource = InitMap{gleamtoml.Name: {protoCfg(gleamtoml.New)}}
 	// NimSource extractors for Nim.
@@ -315,6 +343,7 @@ var (
 	// HaskellArtifact extractors for Haskell.
 	HaskellArtifact = InitMap{
 		cabalconf.Name: {protoCfg(cabalconf.New)},
+		stack.Name:     {protoCfg(stack.New)},
 	}
 	// RSource extractors for R source extractors
 	RSource = InitMap{
@@ -372,6 +401,10 @@ var (
 	}
 	// PHPSource extractors for PHP Source extractors.
 	PHPSource = InitMap{composerlock.Name: {protoCfg(composerlock.New)}}
+	// PHPArtifact extractors for PHP.
+	PHPArtifact = InitMap{
+		composerinstalled.Name: {protoCfg(composerinstalled.New)},
+	}
 	// SwiftSource extractors for Swift.
 	SwiftSource = InitMap{
 		packageresolved.Name: {protoCfg(packageresolved.New)},
@@ -432,6 +465,7 @@ var (
 		bitbucket.Name:               {protoCfg(bitbucket.New)},
 		cloudflareapitoken.Name:      {protoCfg(cloudflareapitoken.New)},
 		bitwardenoauth2access.Name:   {protoCfg(bitwardenoauth2access.New)},
+		nugetconfig.Name:             {protoCfg(nugetconfig.New)},
 	}
 
 	// SecretDetectors for Detector interface.
@@ -441,7 +475,9 @@ var (
 		{azurestorageaccountaccesskey.NewDetector(), "secrets/azurestorageaccountaccesskey", 0},
 		{circleci.NewPersonalAccessTokenDetector(), "secrets/circlecipat", 0},
 		{circleci.NewProjectTokenDetector(), "secrets/circleciproject", 0},
+		{clojarsdeploytoken.NewDetector(), "secrets/clojarsdeploytoken", 0},
 		{cursorapikey.NewDetector(), "secrets/cursorapikey", 0},
+		{deepseekapikey.NewDetector(), "secrets/deepseekapikey", 0},
 		{digitaloceanapikey.NewDetector(), "secrets/digitaloceanapikey", 0},
 		{pypiapitoken.NewDetector(), "secrets/pypiapitoken", 0},
 		{cratesioapitoken.NewDetector(), "secrets/cratesioapitoken", 0},
@@ -465,6 +501,7 @@ var (
 		{hcp.NewAccessTokenDetector(), "secrets/hcpaccesstoken", 0},
 		{huggingfaceapikey.NewDetector(), "secrets/huggingfaceapikey", 0},
 		{mistralapikey.NewDetector(), "secrets/mistralapikey", 0},
+		{nugetapikey.NewDetector(), "secrets/nugetapikey", 0},
 		{openai.NewDetector(), "secrets/openai", 0},
 		{openrouter.NewDetector(), "secrets/openrouter", 0},
 		{packagist.NewAPISecretDetector(), "secrets/packagistsecret", 0},
@@ -498,6 +535,7 @@ var (
 		{onepasswordkeys.NewSecretKeyDetector(), "secrets/onepasswordsecretkey", 0},
 		{onepasswordkeys.NewServiceTokenDetector(), "secrets/onepasswordservicetoken", 0},
 		{onepasswordkeys.NewRecoveryTokenDetector(), "secrets/onepasswordrecoverycode", 0},
+		{paypal.NewDetector(), "secrets/paypal", 0},
 		{paystacksecretkey.NewSecretKeyDetector(), "secrets/paystacksecretkey", 0},
 		{gcshmackey.NewDetector(), "secrets/gcshmackey", 0},
 		{vapid.NewDetector(), "secrets/vapidkey", 0},
@@ -512,11 +550,22 @@ var (
 		{herokuplatformkey.NewSecretKeyDetector(), "secrets/herokuplatformkey", 0},
 		{salesforceoauth2jwt.NewDetector(), "secrets/salesforceoauth2jwt", 0},
 		{salesforceoauth2refresh.NewDetector(), "secrets/salesforceoauth2refresh", 0},
+		{ibmclouduserkey.NewDetector(), "secrets/ibmclouduserkey", 0},
+		{jdbcurlcreds.NewDetector(), "secrets/jdbcurlcreds", 0},
 		{discordbottoken.NewDetector(), "secrets/discordbottoken", 0},
 		{http.NewBasicAuthDetector(), "secrets/httpbasicauth", 0},
 		{http.NewBearerDetector(), "secrets/httpbearer", 0},
 		{http.NewCSRFTokenDetector(), "secrets/csrftoken", 0},
 		{http.NewCookieDetector(), "secrets/httpcookie", 0},
+		{qwenpat.NewDetector(), "secrets/qwenpat", 0},
+		{sap.NewSAPAribaOAuth2ClientCredentialsDetector(), "secrets/saparibaoauth2clientcredentials", 0},
+		{sap.NewBTPAccessTokenDetector(), "secrets/btpaccesstoken", 0},
+		{sap.NewBTPXSUAAAccessTokenDetector(), "secrets/btpxsuaaaccesstoken", 0},
+		{sap.NewBTPOAuth2ClientCredentialsDetector(), "secrets/btpoauth2clientcredentials", 0},
+		{sap.NewBTPXSUAAOAuth2ClientCredentialsDetector(), "secrets/btpxsuaaoauth2clientcredentials", 0},
+		{sap.NewSAPSuccessFactorsAccessTokenDetector(), "secrets/sapsuccessfactorsaccesstoken", 0},
+		{sap.NewSAPConcurAccessTokenDetector(), "secrets/sapconcuraccesstoken", 0},
+		{sap.NewSAPConcurRefreshTokenDetector(), "secrets/sapconcurrefreshtoken", 0},
 	})
 
 	SensitiveInformationDetectors = initMapFromVelesPlugins([]velesPlugin{
@@ -540,6 +589,7 @@ var (
 		wordpressplugins.Name:  {protoCfg(wordpressplugins.New)},
 		browserextensions.Name: {protoCfg(browserextensions.New)},
 		netscaler.Name:         {protoCfg(netscaler.New)},
+		jenkinsplugins.Name:    {protoCfg(jenkinsplugins.New)},
 	}
 
 	// MiscSource extractors for miscellaneous purposes.
@@ -574,10 +624,12 @@ var (
 	SourceCode = concat(
 		CppSource,
 		JavaSource,
+		ScalaSource,
 		JavascriptSource,
 		PythonSource,
 		GoSource,
 		DartSource,
+		ClojureSource,
 		ErlangSource,
 		ElixirSource,
 		GleamSource,
@@ -618,6 +670,7 @@ var (
 		JuliaArtifact,
 		RubyArtifact,
 		HaskellArtifact,
+		PHPArtifact,
 		ZigArtifact,
 	)
 
@@ -641,10 +694,12 @@ var (
 		// Languages.
 		"cpp":        vals(CppSource),
 		"java":       vals(concat(JavaSource, JavaArtifact)),
+		"scala":      vals(ScalaSource),
 		"javascript": vals(concat(JavascriptSource, JavascriptArtifact)),
 		"python":     vals(concat(PythonSource, PythonArtifact)),
 		"go":         vals(concat(GoSource, GoArtifact)),
 		"dart":       vals(DartSource),
+		"clojure":    vals(ClojureSource),
 		"erlang":     vals(ErlangSource),
 		"gleam":      vals(GleamSource),
 		"lua":        vals(LuaSource),
@@ -655,7 +710,7 @@ var (
 		"r":          vals(RSource),
 		"ruby":       vals(concat(RubySource, RubyArtifact)),
 		"dotnet":     vals(concat(DotnetSource, DotnetArtifact)),
-		"php":        vals(PHPSource),
+		"php":        vals(concat(PHPSource, PHPArtifact)),
 		"rust":       vals(concat(RustSource, RustArtifact)),
 		"julia":      vals(concat(JuliaSource, JuliaArtifact)),
 		"swift":      vals(SwiftSource),
