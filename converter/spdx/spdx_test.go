@@ -1728,3 +1728,77 @@ func TestToSPDX23_IDsFromIDGenerator(t *testing.T) {
 		t.Errorf("converter.ToSPDX23() document namespace = %q, want %q", got.DocumentNamespace, want)
 	}
 }
+
+func TestToSPDX23_DescendantOfDeduplication(t *testing.T) {
+	commitSHA := "624bf058e5b4d18428784d7735794054845f9c1d"
+	upstream := &extractor.Package{
+		ID:       "upstream-id",
+		Name:     "google/repo-foo",
+		Version:  commitSHA,
+		PURLType: purl.TypeGithub,
+		Plugins:  []string{"misc/gitrepo"},
+		SourceCode: &extractor.SourceCodeIdentifier{
+			Repo:   "https://github.com/google/repo-foo",
+			Commit: commitSHA,
+		},
+	}
+	fork := &extractor.Package{
+		ID:       "fork-id",
+		Name:     "my-repo-foo",
+		Version:  "local-fork",
+		PURLType: purl.TypeGeneric,
+		Plugins:  []string{"misc/some_metadata_scanner"},
+		SourceCode: &extractor.SourceCodeIdentifier{
+			Repo:   "https://github.com/google/repo-foo",
+			Commit: commitSHA,
+		},
+	}
+	wantForkRel := []*v2_3.Relationship{{
+		RefA:         common.DocElementID{ElementRefID: "SPDXRef-Package-my-repo-foo-fork-id"},
+		RefB:         common.DocElementID{ElementRefID: "SPDXRef-Package-repo-foo-upstream-id"},
+		Relationship: "DESCENDANT_OF",
+	}}
+
+	tests := []struct {
+		name             string
+		pkgs             []*extractor.Package
+		wantPackages     int
+		wantDescendantOf []*v2_3.Relationship
+	}{
+		{
+			name:         "upstream_only_skips_self_descendant_of",
+			pkgs:         []*extractor.Package{upstream},
+			wantPackages: 2,
+		},
+		{
+			name:             "upstream_before_fork",
+			pkgs:             []*extractor.Package{upstream, fork},
+			wantPackages:     3,
+			wantDescendantOf: wantForkRel,
+		},
+		{
+			name:             "fork_before_upstream",
+			pkgs:             []*extractor.Package{fork, upstream},
+			wantPackages:     3,
+			wantDescendantOf: wantForkRel,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := converter.ToSPDX23(inventory.Inventory{Packages: tc.pkgs}, spdx.Config{})
+			if len(got.Packages) != tc.wantPackages {
+				t.Fatalf("ToSPDX23() produced %d packages, want %d", len(got.Packages), tc.wantPackages)
+			}
+			var gotDescendantOf []*v2_3.Relationship
+			for _, rel := range got.Relationships {
+				if rel.Relationship == "DESCENDANT_OF" {
+					gotDescendantOf = append(gotDescendantOf, rel)
+				}
+			}
+			if diff := cmp.Diff(tc.wantDescendantOf, gotDescendantOf); diff != "" {
+				t.Errorf("ToSPDX23() DESCENDANT_OF mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
