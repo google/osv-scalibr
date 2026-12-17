@@ -580,6 +580,106 @@ func TestInferRepoName(t *testing.T) {
 	}
 }
 
+func TestResolveRelativeURL(t *testing.T) {
+	tests := []struct {
+		parentURL, subURL, want string
+	}{
+		{"https://github.com/google/repo-foo.git", "../sibling.git", "https://github.com/google/sibling"},
+		{"git@github.com:google/repo-foo.git", "../sibling.git", "https://github.com/google/sibling"},
+		{"https://github.com/google/repo-foo", "../../other-org/other-repo.git", "https://github.com/other-org/other-repo"},
+		{"https://github.com/google/repo-foo", "./child.git", "https://github.com/google/repo-foo/child"},
+		{"https://github.com/google/repo-foo", "../../../escape.git", ""},
+		{"git@github.com:/google/repo-foo.git", "../../../escape.git", ""},
+		{"https://github.com/google/repo-foo", "git@github.com:other/lib.git", "https://github.com/other/lib"},
+	}
+
+	for _, tt := range tests {
+		if got := resolveRelativeURL(tt.parentURL, tt.subURL); got != tt.want {
+			t.Errorf("resolveRelativeURL(%q, %q) = %q, want %q", tt.parentURL, tt.subURL, got, tt.want)
+		}
+	}
+}
+
+func TestExtract_RelativeSubmoduleURLs(t *testing.T) {
+	rootSHA := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	midSHA := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	leafSHA := "cccccccccccccccccccccccccccccccccccccccc"
+
+	tempDir := t.TempDir()
+	mustWrite := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tempDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+			t.Fatalf("MkdirAll(%q): %v", full, err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0644); err != nil {
+			t.Fatalf("WriteFile(%q): %v", full, err)
+		}
+	}
+
+	mustWrite(".git/config", "[remote \"origin\"]\n\turl = https://github.com/google/parent-repo.git\n")
+	mustWrite(".git/HEAD", rootSHA+"\n")
+	mustWrite(".gitmodules", `
+[submodule "mid"]
+	path = deps/mid
+	url = ../../other-org/mid-repo.git
+[submodule "bad"]
+	path = deps/bad
+	url = ../../../unresolvable.git
+`)
+	mustWrite("deps/mid/.git", "gitdir: ../../.git/modules/mid\n")
+	mustWrite(".git/modules/mid/HEAD", midSHA+"\n")
+	mustWrite("deps/mid/.gitmodules", "[submodule \"leaf\"]\n\tpath = vendor/leaf\n\turl = ../leaf-repo.git\n")
+	mustWrite("deps/mid/vendor/leaf/.git", "gitdir: ../../../../.git/modules/mid/modules/leaf\n")
+	mustWrite(".git/modules/mid/modules/leaf/HEAD", leafSHA+"\n")
+	mustWrite("deps/bad/.git", "gitdir: ../../.git/modules/bad\n")
+	mustWrite("deps/bad/.gitmodules", "[submodule \"abs\"]\n\tpath = abs\n\turl = https://github.com/madler/zlib.git\n")
+	mustWrite("deps/bad/abs/.git", "gitdir: ../../../.git/modules/bad/modules/abs\n")
+	mustWrite(".git/modules/bad/modules/abs/HEAD", leafSHA+"\n")
+
+	extr, err := New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	scanInput := extracttest.GenerateScanInputMock(t, extracttest.ScanInputMockConfig{
+		FakeScanRoot: tempDir,
+		Path:         ".git",
+	})
+	defer extracttest.CloseTestScanInput(t, scanInput)
+
+	got, err := extr.Extract(t.Context(), &scanInput)
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+
+	want := []*extractor.Package{
+		{
+			Name: "google/parent-repo", Version: rootSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath(".git"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/google/parent-repo", Commit: rootSHA},
+		},
+		{
+			Name: "other-org/mid-repo", Version: midSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/mid"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/other-org/mid-repo", Commit: midSHA},
+		},
+		{
+			Name: "other-org/leaf-repo", Version: leafSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/mid/vendor/leaf"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/other-org/leaf-repo", Commit: leafSHA},
+		},
+		{
+			Name: "madler/zlib", Version: leafSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/bad/abs"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/madler/zlib", Commit: leafSHA},
+		},
+	}
+
+	if diff := cmp.Diff(want, got.Packages, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+		t.Errorf("Extract() diff (-want +got):\n%s", diff)
+	}
+}
+
 func TestExtract_SymlinkEscapeRejected(t *testing.T) {
 	configContent := []byte("[remote \"origin\"]\n\turl = https://github.com/google/secret-repo.git\n")
 	scanRoot, outsidePath := fakefs.CreateSymlinkEscapeFixture(t, ".git/config")
