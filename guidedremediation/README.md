@@ -1,8 +1,10 @@
 # Guided Remediation
 
-Package `guidedremediation` provides vulnerability fixing through dependency
-updates in manifest and lockfiles. It supports various ecosystems and offers
-both programmatic and interactive modes.
+Package `guidedremediation` provides programmatic vulnerability fixing through
+dependency updates in manifest and lockfiles (`FixVulns`, `Update`) without
+terminal UI dependencies. Interactive terminal UI mode (`FixVulnsInteractive`,
+`VulnDetailsRenderer`) is available in the opt-in `guidedremediation/tui`
+subpackage.
 
 > [!WARNING]
 > Guided remediation can be risky when run on untrusted projects. It may trigger
