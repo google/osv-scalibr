@@ -244,6 +244,21 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
+			name: "go_module_case",
+			path: "testdata/sbom-go.cdx.json",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "example.com/Org/MyModule",
+					Version:  "v1.2.3",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/Org/MyModule@v1.2.3"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go.cdx.json"),
+				},
+			},
+		},
+		{
 			name:    "invalid_sbom.cdx.json",
 			path:    "testdata/invalid_sbom.cdxjson",
 			wantErr: cmpopts.AnyError,
