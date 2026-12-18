@@ -62,8 +62,12 @@ func (*Annotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inv
 
 		attrsByDiffID := map[string][]string{}
 		addAttr := func(sha, tag string) {
-			if !slices.Contains(attrsByDiffID[sha], tag) {
-				attrsByDiffID[sha] = append(attrsByDiffID[sha], "buildpacks/"+tag)
+			if sha == "" {
+				return
+			}
+			fullTag := "buildpacks/" + tag
+			if !slices.Contains(attrsByDiffID[sha], fullTag) {
+				attrsByDiffID[sha] = append(attrsByDiffID[sha], fullTag)
 			}
 		}
 
@@ -78,16 +82,22 @@ func (*Annotator) Annotate(ctx context.Context, _ *annotator.ScanInput, inv *inv
 				addAttr(layer.SHA, fmt.Sprintf("buildpack/%s/%s", pack.Key, name))
 			}
 		}
+		hasBuildpacksLayers := slices.ContainsFunc(cim.LayerMetadata, func(lm *extractor.LayerMetadata) bool {
+			_, ok := attrsByDiffID[lm.DiffID.String()]
+			return ok
+		})
+		if !hasBuildpacksLayers {
+			continue
+		}
 
 		for _, lm := range cim.LayerMetadata {
-			if attrs, ok := attrsByDiffID[lm.DiffID.String()]; ok {
-				slices.Sort(attrs)
-				for _, tag := range attrs {
-					lm.Attributes = append(lm.Attributes, &extractor.LayerAttribute{
-						Plugin: Name,
-						Value:  tag,
-					})
-				}
+			attrs := append([]string{"buildpacks"}, attrsByDiffID[lm.DiffID.String()]...)
+			slices.Sort(attrs)
+			for _, tag := range attrs {
+				lm.Attributes = append(lm.Attributes, &extractor.LayerAttribute{
+					Plugin: Name,
+					Value:  tag,
+				})
 			}
 		}
 	}
