@@ -1,0 +1,90 @@
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      app:
+        specifier: workspace:*
+        version: link:packages/app
+    devDependencies:
+      acorn-jsx:
+        specifier: 5.3.2
+        version: 5.3.2(acorn@7.4.1)
+      chalk:
+        specifier: 4.1.2
+        version: 4.1.2
+      my-scoped:
+        specifier: npm:@scope/pkg@1.0.0
+        version: '@scope/pkg@1.0.0(patch_hash=abcdef123456)(chalk@4.1.2(ansi-styles@4.3.0))'
+      tar-dev:
+        specifier: https://registry.example.com/@org/tar-dev(1).tgz
+        version: https://registry.example.com/@org/tar-dev(1).tgz(acorn@8.11.3)
+
+  packages/app:
+    dependencies:
+      acorn-jsx:
+        specifier: 5.3.2
+        version: 5.3.2(acorn@8.11.3)
+    optionalDependencies:
+      as:
+        specifier: npm:ansi-styles@4.3.0
+        version: ansi-styles@4.3.0
+
+packages:
+
+  '@scope/pkg@1.0.0':
+    resolution: {integrity: sha512-scopepkg}
+
+  acorn-jsx@5.3.2:
+    resolution: {integrity: sha512-acornjsx}
+
+  acorn@7.4.1:
+    resolution: {integrity: sha512-acorn7}
+
+  acorn@8.11.3:
+    resolution: {integrity: sha512-acorn8}
+
+  ansi-styles@4.3.0:
+    resolution: {integrity: sha512-ansistyles}
+
+  chalk@4.1.2:
+    resolution: {integrity: sha512-chalk}
+
+  dev-opt@1.0.0:
+    resolution: {integrity: sha512-devopt}
+
+  tar-dev@https://registry.example.com/@org/tar-dev(1).tgz:
+    resolution: {tarball: https://registry.example.com/@org/tar-dev(1).tgz}
+    version: 1.2.3
+
+snapshots:
+
+  '@scope/pkg@1.0.0(patch_hash=abcdef123456)(chalk@4.1.2(ansi-styles@4.3.0))': {}
+
+  acorn-jsx@5.3.2(acorn@7.4.1):
+    dependencies:
+      acorn: 7.4.1
+
+  acorn-jsx@5.3.2(acorn@8.11.3):
+    dependencies:
+      acorn: 8.11.3
+
+  acorn@7.4.1: {}
+
+  acorn@8.11.3: {}
+
+  ansi-styles@4.3.0: {}
+
+  chalk@4.1.2:
+    dependencies:
+      ansi-styles: 4.3.0
+    optionalDependencies:
+      dev-opt: 1.0.0
+
+  dev-opt@1.0.0:
+    dependencies:
+      chalk: 4.1.2
+    optional: true
+
+  tar-dev@https://registry.example.com/@org/tar-dev(1).tgz(acorn@8.11.3): {}

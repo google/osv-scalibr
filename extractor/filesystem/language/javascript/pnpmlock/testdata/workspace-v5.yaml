@@ -1,0 +1,25 @@
+lockfileVersion: 5.4
+
+importers:
+
+  .:
+    specifiers:
+      ansi-regex: ^5.0.0
+    dependencies:
+      ansi-regex: 5.0.1
+
+  packages/app:
+    specifiers:
+      is-number: ^7.0.0
+    devDependencies:
+      is-number: 7.0.0
+
+packages:
+
+  /ansi-regex/5.0.1:
+    resolution: {integrity: sha512-ansiregex}
+    dev: false
+
+  /is-number/7.0.0:
+    resolution: {integrity: sha512-isnumber}
+    dev: true

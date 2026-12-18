@@ -1000,6 +1000,34 @@ func TestExtractor_Extract(t *testing.T) {
 				},
 			},
 		},
+		{
+			Name: "workspace v5 importers",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/workspace-v5.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "ansi-regex",
+					Version:    "5.0.1",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/workspace-v5.yaml", 19),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "is-number",
+					Version:    "7.0.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/workspace-v5.yaml", 23),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+			},
+		},
 	}
 
 	for _, tt := range tests {
