@@ -88,6 +88,14 @@ func name(pkg *extractor.Package, eco osvecosystem.Parsed) string {
 			return metadata.OriginName
 		}
 	}
+	// Debian packages read from an SBOM only have their PURL. OSV Debian
+	// records are keyed by source package, so use the source name when the
+	// PURL carries it, as the dpkg path above does.
+	if p := pkg.PURL(); p != nil && p.Type == purl.TypeDebian {
+		if source := debianSourceName(p); source != "" {
+			return source
+		}
+	}
 
 	// Go major version suffix patch from PURL subpath
 	if eco.Ecosystem == osvconstants.EcosystemGo && pkg.PURL() != nil && pkg.PURL().Subpath != "" {
@@ -140,6 +148,24 @@ func purlToName(pkgName string, p *purl.PackageURL, eco osvecosystem.Parsed) str
 	}
 
 	return pkgName
+}
+
+// debianSourceName returns the source package name recorded in a Debian PURL.
+// OSV-SCALIBR writes it as the "source" qualifier; Syft writes it as
+// "upstream", optionally followed by "@" and the source version.
+func debianSourceName(p *purl.PackageURL) string {
+	var upstream string
+	for _, q := range p.Qualifiers {
+		switch q.Key {
+		case purl.Source:
+			if q.Value != "" {
+				return q.Value
+			}
+		case "upstream":
+			upstream, _, _ = strings.Cut(q.Value, "@")
+		}
+	}
+	return upstream
 }
 
 func isOSPURLType(purlType string) bool {
