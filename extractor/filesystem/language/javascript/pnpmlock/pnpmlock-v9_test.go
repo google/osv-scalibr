@@ -67,7 +67,7 @@ func TestExtractor_Extract_v9(t *testing.T) {
 					Location:   extractor.LocationFromPathAndLine("testdata/one-package-dev.v9.yaml", 17),
 					SourceCode: &extractor.SourceCodeIdentifier{},
 					Metadata: &osv.DepGroupMetadata{
-						DepGroupVals: []string{},
+						DepGroupVals: []string{"dev"},
 					},
 				},
 			},
@@ -361,7 +361,7 @@ func TestExtractor_Extract_v9(t *testing.T) {
 					Location:   extractor.LocationFromPathAndLine("testdata/mixed-groups.v9.yaml", 29),
 					SourceCode: &extractor.SourceCodeIdentifier{},
 					Metadata: &osv.DepGroupMetadata{
-						DepGroupVals: []string{},
+						DepGroupVals: []string{"dev"},
 					},
 				},
 			},
@@ -400,6 +400,94 @@ func TestExtractor_Extract_v9(t *testing.T) {
 				Path: "testdata/files.v9.yaml",
 			},
 			WantPackages: []*extractor.Package{},
+		},
+		{
+			Name: "dev groups",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/dev-groups.v9.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@scope/pkg",
+					Version:    "1.0.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 36),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+				{
+					Name:       "acorn-jsx",
+					Version:    "5.3.2",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 39),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "acorn",
+					Version:    "7.4.1",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 42),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+				{
+					Name:       "acorn",
+					Version:    "8.11.3",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 45),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "ansi-styles",
+					Version:    "4.3.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 48),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "chalk",
+					Version:    "4.1.2",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 51),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+				{
+					Name:       "dev-opt",
+					Version:    "1.0.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 54),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+				{
+					Name:       "tar-dev",
+					Version:    "1.2.3",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/dev-groups.v9.yaml", 57),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+			},
 		},
 	}
 

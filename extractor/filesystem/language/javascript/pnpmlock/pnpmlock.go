@@ -58,9 +58,26 @@ type pnpmLockPackage struct {
 	Dev        bool                      `yaml:"dev"`
 }
 
+type pnpmImporterDependency struct {
+	Version string `yaml:"version"`
+}
+
+type pnpmImporter struct {
+	Dependencies         map[string]pnpmImporterDependency `yaml:"dependencies"`
+	OptionalDependencies map[string]pnpmImporterDependency `yaml:"optionalDependencies"`
+	DevDependencies      map[string]pnpmImporterDependency `yaml:"devDependencies"`
+}
+
+type pnpmSnapshot struct {
+	Dependencies         map[string]string `yaml:"dependencies"`
+	OptionalDependencies map[string]string `yaml:"optionalDependencies"`
+}
+
 type pnpmLockfile struct {
-	Version  float64                    `yaml:"lockfileVersion"`
-	Packages map[string]pnpmLockPackage `yaml:"packages,omitempty"`
+	Version   float64                    `yaml:"lockfileVersion"`
+	Packages  map[string]pnpmLockPackage `yaml:"packages,omitempty"`
+	Importers map[string]pnpmImporter    `yaml:"importers,omitempty"`
+	Snapshots map[string]pnpmSnapshot    `yaml:"snapshots,omitempty"`
 }
 
 type pnpmLockfileV6 struct {
@@ -68,7 +85,7 @@ type pnpmLockfileV6 struct {
 	Packages map[string]pnpmLockPackage `yaml:"packages,omitempty"`
 }
 
-// UnmarshalYAML is a custom unmarshalling function for handling v6 lockfiles.
+// UnmarshalYAML is a custom unmarshalling function for handling v6+ lockfiles.
 func (l *pnpmLockfile) UnmarshalYAML(unmarshal func(any) error) error {
 	var lockfileV6 pnpmLockfileV6
 
@@ -84,6 +101,20 @@ func (l *pnpmLockfile) UnmarshalYAML(unmarshal func(any) error) error {
 
 	l.Version = parsedVersion
 	l.Packages = lockfileV6.Packages
+
+	// Pre-v6 workspace lockfiles store importer dependency values as plain strings,
+	// so decode importers and snapshots only for v9+.
+	if parsedVersion >= 9.0 {
+		var v9 struct {
+			Importers map[string]pnpmImporter `yaml:"importers"`
+			Snapshots map[string]pnpmSnapshot `yaml:"snapshots"`
+		}
+		if err := unmarshal(&v9); err != nil {
+			return err
+		}
+		l.Importers = v9.Importers
+		l.Snapshots = v9.Snapshots
+	}
 
 	return nil
 }
@@ -183,9 +214,108 @@ func parseNameAtVersion(value string) (name string, version string) {
 	return matches[1], matches[2]
 }
 
+// snapshotKeyFor maps an importer or snapshot (name, ref) edge to its snapshots
+// key, matching pnpm's refToRelative. Returns "" for empty or link: refs.
+func snapshotKeyFor(name, ref string) string {
+	if ref == "" || strings.HasPrefix(ref, "link:") {
+		return ""
+	}
+	// An "@" before ":" or "(" indicates an aliased key, not a URL or peer suffix.
+	if i := strings.IndexAny(ref, "@:("); i != -1 && ref[i] == '@' {
+		return ref
+	}
+	return name + "@" + ref
+}
+
+// removeSnapshotSuffix strips trailing balanced "(...)" peer and patch_hash
+// suffixes, matching pnpm's removeSuffix (preserves internal "(" in URLs/paths).
+func removeSnapshotSuffix(depPath string) string {
+	if !strings.HasSuffix(depPath, ")") {
+		return depPath
+	}
+	depth := 1
+	for i := len(depPath) - 2; i >= 0; i-- {
+		switch depPath[i] {
+		case '(':
+			if depth == 0 {
+				return depPath
+			}
+			depth--
+		case ')':
+			depth++
+		default:
+			if depth == 0 {
+				return depPath[:i+1]
+			}
+		}
+	}
+	return depPath
+}
+
+func appendImporterRoots(dst []string, depMaps ...map[string]pnpmImporterDependency) []string {
+	for _, deps := range depMaps {
+		for name, dep := range deps {
+			if key := snapshotKeyFor(name, dep.Version); key != "" {
+				dst = append(dst, key)
+			}
+		}
+	}
+	return dst
+}
+
+func walkSnapshots(snapshots map[string]pnpmSnapshot, roots []string, visited map[string]bool) map[string]bool {
+	pkgs := make(map[string]bool)
+	stack := slices.Clone(roots)
+	for len(stack) > 0 {
+		key := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if visited[key] {
+			continue
+		}
+		visited[key] = true
+		pkgs[removeSnapshotSuffix(key)] = true
+
+		snap := snapshots[key]
+		for _, deps := range []map[string]string{snap.Dependencies, snap.OptionalDependencies} {
+			for name, ref := range deps {
+				if next := snapshotKeyFor(name, ref); next != "" && !visited[next] {
+					stack = append(stack, next)
+				}
+			}
+		}
+	}
+	return pkgs
+}
+
+func collectDevOnlyPackages(lockfile pnpmLockfile) map[string]bool {
+	var prodRoots, devRoots []string
+	for _, imp := range lockfile.Importers {
+		prodRoots = appendImporterRoots(prodRoots, imp.Dependencies, imp.OptionalDependencies)
+		devRoots = appendImporterRoots(devRoots, imp.DevDependencies)
+	}
+	if len(devRoots) == 0 {
+		return nil
+	}
+
+	// Share visited on full snapshot keys to skip prod subgraphs without
+	// merging distinct peer variants of the same package.
+	visited := make(map[string]bool, len(lockfile.Snapshots))
+	prodPkgs := walkSnapshots(lockfile.Snapshots, prodRoots, visited)
+	devPkgs := walkSnapshots(lockfile.Snapshots, devRoots, visited)
+	for pkg := range prodPkgs {
+		delete(devPkgs, pkg)
+	}
+	return devPkgs
+}
+
 func parsePnpmLock(lockfile pnpmLockfile, packageLineMap map[string]int, path string) ([]*extractor.Package, error) {
 	packages := make([]*extractor.Package, 0, len(lockfile.Packages))
 	errs := []error{}
+
+	var devOnlyPackages map[string]bool
+	if lockfile.Version >= 9.0 {
+		devOnlyPackages = collectDevOnlyPackages(lockfile)
+	}
 
 	for s, pkg := range lockfile.Packages {
 		name, version, err := extractPnpmPackageNameAndVersion(s, lockfile.Version)
@@ -236,7 +366,7 @@ func parsePnpmLock(lockfile pnpmLockfile, packageLineMap map[string]int, path st
 		}
 
 		depGroups := []string{}
-		if pkg.Dev {
+		if (lockfile.Version >= 9.0 && devOnlyPackages[s]) || (lockfile.Version < 9.0 && pkg.Dev) {
 			depGroups = append(depGroups, "dev")
 		}
 
