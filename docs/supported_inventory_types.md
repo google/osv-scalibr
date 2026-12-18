@@ -178,6 +178,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Google Cloud storage HMAC keys              | `secrets/gcshmackey`                      |
 | PayPal REST API credentials                 | `secrets/paypal`                          |
 | Gitlab Feed Token                           | `secrets/gitlab/feedtoken`                |
+| Gitlab OAuth Application Credentials        | `secrets/gitlaboauth`                     |
 | Gitlab PAT                                  | `secrets/gitlabpat`                       |
 | Grok xAI API key                            | `secrets/grokxaiapikey`                   |
 | Grok xAI Management key                     | `secrets/grokxaimanagementkey`            |

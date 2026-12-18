@@ -985,6 +985,7 @@ message SecretData {
     SAPConcurRefreshToken sap_concur_refresh_token = 106;
     DeepSeekAPIKey deepseek_api_key = 107;
     GitlabFeedToken gitlab_feed_token = 109;
+    GitlabOAuthCredentials gitlab_oauth = 110;
   }
 
   message GCPSAK {
@@ -1109,6 +1110,12 @@ message SecretData {
 
   message GitlabPat {
     string pat = 1;
+  }
+
+  message GitlabOAuthCredentials {
+    string client_id = 1;
+    string client_secret = 2;
+    string hostname = 3;
   }
 
   message SlackAppLevelToken {

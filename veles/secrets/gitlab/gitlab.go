@@ -24,3 +24,15 @@ type FeedToken struct {
 	// one was found. It is used to validate tokens of self-managed instances.
 	Hostname string
 }
+
+// OAuthCredentials is a Veles Secret that holds relevant information for
+// GitLab OAuth Application credentials (prefix `gloas-`).
+type OAuthCredentials struct {
+	// ClientID is the OAuth application ID (64 lowercase hex characters).
+	ClientID string
+	// ClientSecret is the OAuth application secret (`gloas-` prefix).
+	ClientSecret string
+	// Hostname is the URL of the GitLab instance found near the credentials.
+	// Empty means gitlab.com.
+	Hostname string
+}

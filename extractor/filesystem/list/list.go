@@ -499,6 +499,7 @@ var (
 		{gcpexpressmode.NewDetector(), "secrets/gcpexpressmode", 0},
 		{gcpsak.NewDetector(), "secrets/gcpsak", 0},
 		{gitlab.NewFeedTokenDetector(), "secrets/gitlab/feedtoken", 0},
+		{gitlab.NewOAuthCredentialsDetector(), "secrets/gitlaboauth", 0},
 		{gitlabpat.NewDetector(), "secrets/gitlabpat", 0},
 		{grokxaiapikey.NewAPIKeyDetector(), "secrets/grokxaiapikey", 0},
 		{grokxaiapikey.NewManagementKeyDetector(), "secrets/grokxaimanagementkey", 0},

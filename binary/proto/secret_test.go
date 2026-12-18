@@ -146,6 +146,30 @@ var (
 			},
 		},
 	}
+	secretGitlabOAuthCredentialsStruct = &inventory.Secret{
+		Secret: gitlab.OAuthCredentials{
+			ClientID:     "test-client-id",
+			ClientSecret: "gloas-test-secret",
+			Hostname:     "https://gitlab.example.com",
+		},
+		Location: location.FromPath("/foo/bar/baz.json"),
+	}
+	secretGitlabOAuthCredentialsProto = &spb.Secret{
+		Secret: &spb.SecretData{
+			Secret: &spb.SecretData_GitlabOauth{
+				GitlabOauth: &spb.SecretData_GitlabOAuthCredentials{
+					ClientId:     "test-client-id",
+					ClientSecret: "gloas-test-secret",
+					Hostname:     "https://gitlab.example.com",
+				},
+			},
+		},
+		Location: &spb.Location{
+			File: &spb.File{
+				Path: "/foo/bar/baz.json",
+			},
+		},
+	}
 	secretGCPOAuth2ClientCredentialsStruct = &inventory.Secret{
 		Secret: gcpoauth2client.Credentials{
 			ID:     "12345678901-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com",
@@ -403,6 +427,11 @@ func TestSecretToProto(t *testing.T) {
 			want: secretGitlabFeedTokenProto,
 		},
 		{
+			desc: "GitLab_OAuth_credentials",
+			s:    secretGitlabOAuthCredentialsStruct,
+			want: secretGitlabOAuthCredentialsProto,
+		},
+		{
 			desc: "HTTP_CSRF",
 			s:    secretHTTPCSRFStruct,
 			want: secretHTTPCSRFProto,
@@ -526,6 +555,11 @@ func TestSecretToStruct(t *testing.T) {
 			desc: "GitLab_feed_token",
 			s:    secretGitlabFeedTokenProto,
 			want: secretGitlabFeedTokenStruct,
+		},
+		{
+			desc: "GitLab_OAuth_credentials",
+			s:    secretGitlabOAuthCredentialsProto,
+			want: secretGitlabOAuthCredentialsStruct,
 		},
 		{
 			desc: "HTTP_CSRF",

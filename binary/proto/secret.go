@@ -217,6 +217,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return githubOAuthTokenToProto(t.Token), nil
 	case gitlab.FeedToken:
 		return gitlabFeedTokenToProto(t), nil
+	case gitlab.OAuthCredentials:
+		return gitlabOAuthCredentialsToProto(t), nil
 	case gitlabpat.GitlabPAT:
 		return gitalbPatKeyToProto(t), nil
 	case velesazuretoken.AzureAccessToken:
@@ -873,6 +875,19 @@ func grokXAIManagementKeyToProto(s velesgrokxaiapikey.GrokXAIManagementKey) *spb
 		},
 	}
 }
+
+func gitlabOAuthCredentialsToProto(s gitlab.OAuthCredentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_GitlabOauth{
+			GitlabOauth: &spb.SecretData_GitlabOAuthCredentials{
+				ClientId:     s.ClientID,
+				ClientSecret: s.ClientSecret,
+				Hostname:     s.Hostname,
+			},
+		},
+	}
+}
+
 func gitalbPatKeyToProto(s gitlabpat.GitlabPAT) *spb.SecretData {
 	return &spb.SecretData{
 		Secret: &spb.SecretData_GitlabPat_{
@@ -1504,6 +1519,8 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return cloudflareAPITokenToStruct(s.GetCloudflareApiToken()), nil
 	case *spb.SecretData_DenoPat_:
 		return denoPATToStruct(s.GetDenoPat()), nil
+	case *spb.SecretData_GitlabOauth:
+		return gitlabOAuthCredentialsToStruct(s.GetGitlabOauth()), nil
 	case *spb.SecretData_GitlabPat_:
 		return gitlabPATToStruct(s.GetGitlabPat()), nil
 	case *spb.SecretData_GitlabFeedToken_:
@@ -1906,6 +1923,14 @@ func denoPATToStruct(kPB *spb.SecretData_DenoPat) veles.Secret {
 		return denopat.DenoUserPAT{Pat: pat}
 	}
 	return denopat.DenoOrgPAT{Pat: pat}
+}
+
+func gitlabOAuthCredentialsToStruct(kPB *spb.SecretData_GitlabOAuthCredentials) gitlab.OAuthCredentials {
+	return gitlab.OAuthCredentials{
+		ClientID:     kPB.GetClientId(),
+		ClientSecret: kPB.GetClientSecret(),
+		Hostname:     kPB.GetHostname(),
+	}
 }
 
 func gitlabPATToStruct(kPB *spb.SecretData_GitlabPat) gitlabpat.GitlabPAT {
