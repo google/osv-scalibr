@@ -205,7 +205,15 @@ func TestExtract(t *testing.T) {
 		{
 			name:    "Invalid jar file",
 			path:    filepath.FromSlash("testdata/invalid_jar.jar"),
-			wantErr: errAny,
+			wantErr: zip.ErrFormat,
+		},
+		{
+			name: "Non-zip lowercase .par file is ignored",
+			path: filepath.FromSlash("testdata/non_zip.par"),
+		},
+		{
+			name: "Non-zip uppercase .PAR file is ignored",
+			path: filepath.FromSlash("testdata/non_zip_upper.PAR"),
 		},
 		{
 			name:        "Jar file with no pom.properties",

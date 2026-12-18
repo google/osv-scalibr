@@ -240,6 +240,10 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 	// Unzip Jar
 	zipReader, err := zip.NewReader(r, l)
 	if err != nil {
+		if errors.Is(err, zip.ErrFormat) && strings.EqualFold(filepath.Ext(input.Path), ".par") {
+			log.Infof("%s ignoring non-zip .par file %q: %v", e.Name(), input.Path, err)
+			return nil, openedBytes, nil
+		}
 		return nil, openedBytes, fmt.Errorf("%s invalid archive: %w", e.Name(), err)
 	}
 
