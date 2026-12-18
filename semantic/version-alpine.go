@@ -153,7 +153,9 @@ func (v AlpineVersion) compareLetters(w AlpineVersion) int {
 
 func (v AlpineVersion) fetchSuffix(n int) alpineSuffix {
 	if len(v.suffixes) <= n {
-		return alpineSuffix{number: big.NewInt(0), weight: 5}
+		// A missing suffix at position n is equivalent to <no suffix>, which
+		// sorts strictly below "_cvs" (see apk-package(5)).
+		return alpineSuffix{number: big.NewInt(0), weight: weightAlpineSuffixString("")}
 	}
 
 	return v.suffixes[n]
