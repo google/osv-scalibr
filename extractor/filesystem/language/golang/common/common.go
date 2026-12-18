@@ -21,6 +21,7 @@ import (
 	"github.com/google/osv-scalibr/extractor"
 	golangmeta "github.com/google/osv-scalibr/extractor/filesystem/language/golang/metadata"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
 const devel = "(devel)"
@@ -30,11 +31,26 @@ func IsRemoteReplacement(path, version string) bool {
 	return path != "" && !modfile.IsDirectoryPath(path) && version != "" && version != devel
 }
 
+// SetVersionMetadata sets or update pkg.Metadata with a *golangmeta.Metadata instance.
+func SetVersionMetadata(pkg *extractor.Package) {
+	isZero := module.IsZeroPseudoVersion("v" + pkg.Version)
+	meta, _ := pkg.Metadata.(*golangmeta.Metadata)
+	if !isZero && (meta == nil || meta.LocalReplacePath == "") {
+		pkg.Metadata = nil
+		return
+	}
+	if meta == nil {
+		meta = &golangmeta.Metadata{}
+		pkg.Metadata = meta
+	}
+	meta.IsZeroPseudoVersion = isZero
+}
+
 // ApplyReplacement mutates pkg in place to apply a Go module replace directive.
 func ApplyReplacement(pkg *extractor.Package, replacePath, replaceVersion string) {
 	switch {
 	case replacePath == "":
-		// No replacement, nothing to do.
+		return // No replacement, nothing to do.
 	case IsRemoteReplacement(replacePath, replaceVersion):
 		pkg.Name = replacePath
 		pkg.Version = strings.TrimPrefix(replaceVersion, "v")
@@ -42,4 +58,5 @@ func ApplyReplacement(pkg *extractor.Package, replacePath, replaceVersion string
 		// Local replacement, store the path as metadata.
 		pkg.Metadata = &golangmeta.Metadata{LocalReplacePath: replacePath}
 	}
+	SetVersionMetadata(pkg)
 }

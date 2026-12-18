@@ -704,6 +704,7 @@ message PythonSetupMetadata {
 
 message GoMetadata {
   string local_replace_path = 1;
+  bool is_zero_pseudo_version = 2;
 }
 
 // Used to report open ports on a system.

@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	gocommon "github.com/google/osv-scalibr/extractor/filesystem/language/golang/common"
 	"github.com/google/osv-scalibr/purl"
 )
 
@@ -61,12 +62,14 @@ func extractFromSum(input *filesystem.ScanInput) (map[pkgKey]*extractor.Package,
 			continue
 		}
 
-		packages[pkgKey{name: name, version: version}] = &extractor.Package{
+		pkg := &extractor.Package{
 			Name:     name,
 			Version:  version,
 			PURLType: purl.TypeGolang,
 			Location: extractor.LocationFromPathAndLine(goSumPath, lineNumber),
 		}
+		gocommon.SetVersionMetadata(pkg)
+		packages[pkgKey{name: name, version: version}] = pkg
 	}
 
 	if err := scanner.Err(); err != nil {

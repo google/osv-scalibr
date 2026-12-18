@@ -148,6 +148,7 @@ func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (i
 				mainPkg.Version = version
 			}
 		}
+		gocommon.SetVersionMetadata(mainPkg)
 		pkg = append(pkg, mainPkg)
 	}
 	if e.extractDependencyRelations {
@@ -215,6 +216,8 @@ func (e *Extractor) extractPackagesFromBuildInfo(binfo *buildinfo.BuildInfo, fil
 		}
 		if dep.Replace != nil {
 			gocommon.ApplyReplacement(pkg, dep.Replace.Path, dep.Replace.Version)
+		} else {
+			gocommon.SetVersionMetadata(pkg)
 		}
 		if pkg.Name == "" {
 			continue

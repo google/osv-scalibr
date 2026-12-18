@@ -22,6 +22,7 @@ import (
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/gowork"
+	golangmeta "github.com/google/osv-scalibr/extractor/filesystem/language/golang/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/purl"
@@ -125,6 +126,13 @@ func TestExtract(t *testing.T) {
 					Version:  "",
 					PURLType: purl.TypeGolang,
 					Location: extractor.LocationFromPathAndLine("testdata/replace.work", 7),
+				},
+				{
+					Name:     "example.com/zero",
+					Version:  "0.0.0-00010101000000-000000000000",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/replace.work.sum", 9),
+					Metadata: &golangmeta.Metadata{IsZeroPseudoVersion: true},
 				},
 			},
 		},

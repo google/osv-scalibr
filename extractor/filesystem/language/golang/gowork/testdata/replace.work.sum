@@ -6,3 +6,4 @@ example.com/any/version v1.1.0 h1:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee=
 example.com/any/version v1.1.0/go.mod h1:fffffffffffffffffffffffffffffffffffffffffff=
 example.com/local/thing v1.0.0 h1:ggggggggggggggggggggggggggggggggggggggggggg=
 example.com/local/thing v1.0.0/go.mod h1:hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh=
+example.com/zero v0.0.0-00010101000000-000000000000 h1:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz=

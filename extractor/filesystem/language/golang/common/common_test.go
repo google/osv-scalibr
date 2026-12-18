@@ -26,6 +26,7 @@ import (
 func TestApplyReplacement(t *testing.T) {
 	tests := []struct {
 		name           string
+		initialVersion string
 		replacePath    string
 		replaceVersion string
 		want           *extractor.Package
@@ -57,14 +58,43 @@ func TestApplyReplacement(t *testing.T) {
 			Version:  "1.0.0",
 			Metadata: &golangmeta.Metadata{LocalReplacePath: "../local/mod"},
 		},
+	}, {
+		name:           "local_replace_preserves_zero_pseudo_version",
+		initialVersion: "0.0.0-00010101000000-000000000000",
+		replacePath:    "./local/mod",
+		want: &extractor.Package{
+			Name:     "example.com/orig",
+			Version:  "0.0.0-00010101000000-000000000000",
+			Metadata: &golangmeta.Metadata{LocalReplacePath: "./local/mod", IsZeroPseudoVersion: true},
+		},
+	}, {
+		name:           "remote_replace_clears_zero_pseudo_version",
+		initialVersion: "0.0.0-00010101000000-000000000000",
+		replacePath:    "example.com/fork",
+		replaceVersion: "v1.2.3",
+		want:           &extractor.Package{Name: "example.com/fork", Version: "1.2.3"},
+	}, {
+		name:           "remote_replace_to_zero_pseudo_version",
+		replacePath:    "example.com/fork",
+		replaceVersion: "v0.0.0-00010101000000-000000000000",
+		want: &extractor.Package{
+			Name:     "example.com/fork",
+			Version:  "0.0.0-00010101000000-000000000000",
+			Metadata: &golangmeta.Metadata{IsZeroPseudoVersion: true},
+		},
 	}}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pkg := &extractor.Package{Name: "example.com/orig", Version: "1.0.0"}
+			ver := tt.initialVersion
+			if ver == "" {
+				ver = "1.0.0"
+			}
+			pkg := &extractor.Package{Name: "example.com/orig", Version: ver}
+			gocommon.SetVersionMetadata(pkg)
 			gocommon.ApplyReplacement(pkg, tt.replacePath, tt.replaceVersion)
 			if diff := cmp.Diff(tt.want, pkg); diff != "" {
-				t.Errorf("ApplyReplacement() unexpected diff (-want +got):\n%s", diff)
+				t.Errorf("ApplyReplacement() diff (-want +got):\n%s", diff)
 			}
 		})
 	}

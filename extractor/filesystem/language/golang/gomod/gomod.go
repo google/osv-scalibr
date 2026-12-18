@@ -141,12 +141,14 @@ func (e Extractor) extractGoMod(input *filesystem.ScanInput) (map[pkgKey]*extrac
 
 		name := require.Mod.Path
 		version := strings.TrimPrefix(require.Mod.Version, "v")
-		packages[pkgKey{name: name, version: version}] = &extractor.Package{
+		pkg := &extractor.Package{
 			Name:     name,
 			Version:  version,
 			PURLType: purl.TypeGolang,
 			Location: extractor.LocationFromPathAndLine(input.Path, require.Syntax.Start.Line),
 		}
+		gocommon.SetVersionMetadata(pkg)
+		packages[pkgKey{name: name, version: version}] = pkg
 	}
 
 	// Apply go.mod replace directives to the identified packages by updating their

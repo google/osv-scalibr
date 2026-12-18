@@ -207,7 +207,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "golang.org/x/net",
 					Version:  "1.2.3",
 					PURLType: purl.TypeGolang,
-					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 7),
+					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 8),
 					Metadata: &golangmeta.Metadata{LocalReplacePath: "./fork/net"},
 				},
 				{
@@ -215,6 +215,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Version:  "1.0.0",
 					PURLType: purl.TypeGolang,
 					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 3),
+				},
+				{
+					Name:     "example.com/zero",
+					Version:  "0.0.0-00010101000000-000000000000",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine("testdata/replace-local.mod", 9),
+					Metadata: &golangmeta.Metadata{LocalReplacePath: "./fork/zero", IsZeroPseudoVersion: true},
 				},
 			},
 		},

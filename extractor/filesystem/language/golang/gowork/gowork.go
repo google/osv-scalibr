@@ -28,6 +28,7 @@ import (
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	gocommon "github.com/google/osv-scalibr/extractor/filesystem/language/golang/common"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
@@ -148,12 +149,14 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 		}
 		k := pkgKey{name: name, version: version}
 		if _, exists := packages[k]; !exists {
-			packages[k] = &extractor.Package{
+			pkg := &extractor.Package{
 				Name:     name,
 				Version:  version,
 				PURLType: purl.TypeGolang,
 				Location: extractor.LocationFromPathAndLine(sumPath, lineNumber),
 			}
+			gocommon.SetVersionMetadata(pkg)
+			packages[k] = pkg
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -193,12 +196,14 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 			if r.New.Version == "" {
 				name = t.name
 			}
-			packages[t] = &extractor.Package{
+			pkg := &extractor.Package{
 				Name:     name,
 				Version:  strings.TrimPrefix(r.New.Version, "v"),
 				PURLType: purl.TypeGolang,
 				Location: extractor.LocationFromPathAndLine(input.Path, r.Syntax.Start.Line),
 			}
+			gocommon.SetVersionMetadata(pkg)
+			packages[t] = pkg
 		}
 	}
 

@@ -5293,10 +5293,11 @@ func (x *PythonSetupMetadata) GetVersionComparator() string {
 }
 
 type GoMetadata struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	LocalReplacePath string                 `protobuf:"bytes,1,opt,name=local_replace_path,json=localReplacePath,proto3" json:"local_replace_path,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	LocalReplacePath    string                 `protobuf:"bytes,1,opt,name=local_replace_path,json=localReplacePath,proto3" json:"local_replace_path,omitempty"`
+	IsZeroPseudoVersion bool                   `protobuf:"varint,2,opt,name=is_zero_pseudo_version,json=isZeroPseudoVersion,proto3" json:"is_zero_pseudo_version,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GoMetadata) Reset() {
@@ -5334,6 +5335,13 @@ func (x *GoMetadata) GetLocalReplacePath() string {
 		return x.LocalReplacePath
 	}
 	return ""
+}
+
+func (x *GoMetadata) GetIsZeroPseudoVersion() bool {
+	if x != nil {
+		return x.IsZeroPseudoVersion
+	}
+	return false
 }
 
 // Used to report open ports on a system.
@@ -15903,10 +15911,11 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x12version_comparator\x18\x02 \x01(\tR\x11versionComparator\x12 \n" +
 	"\vrequirement\x18\x03 \x01(\tR\vrequirement\"D\n" +
 	"\x13PythonSetupMetadata\x12-\n" +
-	"\x12version_comparator\x18\x02 \x01(\tR\x11versionComparator\":\n" +
+	"\x12version_comparator\x18\x02 \x01(\tR\x11versionComparator\"o\n" +
 	"\n" +
 	"GoMetadata\x12,\n" +
-	"\x12local_replace_path\x18\x01 \x01(\tR\x10localReplacePath\"e\n" +
+	"\x12local_replace_path\x18\x01 \x01(\tR\x10localReplacePath\x123\n" +
+	"\x16is_zero_pseudo_version\x18\x02 \x01(\bR\x13isZeroPseudoVersion\"e\n" +
 	"\x10NetportsMetadata\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\rR\x04port\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12!\n" +
