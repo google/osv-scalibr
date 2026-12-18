@@ -119,6 +119,17 @@ type Image struct {
 	BaseImageIndex int
 	labels         map[string]string
 	contentBlob    *os.File
+
+	// hardLinks are typeflag '1' entries seen while layers were unpacked
+	// newest-first. resolveHardLinks attaches their bytes once every layer
+	// is available.
+	hardLinks []hardLink
+	// blobs locates regular-file bytes in contentBlob so a hard link can build
+	// its own reader over the same range.
+	blobs map[*virtualFile]blobSpan
+	// origins records the layer and tar order of a virtual file so a hard link
+	// resolves the target as of that entry, not as of a later overwrite.
+	origins map[*virtualFile]fileOrigin
 }
 
 // FS returns the filesystem of the top-most chainlayer of the image. All available files should
@@ -436,6 +447,11 @@ func FromV1Image(v1Image v1.Image, config *Config) (*Image, error) {
 		}
 	}
 
+	// Hard link targets in older layers do not exist until those layers are
+	// unpacked. Layers are read newest-first, so resolve links only after the
+	// full walk. See hardlink.go.
+	outputImage.resolveHardLinks()
+
 	return outputImage, nil
 }
 
@@ -569,6 +585,9 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 	}
 
 	currentChainLayer := chainLayersToFill[0]
+	// Monotonic position of entries we attempt to apply in this layer. Hard
+	// link resolution uses it so a link sees only entries that precede it.
+	entrySeq := 0
 
 	for {
 		header, err := tarReader.Next()
@@ -633,14 +652,28 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 			virtualPath = "/" + path.Join(dirname, basename)
 		}
 
+		entrySeq++
+
 		var newVirtualFile *virtualFile
 		switch header.Typeflag {
 		case tar.TypeDir:
 			newVirtualFile = img.handleDir(virtualPath, header, isWhiteout)
 		case tar.TypeReg:
 			newVirtualFile, err = img.handleFile(virtualPath, tarReader, header, isWhiteout)
-		case tar.TypeSymlink, tar.TypeLink:
+		case tar.TypeSymlink:
 			newVirtualFile, err = img.handleSymlink(virtualPath, header, isWhiteout)
+		case tar.TypeLink:
+			// Typeflag '1' is another name for an existing file's bytes, not a
+			// symlink. Extractors skip non-regular files, so the content has to
+			// be readable at virtualPath. The target may be in an older layer
+			// that is not unpacked yet; prepareHardLink records the link and
+			// resolveHardLinks fills it in later.
+			var linkErr error
+			newVirtualFile, linkErr = img.prepareHardLink(virtualPath, header, isWhiteout, currentChainLayer.index, entrySeq)
+			if linkErr != nil {
+				log.Warnf("skipping hard link %s: %v", virtualPath, linkErr)
+				continue
+			}
 		default:
 			log.Warnf("unsupported file type: %v, path: %s", header.Typeflag, header.Name)
 			continue
@@ -655,6 +688,10 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 			}
 			return fmt.Errorf("failed to handle tar entry with path %s: %w", virtualPath, err)
 		}
+
+		// Record the introducing layer and tar position before inserting so hard
+		// link resolution can ignore entries that appear later in this layer.
+		img.noteOrigin(newVirtualFile, currentChainLayer.index, entrySeq)
 
 		layer := currentChainLayer.latestLayer.(*Layer)
 
@@ -775,14 +812,18 @@ func (img *Image) handleFile(virtualPath string, tarReader *tar.Reader, header *
 	img.size += numBytes
 	fileInfo := header.FileInfo()
 
-	return &virtualFile{
+	vf := &virtualFile{
 		virtualPath: virtualPath,
 		isWhiteout:  isWhiteout,
 		mode:        fileInfo.Mode(),
 		modTime:     fileInfo.ModTime(),
 		size:        numBytes,
 		reader:      io.NewSectionReader(img.contentBlob, offset, numBytes),
-	}, nil
+	}
+	// Remember the range so a later hard link can open the same bytes with its
+	// own reader. Sharing one SectionReader would share the read cursor.
+	img.trackBlob(vf, offset, numBytes)
+	return vf, nil
 }
 
 func (img *Image) truncateContentBlob(offset int64) error {
