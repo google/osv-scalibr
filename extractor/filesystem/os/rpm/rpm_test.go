@@ -45,12 +45,13 @@ import (
 
 func TestFileRequired(t *testing.T) {
 	tests := []struct {
-		name             string
-		path             string
-		fileSizeBytes    int64
-		maxFileSizeBytes int64
-		wantRequired     bool
-		wantResultMetric stats.FileRequiredResult
+		name               string
+		path               string
+		fileSizeBytes      int64
+		maxFileSizeBytes   int64
+		includeNestedRoots bool
+		wantRequired       bool
+		wantResultMetric   stats.FileRequiredResult
 	}{
 		// BDB
 		{path: "usr/lib/sysimage/rpm/Packages", wantRequired: true},
@@ -75,6 +76,12 @@ func TestFileRequired(t *testing.T) {
 		{path: "/rpm/Packages", wantRequired: false},
 		{path: "/foo/var/lib/rpm/rpmdb.sqlite", wantRequired: false},
 		{path: "/foo/var/lib/rpm/Packages", wantRequired: false},
+		// Nested roots
+		{path: "chroot/var/lib/rpm/Packages", includeNestedRoots: true, wantRequired: true},
+		{path: "chroot/usr/lib/sysimage/rpm/rpmdb.sqlite", includeNestedRoots: true, wantRequired: true},
+		{path: "chroot/usr/share/rpm/Packages.db", includeNestedRoots: true, wantRequired: true},
+		{path: "chroot/myvar/lib/rpm/rpmdb.sqlite", includeNestedRoots: true, wantRequired: false},
+		{path: "chroot/var/lib/rpm/rpmdb.sqlite-wal", includeNestedRoots: true, wantRequired: false},
 		// File size limits
 		{
 			name:             "Packages file required if file size < max file size",
@@ -118,7 +125,12 @@ func TestFileRequired(t *testing.T) {
 
 		t.Run(desc, func(t *testing.T) {
 			collector := testcollector.New()
-			e, err := rpm.New(&cpb.PluginConfig{MaxFileSizeBytes: tt.maxFileSizeBytes})
+			e, err := rpm.New(&cpb.PluginConfig{
+				MaxFileSizeBytes: tt.maxFileSizeBytes,
+				PluginSpecific: []*cpb.PluginSpecificConfig{
+					{Config: &cpb.PluginSpecificConfig_Rpm{Rpm: &cpb.RpmConfig{IncludeNestedRoots: tt.includeNestedRoots}}},
+				},
+			})
 			if err != nil {
 				t.Fatalf("rpm.New: %v", err)
 			}
@@ -572,6 +584,55 @@ func TestExtract(t *testing.T) {
 			gotFileSizeMetric := collector.FileExtractedFileSize(filepath.Base(tmpPath))
 			if gotFileSizeMetric != wantFileSize {
 				t.Errorf("Extract(%s) recorded file size %v, want file size %v", tmpPath, gotFileSizeMetric, wantFileSize)
+			}
+		})
+	}
+}
+
+func TestExtractChroot(t *testing.T) {
+	const scanPath = "chroot/var/lib/rpm/rpmdb.sqlite"
+	for _, tt := range []struct {
+		name, chrootOSRelease, wantOSID, wantVersion string
+	}{
+		{"uses_chroot_os_release", "ID=rocky\nVERSION_ID=9.2\n", "rocky", "9.2"},
+		{"falls_back_to_outer_os_release", "", "fedora", "38"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := t.TempDir()
+			createOsRelease(t, d, fedora38)
+			if tt.chrootOSRelease != "" {
+				createOsRelease(t, filepath.Join(d, "chroot"), tt.chrootOSRelease)
+			}
+			r, err := os.Open("testdata/rpmdb.sqlite")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			info, err := r.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := rpm.New(&cpb.PluginConfig{
+				PluginSpecific: []*cpb.PluginSpecificConfig{
+					{Config: &cpb.PluginSpecificConfig_Rpm{Rpm: &cpb.RpmConfig{IncludeNestedRoots: true}}},
+				},
+			})
+			if err != nil {
+				t.Fatalf("rpm.New: %v", err)
+			}
+			got, err := e.Extract(t.Context(), &filesystem.ScanInput{
+				FS: fakefs.DirFS(t, d), Path: scanPath, Reader: r, Root: d, Info: info,
+			})
+			if err != nil || len(got.Packages) == 0 {
+				t.Fatalf("Extract(%s) found %d packages, err: %v", scanPath, len(got.Packages), err)
+			}
+			pkg := got.Packages[0]
+			m := pkg.Metadata.(*rpmmeta.Metadata)
+			if m.OSID != tt.wantOSID || m.OSVersionID != tt.wantVersion {
+				t.Errorf("Extract(%s) got distro %s %s, want %s %s", scanPath, m.OSID, m.OSVersionID, tt.wantOSID, tt.wantVersion)
+			}
+			if diff := cmp.Diff(extractor.LocationFromPath(scanPath), pkg.Location); diff != "" {
+				t.Errorf("Extract(%s) location mismatch (-want +got):\n%s", scanPath, diff)
 			}
 		})
 	}
