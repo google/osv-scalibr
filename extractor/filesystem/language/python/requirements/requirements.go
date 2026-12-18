@@ -25,6 +25,7 @@ import (
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	pyinternal "github.com/google/osv-scalibr/extractor/filesystem/language/python/internal"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
@@ -47,16 +48,7 @@ const (
 var (
 	// Regex matching comments in requirements files.
 	// https://github.com/pypa/pip/blob/72a32e/src/pip/_internal/req/req_file.py#L492
-	reComment = regexp.MustCompile(`(^|\s+)#.*$`)
-	// We currently don't handle the following constraints.
-	// * Version wildcards (*)
-	// * Less than (<)
-	// * Not equal to (!=)
-	// * Multiple constraints (,)
-	reUnsupportedConstraints = regexp.MustCompile(`\*|<[^=]|,|!=`)
-	// Regex to match valid package name (?i for case-insensitivity)
-	// https://packaging.python.org/en/latest/specifications/name-normalization/
-	reValidPkg                      = regexp.MustCompile(`(?i)^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$`)
+	reComment                       = regexp.MustCompile(`(^|\s+)#.*$`)
 	reEnvVar                        = regexp.MustCompile(`(?P<var>\$\{(?P<name>[A-Z0-9_]+)\})`)
 	reExtras                        = regexp.MustCompile(`\[[^\[\]]*\]`)
 	reTextAfterFirstOptionInclusive = regexp.MustCompile(`(?:\s+|^)(?:--hash|--global-option|--config-settings|-C).*`)
@@ -249,7 +241,7 @@ func extractFromPath(reader io.Reader, path string) ([]*extractor.Package, pathQ
 			// Version should be non-empty if there is comparator
 			continue
 		}
-		if !isValidPackage(name) {
+		if !pyinternal.IsValidName(name) {
 			// TODO(b/286213823): Implement Metric
 			continue
 		}
@@ -312,7 +304,7 @@ func (e Extractor) exportStats(input *filesystem.ScanInput, err error) {
 }
 
 func nameFromRequirement(s string) string {
-	for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", "<"} {
+	for _, sep := range []string{"===", "==", ">=", "<=", "~=", "!=", "<", ">"} {
 		s, _, _ = strings.Cut(s, sep)
 	}
 	return strings.TrimSpace(s)
@@ -320,7 +312,7 @@ func nameFromRequirement(s string) string {
 
 func getLowestVersion(s string) (name, version, comparator string) {
 	// TODO(b/286213823): Implement metric
-	if reUnsupportedConstraints.FindString(s) != "" {
+	if pyinternal.HasUnsupportedConstraint(s) {
 		// Return the name so the package will be in the list for dependency resolution.
 		return nameFromRequirement(s), "", ""
 	}
@@ -372,10 +364,6 @@ func removeComments(s string) string {
 
 func ignorePythonSpecifier(s string) string {
 	return strings.SplitN(s, ";", 2)[0]
-}
-
-func isValidPackage(s string) bool {
-	return reValidPkg.MatchString(s)
 }
 
 func removeExtras(s string) string {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	metadata "github.com/google/osv-scalibr/extractor/filesystem/language/python/requirements"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
 
 	pb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
@@ -29,11 +30,13 @@ var (
 		HashCheckingModeValues: []string{"hash-checking-mode-value"},
 		VersionComparator:      "version-comparator",
 		Requirement:            "requirement",
+		DepGroupVals:           []string{"dev"},
 	}
 	metadataProto1 = &pb.PythonRequirementsMetadata{
 		HashCheckingModeValues: []string{"hash-checking-mode-value"},
 		VersionComparator:      "version-comparator",
 		Requirement:            "requirement",
+		DepGroupVals:           []string{"dev"},
 	}
 )
 
@@ -60,10 +63,57 @@ func TestToProto(t *testing.T) {
 				t.Errorf("metadata.ToProto(%+v): (-want +got):\n%s", tc.m, diff)
 			}
 
+			// Test wire serialization round-trip to catch stale protobuf descriptors.
+			raw, err := proto.Marshal(got)
+			if err != nil {
+				t.Fatalf("proto.Marshal(%+v): %v", got, err)
+			}
+			var unmarshaled pb.PythonRequirementsMetadata
+			if err := proto.Unmarshal(raw, &unmarshaled); err != nil {
+				t.Fatalf("proto.Unmarshal(): %v", err)
+			}
+
 			// Test the reverse conversion for completeness.
-			gotStruct := metadata.ToStruct(got)
+			gotStruct := metadata.ToStruct(&unmarshaled)
 			if diff := cmp.Diff(tc.m, gotStruct); diff != "" {
-				t.Errorf("ToStruct(%+v): (-want +got):\n%s", got, diff)
+				t.Errorf("ToStruct(%+v): (-want +got):\n%s", &unmarshaled, diff)
+			}
+		})
+	}
+}
+
+func TestDepGroups(t *testing.T) {
+	tests := []struct {
+		desc string
+		m    *metadata.Metadata
+		want []string
+	}{
+		{
+			desc: "populated",
+			m:    &metadata.Metadata{DepGroupVals: []string{"dev"}},
+			want: []string{"dev"},
+		},
+		{
+			desc: "empty",
+			m:    &metadata.Metadata{DepGroupVals: []string{}},
+			want: []string{},
+		},
+		{
+			desc: "nil_field",
+			m:    &metadata.Metadata{},
+			want: nil,
+		},
+		{
+			desc: "nil_receiver",
+			m:    nil,
+			want: nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.desc, func(t *testing.T) {
+			if diff := cmp.Diff(tc.want, tc.m.DepGroups()); diff != "" {
+				t.Errorf("DepGroups() (-want +got):\n%s", diff)
 			}
 		})
 	}
