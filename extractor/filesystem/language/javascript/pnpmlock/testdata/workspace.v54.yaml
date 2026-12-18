@@ -1,0 +1,12 @@
+lockfileVersion: 5.4
+
+importers:
+  packages/app:
+    specifiers:
+      is-number: ^7.0.0
+    devDependencies:
+      is-number: 7.0.0
+
+packages:
+  /is-number/7.0.0:
+    dev: true

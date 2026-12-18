@@ -95,13 +95,12 @@ type pnpmLockfile struct {
 }
 
 type pnpmLockfileV6 struct {
-	Version   string                     `yaml:"lockfileVersion"`
-	Packages  map[string]pnpmLockPackage `yaml:"packages,omitempty"`
-	Importers map[string]pnpmImporter    `yaml:"importers,omitempty"`
-	Snapshots map[string]pnpmSnapshot    `yaml:"snapshots,omitempty"`
+	Version  string                     `yaml:"lockfileVersion"`
+	Packages map[string]pnpmLockPackage `yaml:"packages,omitempty"`
 }
 
-// UnmarshalYAML is a custom unmarshalling function for handling v6 lockfiles.
+// UnmarshalYAML accepts numeric and quoted versions and decodes the v9 graph
+// only after identifying the lockfile format.
 func (l *pnpmLockfile) UnmarshalYAML(unmarshal func(any) error) error {
 	var lockfileV6 pnpmLockfileV6
 
@@ -115,10 +114,20 @@ func (l *pnpmLockfile) UnmarshalYAML(unmarshal func(any) error) error {
 		return err
 	}
 
-	l.Version = parsedVersion
-	l.Packages = lockfileV6.Packages
-	l.Importers = lockfileV6.Importers
-	l.Snapshots = lockfileV6.Snapshots
+	*l = pnpmLockfile{Version: parsedVersion, Packages: lockfileV6.Packages}
+	// Older workspaces can use scalar importer dependencies rather than
+	// specifier/version pairs. Their packages already carry the dev flag.
+	if parsedVersion >= 9.0 {
+		var graph struct {
+			Importers map[string]pnpmImporter `yaml:"importers"`
+			Snapshots map[string]pnpmSnapshot `yaml:"snapshots"`
+		}
+		if err := unmarshal(&graph); err != nil {
+			return err
+		}
+		l.Importers = graph.Importers
+		l.Snapshots = graph.Snapshots
+	}
 
 	return nil
 }
@@ -214,9 +223,14 @@ var snapshotPeerSuffix = regexp.MustCompile(`\(.*$`)
 // dependency edge (as found in an importer's dependency maps, or in another
 // snapshot's own dependency map) resolves to.
 func snapshotKeyFor(name, version string) string {
-	// aliased dependencies ("npm:other@1.0.0") record the real "other@1.0.0"
-	// as the version, which is already the snapshot key
-	if bare, _, _ := strings.Cut(version, "("); strings.Contains(bare, "@") {
+	if version == "" || strings.HasPrefix(version, "link:") {
+		return ""
+	}
+	// Only an @ before a URL scheme delimiter or peer suffix identifies
+	// an alias. Keep the complete version in the key in either case.
+	prefix, _, _ := strings.Cut(version, ":")
+	prefix, _, _ = strings.Cut(prefix, "(")
+	if strings.Contains(prefix, "@") {
 		return version
 	}
 	return name + "@" + version
@@ -245,7 +259,7 @@ func bareSnapshotKey(key string) string {
 func collectDevOnlyPackages(lockfile pnpmLockfile) map[string]bool {
 	var walk func(key string, reached map[string]bool)
 	walk = func(key string, reached map[string]bool) {
-		if reached[key] {
+		if key == "" || reached[key] {
 			return
 		}
 		reached[key] = true
