@@ -579,12 +579,6 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 			return fmt.Errorf("could not read tar: %w", err)
 		}
 
-		// Preemptively skip files that are too large.
-		if header.Size > img.config.MaxFileBytes {
-			log.Infof("skipping file %q because its size (%d bytes) is larger than the max size (%d bytes)", header.Name, header.Size, img.config.MaxFileBytes)
-			continue
-		}
-
 		// Some tools prepend everything with "./", so if we don't path.Clean the name, we may have
 		// duplicate entries, which angers tar-split. Using path instead of filepath to keep `/` and
 		// deterministic behavior.
@@ -592,6 +586,25 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 
 		// Prevent "Zip Slip"
 		if strings.HasPrefix(cleanedFilePath, "../") {
+			continue
+		}
+
+		// OCI opaque whiteout. A file named ".wh..wh..opq" hides every child of
+		// its directory that comes from a lower layer. The marker itself is not
+		// part of the merged filesystem, and it applies no matter where it sits
+		// in the tar stream.
+		// https://github.com/opencontainers/image-spec/blob/v1.1.1/layer.md
+		//
+		// Checked before the file-size limit: the filename is what matters, and
+		// a marker larger than MaxFileBytes must still take effect.
+		if whiteout.IsOpaqueWhiteout(cleanedFilePath) {
+			markOpaqueWhiteout(chainLayersToFill, virtualDir(cleanedFilePath))
+			continue
+		}
+
+		// Preemptively skip files that are too large.
+		if header.Size > img.config.MaxFileBytes {
+			log.Infof("skipping file %q because its size (%d bytes) is larger than the max size (%d bytes)", header.Name, header.Size, img.config.MaxFileBytes)
 			continue
 		}
 
@@ -797,7 +810,15 @@ func (img *Image) truncateContentBlob(offset int64) error {
 
 // fillChainLayersWithVirtualFile fills the chain layers with a new fileNode.
 func fillChainLayersWithVirtualFile(chainLayersToFill []*chainLayer, newNode *virtualFile) {
+	if len(chainLayersToFill) == 0 {
+		return
+	}
+
 	virtualPath := newNode.virtualPath
+	// chainLayersToFill[0] is the layer currently being read. Opaque whiteouts
+	// in this layer must not hide files from this same layer, including files
+	// that appear after the marker in the tar.
+	originIndex := chainLayersToFill[0].index
 	for _, chainLayer := range chainLayersToFill {
 		// We want the raw final symlink when checking for existence.
 		if node, _ := chainLayer.fileNodeTree.Get(virtualPath, false); node != nil {
@@ -810,6 +831,11 @@ func fillChainLayersWithVirtualFile(chainLayersToFill []*chainLayer, newNode *vi
 		// Check for a whited out parent directory.
 		if inWhiteoutDir(chainLayer, virtualPath) {
 			// The entire directory has been deleted, so no need to save this file.
+			continue
+		}
+
+		// An opaque whiteout hides children contributed by older layers only.
+		if hiddenByOpaqueWhiteout(chainLayer, virtualPath, originIndex) {
 			continue
 		}
 
@@ -842,4 +868,59 @@ func inWhiteoutDir(layer *chainLayer, filePath string) bool {
 		filePath = dirname
 	}
 	return false
+}
+
+// hiddenByOpaqueWhiteout reports whether filePath is inside an opaque directory
+// introduced by a layer newer than originIndex. The opaque directory itself is
+// kept; only children from older layers are hidden.
+func hiddenByOpaqueWhiteout(layer *chainLayer, filePath string, originIndex int) bool {
+	if len(layer.opaqueDirs) == 0 {
+		return false
+	}
+
+	dir := path.Dir(filePath)
+	for {
+		if introducedAt, ok := layer.opaqueDirs[dir]; ok && originIndex < introducedAt {
+			return true
+		}
+		if dir == "/" || dir == "." || dir == "" {
+			return false
+		}
+		parent := path.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+// markOpaqueWhiteout records that dir hides children from layers older than the
+// layer currently being read. Newer chain layers inherit the mark. A newer
+// opaque whiteout (higher layer index) for the same directory is preserved.
+func markOpaqueWhiteout(chainLayersToFill []*chainLayer, dir string) {
+	if len(chainLayersToFill) == 0 || dir == "" {
+		return
+	}
+
+	introducedAt := chainLayersToFill[0].index
+	for _, chainLayer := range chainLayersToFill {
+		if chainLayer.opaqueDirs == nil {
+			chainLayer.opaqueDirs = make(map[string]int)
+		}
+		if prev, ok := chainLayer.opaqueDirs[dir]; ok && prev >= introducedAt {
+			continue
+		}
+		chainLayer.opaqueDirs[dir] = introducedAt
+	}
+}
+
+// virtualDir returns the absolute virtual path of the directory that contains
+// a cleaned tar entry path.
+func virtualDir(cleanedFilePath string) string {
+	dir := path.Dir(cleanedFilePath)
+	dir = strings.TrimPrefix(dir, "/")
+	if dir == "." || dir == "" {
+		return "/"
+	}
+	return "/" + dir
 }

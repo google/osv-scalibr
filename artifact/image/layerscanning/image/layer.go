@@ -100,6 +100,11 @@ type chainLayer struct {
 	chainID      digest.Digest
 	fileNodeTree *RootNode
 	latestLayer  image.Layer
+	// opaqueDirs maps a directory virtual path to the chain-layer index of the
+	// layer that introduced an OCI opaque whiteout (.wh..wh..opq) there.
+	// Children from older layers are omitted from this chain layer. The
+	// directory itself stays visible.
+	opaqueDirs map[string]int
 }
 
 // FS returns a scalibrfs.FS that can be used to scan for inventory.
