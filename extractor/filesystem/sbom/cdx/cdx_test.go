@@ -211,6 +211,75 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
+			name: "sbom-go-no-group.cdx.json",
+			path: "testdata/sbom-go-no-group.cdx.json",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "github.com/IceWhaleTech/CasaOS-UserService",
+					Version:  "v0.4.7",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/github.com/IceWhaleTech/CasaOS-UserService@v0.4.7"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "example.com/Org/Qualified",
+					Version:  "v1.0.0",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/Org/Qualified@v1.0.0?type=module#sub/dir"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "example.com/Org/Encoded",
+					Version:  "v1.0.0",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/%4Frg/Encoded@v1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "lowercase",
+					Version:  "v1.0.0",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/org/lowercase@v1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "example.com/Org/FullPath",
+					Version:  "v1.0.0",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/Org/FullPath@v1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "Other",
+					Version:  "v1.0.0",
+					PURLType: purl.TypeGolang,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:golang/example.com/Org/Mismatch@v1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+				{
+					Name:     "Package",
+					Version:  "1.0.0",
+					PURLType: purl.TypeComposer,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:composer/Vendor/Package@1.0.0"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-go-no-group.cdx.json"),
+				},
+			},
+		},
+		{
 			name: "sbom-gem-platform.cdx.json",
 			path: "testdata/sbom-gem-platform.cdx.json",
 			wantPackages: []*extractor.Package{
