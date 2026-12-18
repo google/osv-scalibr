@@ -1,0 +1,50 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "bom-ref": "jquery-rails-3.0.0-rc.1",
+      "type": "library",
+      "name": "jquery-rails",
+      "version": "3.0.0-rc.1",
+      "purl": "pkg:gem/jquery-rails@3.0.0-rc.1"
+    },
+    {
+      "bom-ref": "bootstrap-4.0.0-beta.2",
+      "type": "library",
+      "name": "bootstrap",
+      "version": "4.0.0-beta.2",
+      "purl": "pkg:gem/bootstrap@4.0.0-beta.2"
+    },
+    {
+      "bom-ref": "rack-1.0.0-pre",
+      "type": "library",
+      "name": "rack",
+      "version": "1.0.0-pre",
+      "purl": "pkg:gem/rack@1.0.0-pre"
+    },
+    {
+      "bom-ref": "rails-2.0.0-alpha-1",
+      "type": "library",
+      "name": "rails",
+      "version": "2.0.0-alpha-1",
+      "purl": "pkg:gem/rails@2.0.0-alpha-1"
+    },
+    {
+      "bom-ref": "nokogiri-1.0.0.rc1-x86_64-linux",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.0.0.rc1-x86_64-linux",
+      "purl": "pkg:gem/nokogiri@1.0.0.rc1-x86_64-linux"
+    },
+    {
+      "bom-ref": "ffi-1.17.0-x86_64-haiku",
+      "type": "library",
+      "name": "ffi",
+      "version": "1.17.0-x86_64-haiku",
+      "purl": "pkg:gem/ffi@1.17.0-x86_64-haiku?platform=x86_64-haiku"
+    }
+  ]
+}
