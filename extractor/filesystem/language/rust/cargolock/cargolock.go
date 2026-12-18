@@ -107,16 +107,21 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 			loc = extractor.LocationFromPath(input.Path)
 		}
 
-		commit := commitextractor.TryExtractCommit(lockPackage.Source)
-		var repo string
-		if commit != "" {
-			repo = commitextractor.TryExtractRepo(lockPackage.Source)
+		purlType := purl.TypeCargo
+		var commit, repo string
+
+		if strings.HasPrefix(lockPackage.Source, "git+") {
+			commit = commitextractor.TryExtractCommit(lockPackage.Source)
+			if commit != "" {
+				repo = commitextractor.TryExtractRepo(lockPackage.Source)
+				purlType = purl.TypeGit
+			}
 		}
 
 		packages = append(packages, &extractor.Package{
 			Name:     lockPackage.Name,
 			Version:  lockPackage.Version,
-			PURLType: purl.TypeCargo,
+			PURLType: purlType,
 			Location: loc,
 			SourceCode: &extractor.SourceCodeIdentifier{
 				Commit: commit,
