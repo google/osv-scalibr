@@ -40,6 +40,9 @@ const (
 	testAPISecretMax = "packagist_acs_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 	// Test API Secret with 80 hex chars (realistic example)
 	testAPISecretMid = "packagist_acs_d3caf3a8039266d1b93cc91352d1571b24e39b14e0feb4e7fc1c73c3e8417e60d99c18bd"
+
+	// Test User update token with 68 hex chars
+	testUserUpdateToken = "packagist_uut_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123"
 )
 
 func TestAPIKeyDetectorAcceptance(t *testing.T) {
@@ -430,5 +433,63 @@ PACKAGIST_API_SECRET=%s`, testAPIKeyMid, testAPISecretMid)
 
 	if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("Detect() diff (-want +got):\n%s", diff)
+	}
+}
+
+// TestUserUpdateTokenDetector tests that a partial match is only reported
+// for the token, never for a username or repo URL found without one.
+func TestUserUpdateTokenDetector(t *testing.T) {
+	engine, err := veles.NewDetectionEngine([]veles.Detector{
+		packagist.NewUserUpdateTokenDetector(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name  string
+		input string
+		want  []veles.Secret
+	}{
+		{
+			name:  "token_username_and_repo_url",
+			input: "username: alice\ntoken: " + testUserUpdateToken + "\nurl: https://repo.packagist.com/acme/\n",
+			want: []veles.Secret{
+				packagist.UserUpdateToken{
+					Token:    testUserUpdateToken,
+					Username: "alice",
+					RepoURL:  "https://repo.packagist.com/acme/",
+				},
+			},
+		},
+		{
+			name:  "token_only",
+			input: "token: " + testUserUpdateToken + "\n",
+			want: []veles.Secret{
+				packagist.UserUpdateToken{Token: testUserUpdateToken},
+			},
+		},
+		{
+			name:  "username_and_repo_url_without_token",
+			input: "username: alice\nurl: https://repo.packagist.com/acme/\n",
+			want:  nil,
+		},
+		{
+			name:  "python_source",
+			input: "def greet(name: str) -> str:\n    return \"Hello \" + name\n",
+			want:  nil,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := engine.Detect(t.Context(), strings.NewReader(tc.input))
+			if err != nil {
+				t.Errorf("Detect() error: %v, want nil", err)
+			}
+			if diff := cmp.Diff(tc.want, got, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("Detect() diff (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
