@@ -27,7 +27,6 @@ import (
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/opencontainers/go-digest"
 	"github.com/opencontainers/image-spec/identity"
-	"go.uber.org/multierr"
 	"golang.org/x/sync/errgroup"
 
 	agrpc "deps.dev/api/v3alpha"
@@ -161,7 +160,7 @@ func (e *Enricher) Enrich(ctx context.Context, _ *enricher.ScanInput, inv *inven
 		}
 
 		if err := g.Wait(); err != nil {
-			enrichErr = multierr.Append(enrichErr, err)
+			enrichErr = errors.Join(enrichErr, err)
 			// Move onto the next image
 			continue
 		}
