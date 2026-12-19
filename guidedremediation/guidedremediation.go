@@ -163,7 +163,7 @@ func FixVulnsInteractive(opts options.FixVulnsOptions, detailsRenderer VulnDetai
 	if err != nil {
 		return err
 	}
-	p := tea.NewProgram(m, tea.WithAltScreen())
+	p := tea.NewProgram(m)
 
 	// Disable scalibr logging to avoid polluting the terminal.
 	golog.SetOutput(io.Discard)

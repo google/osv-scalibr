@@ -132,7 +132,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch {
-		case msg.Type == tea.KeyCtrlC: // always quit on ctrl+c
+		case msg.String() == "ctrl+c": // always quit on ctrl+c
 			return m, tea.Quit
 		case key.Matches(msg, components.Keys.Help): // toggle help
 			m.help.ShowAll = !m.help.ShowAll
@@ -145,7 +145,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // View returns the view of the model.
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	// render both views side-by-side
 	mainStyle, infoStyle := m.getBorderStyles()
 	mainView := mainStyle.Render(m.st.View(m))
@@ -164,7 +164,10 @@ func (m Model) View() string {
 	// add the help to the bottom
 	view = lipgloss.JoinVertical(lipgloss.Center, view, m.help.View(components.Keys))
 
-	return lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, view)
+	v := tea.NewView(lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, view))
+	v.AltScreen = true
+
+	return v
 }
 
 // Error returns the error of the model, if any.
