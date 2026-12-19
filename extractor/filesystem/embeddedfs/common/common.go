@@ -33,12 +33,12 @@ import (
 
 	"github.com/diskfs/go-diskfs"
 	"github.com/diskfs/go-diskfs/disk"
+	"github.com/diskfs/go-diskfs/filesystem/ext4"
 	"github.com/diskfs/go-diskfs/filesystem/fat32"
 	"github.com/diskfs/go-diskfs/partition/part"
 	"github.com/dsoprea/go-exfat"
 	"github.com/google/osv-scalibr/artifact/image/symlink"
 	scalibrfs "github.com/google/osv-scalibr/fs"
-	"github.com/masahiro331/go-ext4-filesystem/ext4"
 	"www.velocidex.com/golang/go-ntfs/parser"
 )
 
@@ -160,6 +160,7 @@ func writeExtractedFile(root *os.Root, relPath string, r io.Reader, perm fs.File
 }
 
 // ExtractAllRecursiveExt extracts all files from an ext4 filesystem to a temporary directory recursively.
+// srcPath is an io/fs-style path: "." for the root, with no leading slash.
 func ExtractAllRecursiveExt(fs *ext4.FileSystem, srcPath, destPath string) error {
 	if err := os.MkdirAll(destPath, 0755); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", destPath, err)
@@ -173,7 +174,6 @@ func ExtractAllRecursiveExt(fs *ext4.FileSystem, srcPath, destPath string) error
 }
 
 func extractRecursiveExt(fs *ext4.FileSystem, srcPath, relDir string, root *os.Root) error {
-	srcPath = normalizePath(srcPath)
 	entries, err := fs.ReadDir(srcPath)
 	if err != nil {
 		fmt.Printf("Warning: Failed to list directory %s: %v\n", srcPath, err)
@@ -526,11 +526,14 @@ type generateFSParams struct {
 
 // generateEXTFS generates an ext4 filesystem and extracts files to a temporary directory.
 func generateEXTFS(params generateFSParams) (*EmbeddedDirFS, error) {
-	fs, err := ext4.NewFS(*params.Section, nil)
+	_, offset, size := params.Section.Outer()
+	// ext4.Read only accepts a sector size of 512 or 0 and otherwise ignores it; pass 0 so
+	// disks with 4K logical sectors aren't rejected.
+	fs, err := ext4.Read(params.Disk.Backend, size, offset, 0)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create ext4 filesystem for partition %d: %w", params.PartitionIndex, err)
 	}
-	if err := ExtractAllRecursiveExt(fs, "/", params.TempDir); err != nil {
+	if err := ExtractAllRecursiveExt(fs, ".", params.TempDir); err != nil {
 		return nil, fmt.Errorf("failed to extract ext4 files for partition %d: %w", params.PartitionIndex, err)
 	}
 	params.RefMu.Lock()
