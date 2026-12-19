@@ -30,14 +30,23 @@ var (
 	SelectedTextStyle = lipgloss.NewStyle().Foreground(ColorPrimary)
 	// DisabledTextStyle is the style for disabled text.
 	DisabledTextStyle lipgloss.Style
+
+	isDarkBackground bool
 )
 
 func init() {
 	SetDarkBackground(true)
 }
 
+// IsDarkBackground reports whether the terminal has a dark background,
+// for styling components as they are created.
+func IsDarkBackground() bool {
+	return isDarkBackground
+}
+
 // SetDarkBackground updates the background-dependent colors and styles.
 func SetDarkBackground(isDark bool) {
+	isDarkBackground = isDark
 	ColorDisabled = lipgloss.LightDark(isDark)(lipgloss.Color("250"), lipgloss.Color("238")) // Grey
 	DisabledTextStyle = lipgloss.NewStyle().Foreground(ColorDisabled)
 }

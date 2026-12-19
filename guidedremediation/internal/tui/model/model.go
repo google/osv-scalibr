@@ -141,6 +141,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m = m.setTermSize(msg.Width, msg.Height)
 	case tea.BackgroundColorMsg:
 		components.SetDarkBackground(msg.IsDark())
+		m.help.Styles = help.DefaultStyles(msg.IsDark())
 	}
 
 	return m.st.Update(m, msg)
