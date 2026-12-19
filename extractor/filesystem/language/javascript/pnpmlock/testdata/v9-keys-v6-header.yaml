@@ -1,0 +1,15 @@
+lockfileVersion: '6.0'
+
+packages:
+
+  '@rollup/rollup-linux-riscv64-gnu@4.53.5':
+    resolution: {integrity: sha512-x}
+    cpu: [riscv64]
+    os: [linux]
+
+  acorn@8.7.0:
+    resolution: {integrity: sha512-x}
+
+  is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139:
+    resolution: {tarball: https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139}
+    version: 7.0.0
