@@ -20,10 +20,10 @@ import (
 	"io"
 	"slices"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 	"github.com/google/osv-scalibr/internal/severity"
 	"github.com/muesli/reflow/truncate"
@@ -77,6 +77,10 @@ func NewVulnList(vulns []resolution.Vulnerability, preamble string, detailsRende
 		NextPage:   Keys.Right,
 		PrevPage:   Keys.Left,
 	}
+	l.Styles = list.DefaultStyles(IsDarkBackground())
+	// list.New bakes the dots from its own (dark) default styles, so they need resetting too.
+	l.Paginator.ActiveDot = l.Styles.ActivePaginationDot.String()
+	l.Paginator.InactiveDot = l.Styles.InactivePaginationDot.String()
 	l.Styles.TitleBar = lipgloss.NewStyle().PaddingLeft(2).Width(ViewMinWidth).BorderStyle(lipgloss.NormalBorder()).BorderBottom(true)
 	l.Styles.Title = lipgloss.NewStyle()
 

@@ -19,8 +19,8 @@ import (
 	"slices"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"deps.dev/util/resolve"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 )
 
