@@ -124,7 +124,7 @@ func errorAndExit(m Model, err error) (tea.Model, tea.Cmd) {
 
 // Init initializes the model.
 func (m Model) Init() tea.Cmd {
-	return m.st.Init(m)
+	return tea.Batch(tea.RequestBackgroundColor, m.st.Init(m))
 }
 
 // Update updates the model.
@@ -139,6 +139,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.WindowSizeMsg:
 		m = m.setTermSize(msg.Width, msg.Height)
+	case tea.BackgroundColorMsg:
+		components.SetDarkBackground(msg.IsDark())
 	}
 
 	return m.st.Update(m, msg)

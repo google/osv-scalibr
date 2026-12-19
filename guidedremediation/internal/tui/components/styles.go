@@ -15,20 +15,32 @@
 package components
 
 import (
+	"image/color"
+
 	"charm.land/lipgloss/v2"
-	"charm.land/lipgloss/v2/compat"
 )
 
 var (
 	// ColorPrimary is the primary highlight color.
 	ColorPrimary = lipgloss.Color("#e62129") // Red, from the OSV logo
 	// ColorDisabled is the color for disabled text.
-	ColorDisabled = compat.AdaptiveColor{Light: lipgloss.Color("250"), Dark: lipgloss.Color("238")} // Grey
+	// Assumes a dark background until SetDarkBackground is called.
+	ColorDisabled color.Color
 	// SelectedTextStyle is the style for selected text.
 	SelectedTextStyle = lipgloss.NewStyle().Foreground(ColorPrimary)
 	// DisabledTextStyle is the style for disabled text.
-	DisabledTextStyle = lipgloss.NewStyle().Foreground(ColorDisabled)
+	DisabledTextStyle lipgloss.Style
 )
+
+func init() {
+	SetDarkBackground(true)
+}
+
+// SetDarkBackground updates the background-dependent colors and styles.
+func SetDarkBackground(isDark bool) {
+	ColorDisabled = lipgloss.LightDark(isDark)(lipgloss.Color("250"), lipgloss.Color("238")) // Grey
+	DisabledTextStyle = lipgloss.NewStyle().Foreground(ColorDisabled)
+}
 
 // View dimensions
 // width / height refers to the internal text area of the view
