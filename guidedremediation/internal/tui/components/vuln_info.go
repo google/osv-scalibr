@@ -22,8 +22,8 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
-	"github.com/muesli/reflow/wordwrap"
 )
 
 // vulnInfo is a ViewModel to display the details of a specific vulnerability
@@ -139,7 +139,7 @@ func (v *vulnInfo) View() string {
 
 	vID := v.vuln.OSV.Id
 	sev := RenderSeverity(v.vuln.OSV.Severity)
-	sum := wordwrap.String(v.vuln.OSV.Summary, detailWidth)
+	sum := ansi.Wordwrap(v.vuln.OSV.Summary, detailWidth, "")
 
 	det, err := v.detailsRenderer.Render(v.vuln.OSV.Details, v.width)
 	if err != nil {
@@ -223,5 +223,5 @@ type FallbackDetailsRenderer struct{}
 
 // Render renders the details as-is (without markdown).
 func (FallbackDetailsRenderer) Render(details string, width int) (string, error) {
-	return wordwrap.String(details, width), nil
+	return ansi.Wordwrap(details, width, ""), nil
 }
