@@ -152,14 +152,24 @@ type pkg struct {
 
 // parse reads and parses a Package.resolved file for package details.
 func parse(r io.Reader) ([]pkg, error) {
+	// Schema versions 2 and 3 list the pins at the top level. Version 1 nests them
+	// under "object" and uses different field names.
+	type state struct {
+		Version string `json:"version"`
+	}
 	var resolvedFile struct {
 		Pins []struct {
 			Package  string `json:"identity"`
 			Location string `json:"location"`
-			State    struct {
-				Version string `json:"version"`
-			} `json:"state"`
+			State    state  `json:"state"`
 		} `json:"pins"`
+		Object struct {
+			Pins []struct {
+				Package       string `json:"package"`
+				RepositoryURL string `json:"repositoryURL"`
+				State         state  `json:"state"`
+			} `json:"pins"`
+		} `json:"object"`
 	}
 
 	if err := json.NewDecoder(r).Decode(&resolvedFile); err != nil {
@@ -168,21 +178,25 @@ func parse(r io.Reader) ([]pkg, error) {
 
 	var packages []pkg
 	for _, pin := range resolvedFile.Pins {
-		// Use the normalized location URL as the package name. This is the
-		// canonical identifier for the SwiftURL ecosystem in OSV.dev, e.g.
-		// "github.com/apple/swift-crypto" matches SwiftURL/github.com/apple/swift-crypto.
-		name := normalizeSwiftURL(pin.Location)
-		if name == "" {
-			// Fall back to the identity field if the location URL is absent.
-			name = pin.Package
-		}
-		packages = append(packages, pkg{
-			Name:    name,
-			Version: pin.State.Version,
-		})
+		packages = append(packages, newPkg(pin.Location, pin.Package, pin.State.Version))
+	}
+	for _, pin := range resolvedFile.Object.Pins {
+		packages = append(packages, newPkg(pin.RepositoryURL, pin.Package, pin.State.Version))
 	}
 
 	return packages, nil
+}
+
+// newPkg names the package after its normalized location URL. This is the canonical
+// identifier for the SwiftURL ecosystem in OSV.dev, e.g. "github.com/apple/swift-crypto"
+// matches SwiftURL/github.com/apple/swift-crypto. It falls back to the given name if the
+// location URL is absent.
+func newPkg(location, fallbackName, version string) pkg {
+	name := normalizeSwiftURL(location)
+	if name == "" {
+		name = fallbackName
+	}
+	return pkg{Name: name, Version: version}
 }
 
 // normalizeSwiftURL converts a Swift package repository URL to the canonical

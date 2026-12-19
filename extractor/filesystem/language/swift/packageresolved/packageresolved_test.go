@@ -155,6 +155,26 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
+			Name: "valid_version_1_Package.resolved_file",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/valid_v1",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "github.com/apple/swift-crypto",
+					Version:  "3.0.0",
+					PURLType: purl.TypeSwift,
+					Location: extractor.LocationFromPath("testdata/valid_v1"),
+				},
+				{
+					Name:     "github.com/apple/swift-protobuf",
+					Version:  "1.20.0",
+					PURLType: purl.TypeSwift,
+					Location: extractor.LocationFromPath("testdata/valid_v1"),
+				},
+			},
+		},
+		{
 			Name: "Package.resolved_file_not_valid",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/invalid",
