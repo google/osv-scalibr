@@ -16,14 +16,15 @@ package components
 
 import (
 	"fmt"
+	"image/color"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/google/osv-scalibr/internal/severity"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
 )
 
 var (
-	severityColors = map[string]lipgloss.Color{
+	severityColors = map[string]color.Color{
 		"UNKNOWN":  lipgloss.Color("243"), // grey
 		"NONE":     lipgloss.Color("243"), // grey
 		"LOW":      lipgloss.Color("28"),  // green

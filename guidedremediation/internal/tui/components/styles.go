@@ -14,13 +14,16 @@
 
 package components
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/compat"
+)
 
 var (
 	// ColorPrimary is the primary highlight color.
 	ColorPrimary = lipgloss.Color("#e62129") // Red, from the OSV logo
 	// ColorDisabled is the color for disabled text.
-	ColorDisabled = lipgloss.AdaptiveColor{Light: "250", Dark: "238"} // Grey
+	ColorDisabled = compat.AdaptiveColor{Light: lipgloss.Color("250"), Dark: lipgloss.Color("238")} // Grey
 	// SelectedTextStyle is the style for selected text.
 	SelectedTextStyle = lipgloss.NewStyle().Foreground(ColorPrimary)
 	// DisabledTextStyle is the style for disabled text.
