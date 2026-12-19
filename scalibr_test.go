@@ -27,6 +27,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/google/go-cpy/cpy"
 	scalibr "github.com/google/osv-scalibr"
 	"github.com/google/osv-scalibr/annotator"
 	"github.com/google/osv-scalibr/annotator/cachedir"
@@ -51,7 +52,6 @@ import (
 	"github.com/google/osv-scalibr/veles"
 	"github.com/google/osv-scalibr/veles/velestest"
 	"github.com/google/osv-scalibr/version"
-	"github.com/mohae/deepcopy"
 	"github.com/opencontainers/go-digest"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
@@ -122,7 +122,7 @@ func TestScan(t *testing.T) {
 		Plugins:  []string{fakeExtractor.Name()},
 	}
 	withLayerMetadata := func(pkg *extractor.Package, ld *extractor.LayerMetadata) *extractor.Package {
-		pkg = deepcopy.Copy(pkg).(*extractor.Package)
+		pkg = cpy.New(cpy.IgnoreAllUnexported()).Copy(pkg).(*extractor.Package)
 		pkg.LayerMetadata = ld
 		return pkg
 	}
