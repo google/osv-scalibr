@@ -293,6 +293,7 @@ func InitWalkContext(ctx context.Context, config *Config, absScanRoots []*scalib
 		inodesVisited:     0,
 		errorOnFSErrors:   config.ErrorOnFSErrors,
 		extractorOverride: config.ExtractorOverride,
+		repoRootDepth:     -1,
 
 		lastStatus: time.Now(),
 
@@ -368,6 +369,13 @@ type walkContext struct {
 
 	// applicable gitignore patterns for the current and parent directories.
 	gitignores []internal.GitignorePattern
+	// depth (index into gitignores) of the nearest ancestor-or-self directory
+	// that is a git repository root; -1 if not currently inside a detected
+	// git repository, in which case .gitignore files don't apply.
+	repoRootDepth int
+	// repoRootDepth values saved on entry to each currently-open directory, so
+	// the previous value can be restored when leaving a nested repository.
+	repoRootDepthStack []int
 	// Inventories found.
 	inventory inventory.Inventory
 	// Extractor name to file path to runtime errors.
@@ -402,14 +410,18 @@ func walkIndividualPaths(wc *walkContext) error {
 				// Recursively scan the contents of the directory.
 				if wc.useGitignore {
 					// Parse parent dir .gitignore files up to the scan root.
-					gitignores, err := internal.ParseParentGitignores(wc.fs, p)
+					gitignores, repoRootDepth, err := internal.ParseParentGitignores(wc.fs, p)
 					if err != nil {
 						return err
 					}
 					wc.gitignores = gitignores
+					wc.repoRootDepth = repoRootDepth
+					wc.repoRootDepthStack = nil
 				}
 				err = internal.WalkDirUnsorted(wc.fs, p, wc.handleFile, wc.postHandleFile)
 				wc.gitignores = nil
+				wc.repoRootDepth = -1
+				wc.repoRootDepthStack = nil
 				if err != nil {
 					return err
 				}
@@ -458,13 +470,23 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 	if d.Type().IsDir() {
 		wc.dirsVisited++
 		if wc.useGitignore {
-			gitignores := internal.EmptyGitignore()
+			depth := len(wc.gitignores)
+			wc.repoRootDepthStack = append(wc.repoRootDepthStack, wc.repoRootDepth)
+			var gitignores internal.GitignorePattern
 			var err error
 			if !wc.shouldSkipDir(path) {
-				gitignores, err = internal.ParseDirForGitignore(wc.fs, path)
-				if err != nil {
-					return err
+				if internal.HasGitMarker(wc.fs, path) {
+					// Keep the enclosing repository's rules for when we leave this one.
+					wc.repoRootDepth = depth
 				}
+				if wc.repoRootDepth >= 0 {
+					gitignores, err = internal.ParseDirForGitignore(wc.fs, path)
+					if err != nil {
+						return err
+					}
+				}
+				// else: not currently inside any git repository, so a stray
+				// .gitignore file here doesn't apply.
 			}
 			wc.gitignores = append(wc.gitignores, gitignores)
 		}
@@ -504,10 +526,8 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 		}
 	}
 
-	if wc.useGitignore {
-		if internal.GitignoreMatch(wc.gitignores, strings.Split(path, "/"), false) {
-			return nil
-		}
+	if wc.gitignoreMatch(path, false) {
+		return nil
 	}
 
 	exts := wc.extractors
@@ -549,6 +569,15 @@ func (wc *walkContext) postHandleFile(path string, d fs.DirEntry) {
 		// Remove .gitignores that applied to this directory.
 		wc.gitignores = wc.gitignores[:len(wc.gitignores)-1]
 	}
+	if len(wc.repoRootDepthStack) > 0 && d.Type().IsDir() {
+		// Restore the repository-root depth as it was before entering this
+		// directory (e.g. after leaving a nested repository). Only directories
+		// push onto the stack, so only directories may pop from it: popping on
+		// a file would restore the enclosing directory's value early and leave
+		// its remaining sibling directories with a stale depth.
+		wc.repoRootDepth = wc.repoRootDepthStack[len(wc.repoRootDepthStack)-1]
+		wc.repoRootDepthStack = wc.repoRootDepthStack[:len(wc.repoRootDepthStack)-1]
+	}
 }
 
 type lazyFileAPI struct {
@@ -575,6 +604,13 @@ func (api *lazyFileAPI) Stat() (fs.FileInfo, error) {
 	return api.currentFileInfo, api.currentStatErr
 }
 
+func (wc *walkContext) gitignoreMatch(path string, isDir bool) bool {
+	if !wc.useGitignore || wc.repoRootDepth < 0 {
+		return false
+	}
+	return internal.GitignoreMatch(wc.gitignores[wc.repoRootDepth:], strings.Split(path, "/"), isDir)
+}
+
 func (wc *walkContext) shouldSkipDir(path string) bool {
 	if _, ok := wc.dirsToSkip[path]; ok {
 		return true
@@ -583,7 +619,7 @@ func (wc *walkContext) shouldSkipDir(path string) bool {
 		// Skip dirs that aren't one of the root dirs.
 		return true
 	}
-	if wc.useGitignore && internal.GitignoreMatch(wc.gitignores, strings.Split(path, "/"), true) {
+	if wc.gitignoreMatch(path, true) {
 		return true
 	}
 	if wc.skipDirRegex != nil {
