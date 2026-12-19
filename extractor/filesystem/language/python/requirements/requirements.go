@@ -207,7 +207,7 @@ func extractFromPath(reader io.Reader, path string) ([]*extractor.Package, pathQ
 		lineNum++
 		startLine := lineNum
 		var l string
-		l, lineNum = readLine(s, lineNum, &strings.Builder{})
+		l, lineNum = readLine(s, lineNum)
 		// Per-requirement options may be present. We extract the --hash options, and discard the others.
 		l, hashOptions := splitPerRequirementOptions(l)
 		requirement := strings.TrimSpace(l)
@@ -221,8 +221,7 @@ func extractFromPath(reader io.Reader, path string) ([]*extractor.Package, pathQ
 		}
 
 		// Extract paths to referenced requirements.txt files for further processing.
-		if after, ok := strings.CutPrefix(l, "-r"); ok {
-			after = strings.TrimSpace(after)
+		if after, ok := requirementFileReference(l); ok {
 			// Path is relative to the current requirement file's dir.
 			extraPaths = append(extraPaths, fileReference{
 				path: filepath.Join(filepath.Dir(path), after),
@@ -273,29 +272,31 @@ func extractFromPath(reader io.Reader, path string) ([]*extractor.Package, pathQ
 
 // readLine reads a line from the scanner, removes comments and joins it with
 // the next line if it ends with a backslash.
-func readLine(scanner *bufio.Scanner, currentLine int, builder *strings.Builder) (string, int) {
-	l := scanner.Text()
-	l = removeComments(l)
+func readLine(scanner *bufio.Scanner, currentLine int) (string, int) {
+	var builder strings.Builder
 
-	if hasEnvVariable(l) {
-		// Ignore env variables
-		// https://github.com/pypa/pip/blob/72a32e/src/pip/_internal/req/req_file.py#L503
-		// TODO(b/286213823): Implement metric
-		return "", currentLine
-	}
+	for {
+		l := scanner.Text()
+		l = removeComments(l)
 
-	if strings.HasSuffix(l, `\`) {
-		builder.WriteString(l[:len(l)-1])
-		if scanner.Scan() {
-			currentLine++
-			return readLine(scanner, currentLine, builder)
+		if hasEnvVariable(l) {
+			// Ignore env variables
+			// https://github.com/pypa/pip/blob/72a32e/src/pip/_internal/req/req_file.py#L503
+			// TODO(b/286213823): Implement metric
+			return "", currentLine
 		}
-		return builder.String(), currentLine
+
+		if !strings.HasSuffix(l, `\`) {
+			builder.WriteString(l)
+			return builder.String(), currentLine
+		}
+
+		builder.WriteString(l[:len(l)-1])
+		if !scanner.Scan() {
+			return builder.String(), currentLine
+		}
+		currentLine++
 	}
-
-	builder.WriteString(l)
-
-	return builder.String(), currentLine
 }
 
 func (e Extractor) exportStats(input *filesystem.ScanInput, err error) {
@@ -345,6 +346,24 @@ func getLowestVersion(s string) (name, version, comparator string) {
 
 	// For all other separators the lowest version is the one we found.
 	return strings.TrimSpace(t[0]), strings.TrimSpace(t[1]), comp
+}
+
+// requirementFileReference returns the path referenced by a "-r" or "--requirement" option.
+// Both "--requirement file.txt" and "--requirement=file.txt" are accepted, as in pip.
+// https://pip.pypa.io/en/stable/reference/requirements-file-format/#global-options
+func requirementFileReference(l string) (string, bool) {
+	after, ok := strings.CutPrefix(l, "--requirement")
+	if ok {
+		if after == "" || (after[0] != '=' && after[0] != ' ' && after[0] != '\t') {
+			// A different option that starts with "--requirement".
+			return "", false
+		}
+		after = strings.TrimPrefix(after, "=")
+	} else if after, ok = strings.CutPrefix(l, "-r"); !ok {
+		return "", false
+	}
+	ref := strings.Trim(strings.TrimSpace(after), "'\"")
+	return ref, ref != ""
 }
 
 func removeComments(s string) string {

@@ -17,16 +17,19 @@ package gitrepo
 
 import (
 	"context"
+	"io/fs"
+	"maps"
 	"net/url"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	gitconfig "github.com/go-git/go-git/v5/config"
-
-	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing/format/index"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
@@ -77,53 +80,25 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 // ============================================================================
 
 func extractFromGitDir(input *filesystem.ScanInput) (inventory.Inventory, error) {
-	absDotGitDir := filepath.Join(input.Root, filepath.FromSlash(input.Path))
-	absRepoRoot := filepath.Dir(absDotGitDir)
+	dotGitPath := filepath.ToSlash(input.Path)
+	configPath := path.Join(dotGitPath, "config")
+	cfgFile, err := input.FS.Open(configPath)
+	if err != nil {
+		return inventory.Inventory{}, err
+	}
+	defer cfgFile.Close()
 
-	repo, plainOpenErr := git.PlainOpen(absRepoRoot)
+	gitCfg, err := gitconfig.ReadConfig(cfgFile)
+	if err != nil {
+		return inventory.Inventory{}, err
+	}
 
 	urls := make(map[string]bool)
-	commitSHA := ""
-
-	if plainOpenErr == nil {
-		remotes, err := repo.Remotes()
-		if err != nil {
-			return inventory.Inventory{}, err
-		}
-		for _, remote := range remotes {
-			cfg := remote.Config()
-			if cfg != nil {
-				for _, u := range cfg.URLs {
-					normalized := normalizeURL(u)
-					if normalized != "" {
-						urls[normalized] = true
-					}
-				}
-			}
-		}
-		if ref, err := repo.Head(); err == nil {
-			commitSHA = ref.Hash().String()
-		}
-	} else {
-		// Fallback for missing HEAD or other PlainOpen failures
-		configPath := path.Join(input.Path, "config")
-		cfgFile, err := input.FS.Open(configPath)
-		if err != nil {
-			return inventory.Inventory{}, plainOpenErr
-		}
-		defer cfgFile.Close()
-
-		gitCfg, err := gitconfig.ReadConfig(cfgFile)
-		if err != nil {
-			return inventory.Inventory{}, err
-		}
-
-		for _, remote := range gitCfg.Remotes {
-			for _, u := range remote.URLs {
-				normalized := normalizeURL(u)
-				if normalized != "" {
-					urls[normalized] = true
-				}
+	for _, remote := range gitCfg.Remotes {
+		for _, u := range remote.URLs {
+			normalized := normalizeURL(u)
+			if normalized != "" {
+				urls[normalized] = true
 			}
 		}
 	}
@@ -131,6 +106,8 @@ func extractFromGitDir(input *filesystem.ScanInput) (inventory.Inventory, error)
 	if len(urls) == 0 {
 		return inventory.Inventory{}, nil
 	}
+
+	commitSHA := resolveHeadCommit(input.FS, dotGitPath)
 
 	var packages []*extractor.Package
 	for u := range urls {
@@ -147,116 +124,276 @@ func extractFromGitDir(input *filesystem.ScanInput) (inventory.Inventory, error)
 			},
 		}
 
-		domain := parseDomain(u)
-		if domain == "github.com" || strings.HasSuffix(domain, ".github.com") {
+		if isGitHubDomain(parseDomain(u)) {
 			pkg.PURLType = purl.TypeGithub
 		}
 		packages = append(packages, pkg)
 	}
 
-	if plainOpenErr == nil {
-		visited := make(map[string]bool)
-		packages = append(packages, extractSubmodules(repo, absRepoRoot, path.Dir(input.Path), visited)...)
-	}
+	visited := make(map[string]bool)
+	packages = append(packages, extractSubmodules(input.FS, dotGitPath, path.Dir(dotGitPath), primaryRemoteURL(gitCfg), visited)...)
 
 	return inventory.Inventory{
 		Packages: packages,
 	}, nil
 }
 
-func extractSubmodules(repo *git.Repository, absRepoRoot, relativePath string, visited map[string]bool) []*extractor.Package {
-	if visited[absRepoRoot] {
+func isCleanRelPath(p string) bool {
+	if p == "" || p == "." || strings.HasPrefix(p, "/") || strings.Contains(p, `\`) {
+		return false
+	}
+	cleaned := path.Clean(p)
+	return cleaned == p && cleaned != ".." && !strings.HasPrefix(cleaned, "../")
+}
+
+func isHexHash(s string) bool {
+	if len(s) != 40 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func resolveHeadCommit(fsys scalibrfs.FS, dotGitPath string) string {
+	if dotGitPath == "" || !isCleanRelPath(dotGitPath) {
+		return ""
+	}
+	headBytes, err := fs.ReadFile(fsys, path.Join(dotGitPath, "HEAD"))
+	if err != nil {
+		return ""
+	}
+	head := strings.TrimSpace(string(headBytes))
+	if strings.HasPrefix(head, "ref:") {
+		refName := strings.TrimSpace(strings.TrimPrefix(head, "ref:"))
+		if !isCleanRelPath(refName) {
+			return ""
+		}
+		if refBytes, err := fs.ReadFile(fsys, path.Join(dotGitPath, refName)); err == nil {
+			sha := strings.TrimSpace(string(refBytes))
+			if isHexHash(sha) {
+				return sha
+			}
+		}
+		if packedBytes, err := fs.ReadFile(fsys, path.Join(dotGitPath, "packed-refs")); err == nil {
+			return resolvePackedRef(string(packedBytes), refName)
+		}
+		return ""
+	}
+	if isHexHash(head) {
+		return head
+	}
+	return ""
+}
+
+func resolvePackedRef(content, targetRef string) string {
+	var matchedSHA string
+	for _, rawLine := range strings.Split(content, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "^") {
+			continue
+		}
+		spaceIdx := strings.IndexByte(line, ' ')
+		if spaceIdx <= 0 {
+			return ""
+		}
+		sha := line[:spaceIdx]
+		ref := strings.TrimSpace(line[spaceIdx+1:])
+		if !isHexHash(sha) || ref == "" {
+			return ""
+		}
+		if ref == targetRef {
+			matchedSHA = sha
+		}
+	}
+	return matchedSHA
+}
+
+func extractSubmodules(fsys scalibrfs.FS, dotGitPath, relativePath, parentRemoteURL string, visited map[string]bool) []*extractor.Package {
+	if visited[relativePath] {
 		return nil
 	}
-	visited[absRepoRoot] = true
+	visited[relativePath] = true
 
-	wt, err := repo.Worktree()
+	gitmodulesPath := ".gitmodules"
+	if relativePath != "." && relativePath != "" {
+		gitmodulesPath = path.Join(relativePath, ".gitmodules")
+	}
+	if !isCleanRelPath(gitmodulesPath) {
+		return nil
+	}
+
+	modulesBytes, err := fs.ReadFile(fsys, gitmodulesPath)
 	if err != nil {
 		return nil
 	}
 
-	submodules, err := wt.Submodules()
-	if err != nil {
+	modules := gitconfig.NewModules()
+	if err := modules.Unmarshal(modulesBytes); err != nil {
 		return nil
 	}
+
+	var idx *index.Index
+	indexLoaded := false
 
 	var packages []*extractor.Package
-	for _, sub := range submodules {
-		cfg := sub.Config()
-		if cfg == nil {
+	for _, sub := range modules.Submodules {
+		if sub == nil || sub.Validate() != nil {
+			continue
+		}
+		subRelFromRepo := filepath.ToSlash(sub.Path)
+		if !isCleanRelPath(subRelFromRepo) {
 			continue
 		}
 
-		subSHA := extractSubmoduleCommitSHA(sub)
-
-		normalizedSubURL := normalizeURL(cfg.URL)
-		if normalizedSubURL == "" {
+		subRelativePath := subRelFromRepo
+		if relativePath != "." && relativePath != "" {
+			subRelativePath = path.Join(relativePath, subRelFromRepo)
+		}
+		if !isCleanRelPath(subRelativePath) {
 			continue
 		}
 
-		subPkg := &extractor.Package{
-			Name:     inferRepoName(normalizedSubURL, cfg.Path),
-			Version:  subSHA,
-			PURLType: purl.TypeGeneric,
-			Location: extractor.LocationFromPath(filepath.ToSlash(filepath.Join(relativePath, cfg.Path))),
-			SourceCode: &extractor.SourceCodeIdentifier{
-				Repo:   normalizedSubURL,
-				Commit: subSHA,
-			},
+		subDotGit := resolveSubmoduleGitDir(fsys, dotGitPath, subRelativePath, filepath.ToSlash(sub.Name))
+		subSHA := resolveHeadCommit(fsys, subDotGit)
+		if subSHA == "" {
+			if !indexLoaded && isCleanRelPath(dotGitPath) {
+				indexLoaded = true
+				if idxFile, err := fsys.Open(path.Join(dotGitPath, "index")); err == nil {
+					var parsedIdx index.Index
+					if err := index.NewDecoder(idxFile).Decode(&parsedIdx); err == nil {
+						idx = &parsedIdx
+					}
+					_ = idxFile.Close()
+				}
+			}
+			if idx != nil {
+				if entry, err := idx.Entry(subRelFromRepo); err == nil && entry != nil && !entry.Hash.IsZero() {
+					subSHA = entry.Hash.String()
+				}
+			}
 		}
 
-		domain := parseDomain(normalizedSubURL)
-		if domain == "github.com" || strings.HasSuffix(domain, ".github.com") {
-			subPkg.PURLType = purl.TypeGithub
+		normalizedSubURL := resolveRelativeURL(parentRemoteURL, sub.URL)
+		if normalizedSubURL != "" {
+			subPkg := &extractor.Package{
+				Name:     inferRepoName(normalizedSubURL, subRelFromRepo),
+				Version:  subSHA,
+				PURLType: purl.TypeGeneric,
+				Location: extractor.LocationFromPath(subRelativePath),
+				SourceCode: &extractor.SourceCodeIdentifier{
+					Repo:   normalizedSubURL,
+					Commit: subSHA,
+				},
+			}
+			if isGitHubDomain(parseDomain(normalizedSubURL)) {
+				subPkg.PURLType = purl.TypeGithub
+			}
+			packages = append(packages, subPkg)
 		}
-		packages = append(packages, subPkg)
 
-		// Recursive call for nested submodules
-		if subRepo, err := sub.Repository(); err == nil {
-			// Compute the absolute path of the submodule directory.
-			absSubRoot := filepath.Join(absRepoRoot, filepath.FromSlash(cfg.Path))
-			subRelativePath := path.Join(relativePath, cfg.Path)
-			packages = append(packages, extractSubmodules(subRepo, absSubRoot, subRelativePath, visited)...)
+		if subDotGit != "" {
+			packages = append(packages, extractSubmodules(fsys, subDotGit, subRelativePath, normalizedSubURL, visited)...)
 		}
 	}
 
 	return packages
 }
 
-// extractSubmoduleCommitSHA extracts the commit SHA of the submodule.
-// If the submodule is not initialized or not checked out locally, it returns the commit SHA from
-// `git submodule status`.
-// If the submodule is initialized and checked out locally, it returns the commit SHA from HEAD
-// (`git ls-tree HEAD`). This captures local updates to the submodule version that have not yet
-// been committed to the parent repository.
-func extractSubmoduleCommitSHA(sub *git.Submodule) string {
-	fallbackSHA := ""
-	status, err := sub.Status()
-	if err == nil {
-		fallbackSHA = status.Expected.String()
+func resolveSubmoduleGitDir(fsys scalibrfs.FS, parentDotGit, subRelativePath, subName string) string {
+	candidateDotGit := path.Join(subRelativePath, ".git")
+	if info, err := fs.Stat(fsys, candidateDotGit); err == nil {
+		if info.IsDir() {
+			return candidateDotGit
+		}
+		if data, err := fs.ReadFile(fsys, candidateDotGit); err == nil {
+			line := strings.TrimSpace(string(data))
+			if strings.HasPrefix(line, "gitdir:") {
+				target := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+				if !strings.HasPrefix(target, "/") {
+					resolved := path.Clean(path.Join(subRelativePath, filepath.ToSlash(target)))
+					if isCleanRelPath(resolved) {
+						if info, err := fs.Stat(fsys, resolved); err == nil && info.IsDir() {
+							return resolved
+						}
+					}
+				}
+			}
+		}
 	}
-	if fallbackSHA == "0000000000000000000000000000000000000000" {
-		fallbackSHA = ""
+	if isCleanRelPath(parentDotGit) && isCleanRelPath(subName) {
+		modDir := path.Join(parentDotGit, "modules", subName)
+		if info, err := fs.Stat(fsys, modDir); err == nil && info.IsDir() {
+			return modDir
+		}
 	}
-
-	subRepo, err := sub.Repository()
-	if err != nil {
-		return fallbackSHA
-	}
-	ref, err := subRepo.Head()
-	if err != nil {
-		return fallbackSHA
-	}
-	return ref.Hash().String()
+	return ""
 }
 
 // ============================================================================
 // Low-Level Parsers
 // ============================================================================
 
+// primaryRemoteURL returns the first normalized remote URL with a scheme
+// (e.g. "https://github.com/owner/repo"), or "" if none is found. Because
+// .git/config can list multiple remotes, it prefers "origin" first and then
+// falls back to other remotes in sorted order.
+func primaryRemoteURL(gitCfg *gitconfig.Config) string {
+	for _, name := range append([]string{"origin"}, slices.Sorted(maps.Keys(gitCfg.Remotes))...) {
+		if r := gitCfg.Remotes[name]; r != nil {
+			for _, raw := range r.URLs {
+				if u := normalizeURL(raw); strings.Contains(u, "://") {
+					return u
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func splitPathSegments(p string) []string {
+	trimmed := strings.Trim(p, "/")
+	if trimmed == "" {
+		return nil
+	}
+	var parts []string
+	for _, seg := range strings.Split(trimmed, "/") {
+		if seg != "" {
+			parts = append(parts, seg)
+		}
+	}
+	return parts
+}
+
+// resolveRelativeURL resolves a relative submodule URL (./ or ../) against
+// parentURL following Git's submodule semantics (e.g. "../../lz4/lz4.git"
+// against "https://github.com/org/parent" -> "https://github.com/lz4/lz4").
+func resolveRelativeURL(parentURL, subURL string) string {
+	subURL = strings.TrimSpace(subURL)
+	if subURL != "." && subURL != ".." && !strings.HasPrefix(subURL, "./") && !strings.HasPrefix(subURL, "../") {
+		return normalizeURL(subURL)
+	}
+	u, err := url.Parse(normalizeURL(parentURL))
+	if err != nil || u.Scheme == "" {
+		return ""
+	}
+	resolved := path.Clean(path.Join(strings.TrimLeft(u.Path, "/"), subURL))
+	if resolved == "." || resolved == ".." || strings.HasPrefix(resolved, "../") {
+		return ""
+	}
+	u.Path = "/" + resolved
+	u.RawPath, u.RawQuery, u.Fragment = "", "", ""
+	return normalizeURL(u.String())
+}
+
 // normalizeURL normalizes a git remote URL to a standard HTTPS format if possible,
 // stripping SSH users and .git suffixes.
 func normalizeURL(remoteURL string) string {
+	remoteURL = strings.TrimSpace(remoteURL)
 	if remoteURL == "" {
 		return ""
 	}
@@ -274,7 +411,7 @@ func normalizeURL(remoteURL string) string {
 
 	u, err := url.Parse(remoteURL)
 	if err != nil {
-		return strings.TrimSuffix(remoteURL, ".git")
+		return strings.TrimSuffix(strings.TrimRight(remoteURL, "/"), ".git")
 	}
 
 	if u.Scheme == "ssh" || u.Scheme == "git" || u.Scheme == "http" {
@@ -283,13 +420,47 @@ func normalizeURL(remoteURL string) string {
 
 	u.User = nil
 
-	res := u.String()
+	res := strings.TrimRight(u.String(), "/")
 	return strings.TrimSuffix(res, ".git")
 }
 
+func isGitHubDomain(domain string) bool {
+	d := strings.ToLower(domain)
+	return d == "github.com" || strings.HasSuffix(d, ".github.com")
+}
+
+func extractGitHubOwnerRepo(rawURL string) string {
+	parseInput := rawURL
+	if !strings.Contains(parseInput, "://") {
+		parseInput = "https://" + parseInput
+	}
+	u, err := url.Parse(parseInput)
+	if err != nil {
+		return ""
+	}
+	parts := splitPathSegments(u.Path)
+	if len(parts) < 2 {
+		return ""
+	}
+	repo := strings.TrimSuffix(parts[1], ".git")
+	if repo == "" {
+		return ""
+	}
+	return parts[0] + "/" + repo
+}
+
+// inferRepoName returns "owner/repo" for GitHub remotes (e.g.
+// "https://github.com/google/foo.git" -> "google/foo"), or the repository
+// basename for other remotes (e.g. "https://gitlab.com/google/foo.git" -> "foo").
 func inferRepoName(remoteURL, dotGitDir string) string {
 	if remoteURL != "" {
-		base := path.Base(remoteURL)
+		normalized := normalizeURL(remoteURL)
+		if isGitHubDomain(parseDomain(normalized)) {
+			if ownerRepo := extractGitHubOwnerRepo(normalized); ownerRepo != "" {
+				return ownerRepo
+			}
+		}
+		base := path.Base(strings.TrimRight(remoteURL, "/"))
 		return strings.TrimSuffix(base, ".git")
 	}
 	parent := path.Dir(path.Clean(dotGitDir))

@@ -21,14 +21,15 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gobwas/glob"
 	"github.com/google/go-containerregistry/pkg/authn"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	scalibr "github.com/google/osv-scalibr"
-	scalibrimage "github.com/google/osv-scalibr/artifact/image"
 	"github.com/google/osv-scalibr/binary/cdx"
 	"github.com/google/osv-scalibr/binary/platform"
 	"github.com/google/osv-scalibr/binary/proto"
@@ -133,7 +134,7 @@ type Flags struct {
 	DirsToSkip            []string
 	SkipDirRegex          string
 	SkipDirGlob           string
-	MaxFileSize           int
+	MaxFileSize           int64
 	UseGitignore          bool
 	RemoteImage           string
 	ImageLocal            string
@@ -144,6 +145,7 @@ type Flags struct {
 	SPDXDocumentNamespace string
 	SPDXCreators          string
 	DeterministicIDs      bool
+	SBOMTimestamp         string
 	CDXComponentName      string
 	CDXComponentType      string
 	CDXComponentVersion   string
@@ -202,6 +204,9 @@ func ValidateFlags(flags *Flags) error {
 	}
 	if err := validateOutput(flags.Output); err != nil {
 		return fmt.Errorf("--o %w", err)
+	}
+	if _, err := parseSBOMTimestamp(flags.SBOMTimestamp); err != nil {
+		return fmt.Errorf("--sbom-timestamp %w", err)
 	}
 	if err := validateExtractorOverride(flags.ExtractorOverride); err != nil {
 		return fmt.Errorf("--extractor-override: %w", err)
@@ -353,7 +358,7 @@ func validateComponentType(componentType string) error {
 }
 
 type extractorOverride struct {
-	glob      glob.Glob
+	glob      *glob.Pattern
 	extractor filesystem.Extractor
 }
 
@@ -382,7 +387,7 @@ func (f *Flags) GetScanConfig() (*scalibr.ScanConfig, error) {
 			return nil, err
 		}
 	}
-	var skipDirGlob glob.Glob
+	var skipDirGlob *glob.Pattern
 	if f.SkipDirGlob != "" {
 		skipDirGlob, err = glob.Compile(f.SkipDirGlob)
 		if err != nil {
@@ -473,17 +478,42 @@ func (f *Flags) GetSPDXConfig() convspdx.Config {
 		DocumentName:      f.SPDXDocumentName,
 		DocumentNamespace: f.SPDXDocumentNamespace,
 		Creators:          creators,
+		Created:           f.sbomTime(),
 	}
 }
 
 // GetCDXConfig creates a CDXConfig struct based on the CLI flags.
 func (f *Flags) GetCDXConfig() converter.CDXConfig {
+	var authors []string
+	if f.CDXAuthors != "" {
+		authors = strings.Split(f.CDXAuthors, ",")
+	}
+
 	return converter.CDXConfig{
 		ComponentName:    f.CDXComponentName,
 		ComponentType:    f.CDXComponentType,
 		ComponentVersion: f.CDXComponentVersion,
-		Authors:          strings.Split(f.CDXAuthors, ","),
+		Authors:          authors,
+		Timestamp:        f.sbomTime(),
 	}
+}
+
+// sbomTime returns the SBOM creation time set by --sbom-timestamp, or the zero
+// time if it is unset.
+func (f *Flags) sbomTime() time.Time {
+	t, _ := parseSBOMTimestamp(f.SBOMTimestamp) // ValidateFlags rejects invalid values.
+	return t
+}
+
+func parseSBOMTimestamp(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	secs, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("must be a Unix timestamp in seconds: %w", err)
+	}
+	return time.Unix(secs, 0), nil
 }
 
 // WriteScanResults writes SCALIBR scan results to files specified by the CLI flags.
@@ -612,20 +642,15 @@ func multiStringToList(arg []string) []string {
 }
 
 func (f *Flags) scanRoots() ([]*scalibrfs.ScanRoot, error) {
-	if f.RemoteImage != "" {
-		imageOptions := f.scanRemoteImageOptions()
-		fs, err := scalibrimage.NewFromRemoteName(f.RemoteImage, *imageOptions...)
-		if err != nil {
-			return nil, err
-		}
-		// We're scanning a virtual filesystem that describes the remote container.
-		return []*scalibrfs.ScanRoot{{FS: fs, Path: ""}}, nil
-	}
-
 	if len(f.Root) != 0 {
 		return scalibrfs.RealFSScanRoots(f.Root), nil
 	}
 
+	// If RemoteImage is set, do not set the root.
+	// It is computed later on by ScanContainer(...) when the remote image is pulled.
+	if f.RemoteImage != "" {
+		return nil, nil
+	}
 	// If ImageTarball is set, do not set the root.
 	// It is computed later on by ScanContainer(...) when the tarball is read.
 	if f.ImageTarball != "" {
@@ -650,7 +675,8 @@ func (f *Flags) scanRoots() ([]*scalibrfs.ScanRoot, error) {
 	return scanRoots, nil
 }
 
-func (f *Flags) scanRemoteImageOptions() *[]remote.Option {
+// RemoteImageOptions returns the remote.Option slice for pulling a remote container image.
+func (f *Flags) RemoteImageOptions() []remote.Option {
 	imageOptions := []remote.Option{
 		remote.WithAuthFromKeychain(authn.DefaultKeychain),
 	}
@@ -663,7 +689,7 @@ func (f *Flags) scanRemoteImageOptions() *[]remote.Option {
 			},
 		))
 	}
-	return &imageOptions
+	return imageOptions
 }
 
 // All capabilities are enabled when running SCALIBR as a binary.

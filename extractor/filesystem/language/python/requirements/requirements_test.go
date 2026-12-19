@@ -17,7 +17,9 @@ package requirements_test
 import (
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/osv-scalibr/extractor"
@@ -25,7 +27,6 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/internal/units"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/python/requirements"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
-	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/purl"
@@ -388,6 +389,146 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 		},
 		{
+			name: "quoted-r",
+			path: "testdata/quoted-r.txt",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "pandas",
+					Version:  "2.2.3",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 2}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/other-requirements.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pandas==2.2.3"},
+				},
+				{
+					Name:     "PyCrypto",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "PyCrypto"},
+				},
+				{
+					Name:     "GMPY2",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 2}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "GMPY2"},
+				},
+				{
+					Name:     "SymPy",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/quoted-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 3}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "SymPy"},
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
+			name: "long-r",
+			path: "testdata/long-r.txt",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "pandas",
+					Version:  "2.2.3",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 1}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/other-requirements.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pandas==2.2.3"},
+				},
+				{
+					Name:     "PyCrypto",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 2}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "PyCrypto"},
+				},
+				{
+					Name:     "GMPY2",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 2}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 2}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "GMPY2"},
+				},
+				{
+					Name:     "SymPy",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 2}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/no_version.txt", LineNumber: 3}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "SymPy"},
+				},
+				{
+					Name:     "pkg1",
+					Version:  "1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 3}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/trailing_backslash.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pkg1==1.0"},
+				},
+				{
+					Name:     "pyjwt",
+					Version:  "2.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 4}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/extras.txt", LineNumber: 1}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "pyjwt [crypto] == 2.1.0"},
+				},
+				{
+					Name:     "celery",
+					Version:  "4.4.7",
+					PURLType: purl.TypePyPi,
+					Location: extractor.PackageLocation{
+						Descriptor: &location.Location{File: &location.File{Path: "testdata/long-r.txt", LineNumber: 4}},
+						Related: []location.Location{
+							{File: &location.File{Path: "testdata/extras.txt", LineNumber: 2}},
+						},
+					},
+					Metadata: &requirements.Metadata{Requirement: "celery [redis, pytest] == 4.4.7"},
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
 			name: "extras",
 			path: "testdata/extras.txt",
 			wantPackages: []*extractor.Package{
@@ -634,7 +775,7 @@ func TestExtract(t *testing.T) {
 			}
 			e.(*requirements.Extractor).Stats = collector
 
-			fsys := scalibrfs.DirFS(".")
+			fsys := fakefs.DirFS(t, fakefs.CopyTestData(t, "."))
 
 			r, err := fsys.Open(tt.path)
 			defer func() {
@@ -651,7 +792,7 @@ func TestExtract(t *testing.T) {
 				t.Fatalf("Stat(): %v", err)
 			}
 
-			input := &filesystem.ScanInput{FS: scalibrfs.DirFS("."), Path: tt.path, Info: info, Reader: r}
+			input := &filesystem.ScanInput{FS: fsys, Path: tt.path, Info: info, Reader: r}
 			got, err := e.Extract(t.Context(), input)
 			if err != nil {
 				t.Fatalf("Extract(%s): %v", tt.path, err)
@@ -672,5 +813,37 @@ func TestExtract(t *testing.T) {
 				t.Errorf("Extract(%s) recorded file size %v, want file size %v", tt.path, gotFileSizeMetric, info.Size())
 			}
 		})
+	}
+}
+
+type openRecordingFS struct {
+	fstest.MapFS
+
+	opened []string
+}
+
+func (f *openRecordingFS) Open(name string) (fs.File, error) {
+	f.opened = append(f.opened, name)
+	return f.MapFS.Open(name)
+}
+
+func TestExtractEmptyRequirementReference(t *testing.T) {
+	e, err := requirements.New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("requirements.New() error: %v", err)
+	}
+	fsys := &openRecordingFS{MapFS: fstest.MapFS{}}
+	input := &filesystem.ScanInput{
+		FS:     fsys,
+		Path:   "dir/requirements.txt",
+		Reader: strings.NewReader("--requirement\n--requirement=\n--requirement=\"\"\n--requirement ''\n-r\n-r \"\"\n"),
+	}
+	if got, err := e.Extract(t.Context(), input); err != nil {
+		t.Fatalf("Extract() error: %v", err)
+	} else if len(got.Packages) > 0 {
+		t.Errorf("Extract() got %d packages, want 0", len(got.Packages))
+	}
+	if len(fsys.opened) > 0 {
+		t.Errorf("Extract() opened unexpected paths %v, want none", fsys.opened)
 	}
 }

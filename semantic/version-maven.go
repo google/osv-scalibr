@@ -17,7 +17,7 @@ package semantic
 import (
 	"fmt"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -33,7 +33,7 @@ type mavenVersionToken struct {
 }
 
 func (vt *mavenVersionToken) qualifierOrder() (int, error) {
-	_, err := convertToBigInt(vt.value)
+	_, err := convertToUnsignedBigInt(vt.value)
 
 	if err == nil {
 		if vt.prefix == "-" {
@@ -77,8 +77,8 @@ func findKeywordOrder(keyword string) int {
 func (vt *mavenVersionToken) lessThan(wt mavenVersionToken) (bool, error) {
 	// if the prefix is the same, then compare the token:
 	if vt.prefix == wt.prefix {
-		vv, vErr := convertToBigInt(vt.value)
-		wv, wErr := convertToBigInt(wt.value)
+		vv, vErr := convertToUnsignedBigInt(vt.value)
+		wv, wErr := convertToUnsignedBigInt(wt.value)
 
 		// numeric tokens have the same natural order
 		if vErr == nil && wErr == nil {
@@ -231,7 +231,7 @@ func mavenFindTransitions(token string) (ints []int) {
 		ints = append(ints, span[0]+1)
 	}
 
-	sort.Ints(ints)
+	slices.Sort(ints)
 
 	return ints
 }
@@ -317,7 +317,7 @@ func newMavenVersion(str string) MavenVersion {
 			}
 
 			// remove any leading zeros
-			if d, err := convertToBigInt(current); err == nil {
+			if d, err := convertToUnsignedBigInt(current); err == nil {
 				current = d.String()
 			}
 

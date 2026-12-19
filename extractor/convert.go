@@ -72,13 +72,13 @@ func typeSpecificPURL(p *Package) *purl.PackageURL {
 	case purl.TypeComposer:
 		return composerpurl.MakePackageURL(p.Name, p.Version)
 	case purl.TypeGolang:
-		return gopurl.MakePackageURL(p.Name, p.Version)
+		return gopurl.MakePackageURL(p.Name, p.Version, p.Metadata)
 	case purl.TypeHex:
 		return hexpurl.MakePackageURL(p.Name, p.Version)
 	case purl.TypeGithub:
 		return githubPURL(p.Name, p.Version)
 	case purl.TypeDebian, purl.TypeOpkg, purl.TypeFlatpak, purl.TypeApk, purl.TypeCOS, purl.TypeRPM,
-		purl.TypeSnap, purl.TypePacman, purl.TypePortage, purl.TypeNix:
+		purl.TypeSnap, purl.TypePacman, purl.TypePortage, purl.TypeNix, purl.TypeFreeBSD:
 		return ospurl.MakePackageURL(p.Name, p.Version, p.PURLType, p.Metadata)
 	case "windows":
 		return winpurl.MakePackageURL(p.Name, p.Version, p.Metadata)
@@ -106,13 +106,29 @@ func githubPURL(name, version string) *purl.PackageURL {
 	}
 }
 
+// EcosystemProvider can be implemented by package metadata that knows its OSV
+// ecosystem directly, such as metadata from SBOMs or from inputs that state the
+// ecosystem explicitly, rather than it being derived from the PURL type.
+type EcosystemProvider interface {
+	// Ecosystem returns the OSV ecosystem of the package, or an empty value if
+	// the metadata cannot determine it, in which case the ecosystem is derived
+	// from the PURL type as usual.
+	Ecosystem() osvecosystem.Parsed
+}
+
 // toEcosystem converts a SCALIBR package structure into an OSV ecosystem value
 // defined in https://ossf.github.io/osv-schema/#defined-ecosystems
 func toEcosystem(p *Package) osvecosystem.Parsed {
+	// An ecosystem provided by the metadata takes precedence over the PURL type
+	if ep, ok := p.Metadata.(EcosystemProvider); ok {
+		if eco := ep.Ecosystem(); !eco.IsEmpty() {
+			return eco
+		}
+	}
+
 	switch p.PURLType {
 	case purl.TypeDebian, purl.TypeOpkg, purl.TypeApk, purl.TypeRPM,
-		purl.TypeSnap, purl.TypePacman, purl.TypePortage:
-
+		purl.TypeSnap, purl.TypePacman, purl.TypePortage, purl.TypeFreeBSD:
 		return osecosystem.MakeEcosystem(p.Metadata)
 	case purl.TypePyPi:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemPyPI)
@@ -135,7 +151,7 @@ func toEcosystem(p *Package) osvecosystem.Parsed {
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemRubyGems)
 	case purl.TypeNuget:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemNuGet)
-	case purl.TypeHaskell:
+	case purl.TypeHackage:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemHackage)
 	case purl.TypeHex:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemHex)
@@ -149,6 +165,8 @@ func toEcosystem(p *Package) osvecosystem.Parsed {
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemPub)
 	case purl.TypeDHI:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemDockerHardenedImages)
+	case purl.TypeBitnami:
+		return osvecosystem.FromEcosystem(osvconstants.EcosystemBitnami)
 	case purl.TypeGithub:
 		return osvecosystem.FromEcosystem(osvconstants.EcosystemGitHubActions)
 	case purl.TypeSwift:

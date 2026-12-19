@@ -49,7 +49,7 @@ func splitDebianDigitPrefix(str string) (*big.Int, string, error) {
 		i = len(str)
 	}
 
-	digit, err := convertToBigInt(str[:i])
+	digit, err := convertToUnsignedBigInt(str[:i])
 
 	if err != nil {
 		return nil, "", err
@@ -207,7 +207,7 @@ func ParseDebianVersion(str string) (DebianVersion, error) {
 		var err error
 		e, str = splitAround(str, ":", false)
 
-		if epoch, err = convertToBigInt(e); err != nil {
+		if epoch, err = convertToUnsignedBigInt(e); err != nil {
 			return DebianVersion{}, err
 		}
 	}

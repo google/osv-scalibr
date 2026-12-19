@@ -17,6 +17,9 @@ package filesystem
 import (
 	"io/fs"
 	"testing"
+	"testing/fstest"
+
+	"github.com/google/osv-scalibr/stats"
 )
 
 type stubDirEntry struct {
@@ -33,6 +36,37 @@ func (e stubDirEntry) Type() fs.FileMode {
 	return 0
 }
 func (e stubDirEntry) Info() (fs.FileInfo, error) { return nil, nil }
+
+func TestNestedRepositoryRestoresParentGitignore(t *testing.T) {
+	wc := &walkContext{
+		ctx: t.Context(),
+		fs: fstest.MapFS{
+			"repo/.git":       {Mode: fs.ModeDir},
+			"repo/.gitignore": {Data: []byte("ignored/\n")},
+			"repo/inner/.git": {},
+		},
+		stats:         stats.NoopCollector{},
+		fileAPI:       &lazyFileAPI{},
+		useGitignore:  true,
+		repoRootDepth: -1,
+	}
+	enter := func(path string) {
+		t.Helper()
+		if err := wc.handleFile(path, stubDirEntry{isDir: true}, nil); err != nil {
+			t.Fatalf("entering %s: %v", path, err)
+		}
+	}
+	enter("repo")
+	enter("repo/inner")
+	if wc.shouldSkipDir("repo/inner/ignored") {
+		t.Error("parent rule applied inside the nested repository")
+	}
+	wc.postHandleFile("repo/inner", stubDirEntry{isDir: true})
+	enter("repo/sibling")
+	if !wc.shouldSkipDir("repo/sibling/ignored") {
+		t.Error("parent rule lost after leaving the nested repository")
+	}
+}
 
 // TestPostHandleFileOnlyPopsRepoRootDepthForDirectories pins down the
 // push/pop symmetry of repoRootDepthStack. Only directories push onto it, in

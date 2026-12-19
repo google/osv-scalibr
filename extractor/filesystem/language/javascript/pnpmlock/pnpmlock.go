@@ -28,7 +28,7 @@ import (
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
-	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/internal/commitextractor"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/commitextractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/osv"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/log"
@@ -113,6 +113,11 @@ func extractPnpmPackageNameAndVersion(dependencyPath string, lockfileVersion flo
 
 		name, version, _ := strings.Cut(dependencyPath, "@")
 
+		// v9 lockfiles don't track the version of file dependencies, so just bail
+		if strings.HasPrefix(version, "file:") {
+			return "", "", nil
+		}
+
 		if isScoped {
 			name = "@" + name
 		}
@@ -129,8 +134,17 @@ func extractPnpmPackageNameAndVersion(dependencyPath string, lockfileVersion flo
 	parts = parts[1:]
 
 	if strings.HasPrefix(parts[0], "@") {
-		name = strings.Join(parts[:2], "/")
-		parts = parts[2:]
+		// A scoped dependency path normally has the form "@scope/name",
+		// which splits into two parts. However a malformed path such as
+		// "/@scope" leaves a single "@scope" element here, so guard against
+		// slicing past the end before joining the scope and name.
+		if len(parts) < 2 {
+			name = parts[0]
+			parts = parts[1:]
+		} else {
+			name = strings.Join(parts[:2], "/")
+			parts = parts[2:]
+		}
 	} else {
 		name = parts[0]
 		parts = parts[1:]
