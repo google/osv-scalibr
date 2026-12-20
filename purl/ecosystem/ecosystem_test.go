@@ -144,6 +144,11 @@ func TestFromPURL(t *testing.T) {
 			want:    "Debian",
 		},
 		{
+			desc:    "Debian with distro name only",
+			purlStr: "pkg:deb/debian/coreutils@9.7-3?arch=arm64&distro=debian",
+			want:    "Debian",
+		},
+		{
 			desc:    "Ubuntu with version",
 			purlStr: "pkg:deb/ubuntu/nginx@1.18.0?distro=22.04",
 			want:    "Ubuntu:22.04:LTS",
@@ -171,7 +176,7 @@ func TestFromPURL(t *testing.T) {
 		{
 			desc:    "Debian determined from distro prefix without version",
 			purlStr: "pkg:deb/linux/nginx@1.18.0?distro=debian",
-			want:    "Debian:debian",
+			want:    "Debian",
 		},
 		{
 			desc:    "Ubuntu determined from distro prefix without version",
