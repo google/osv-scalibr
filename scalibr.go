@@ -51,7 +51,6 @@ import (
 	"github.com/google/osv-scalibr/result"
 	"github.com/google/osv-scalibr/stats"
 	"github.com/google/osv-scalibr/version"
-	"go.uber.org/multierr"
 )
 
 var (
@@ -242,7 +241,7 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	extractors := pl.FilesystemExtractors(cfg.Plugins)
 	extractors, err := cf.SetupVelesExtractors(extractors)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
@@ -324,18 +323,18 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	annotatorStatus, err := annotator.Run(ctx, annotatorCfg, &sro.Inventory)
 	sro.PluginStatus = append(sro.PluginStatus, annotatorStatus...)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 	}
 
 	enrichers := pl.Enrichers(cfg.Plugins)
 	enrichers, err = ce.SetupVelesEnrichers(enrichers)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
 	if err := validateEnricherRequirements(enrichers, cfg.Capabilities); err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
@@ -349,13 +348,13 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	enricherStatus, err := enricher.Run(ctx, enricherCfg, &sro.Inventory)
 	sro.PluginStatus = append(sro.PluginStatus, enricherStatus...)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 	}
 
 	if cfg.StoreAbsolutePath {
 		err := sro.Inventory.ExpandPathsToAbsolute()
 		if err != nil {
-			sro.Err = multierr.Append(sro.Err, err)
+			sro.Err = errors.Join(sro.Err, err)
 		}
 	}
 
