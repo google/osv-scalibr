@@ -14,18 +14,42 @@
 
 package components
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"image/color"
+
+	"charm.land/lipgloss/v2"
+)
 
 var (
 	// ColorPrimary is the primary highlight color.
 	ColorPrimary = lipgloss.Color("#e62129") // Red, from the OSV logo
 	// ColorDisabled is the color for disabled text.
-	ColorDisabled = lipgloss.AdaptiveColor{Light: "250", Dark: "238"} // Grey
+	// Assumes a dark background until SetDarkBackground is called.
+	ColorDisabled color.Color
 	// SelectedTextStyle is the style for selected text.
 	SelectedTextStyle = lipgloss.NewStyle().Foreground(ColorPrimary)
 	// DisabledTextStyle is the style for disabled text.
-	DisabledTextStyle = lipgloss.NewStyle().Foreground(ColorDisabled)
+	DisabledTextStyle lipgloss.Style
+
+	isDarkBackground bool
 )
+
+func init() {
+	SetDarkBackground(true)
+}
+
+// IsDarkBackground reports whether the terminal has a dark background,
+// for styling components as they are created.
+func IsDarkBackground() bool {
+	return isDarkBackground
+}
+
+// SetDarkBackground updates the background-dependent colors and styles.
+func SetDarkBackground(isDark bool) {
+	isDarkBackground = isDark
+	ColorDisabled = lipgloss.LightDark(isDark)(lipgloss.Color("250"), lipgloss.Color("238")) // Grey
+	DisabledTextStyle = lipgloss.NewStyle().Foreground(ColorDisabled)
+}
 
 // View dimensions
 // width / height refers to the internal text area of the view

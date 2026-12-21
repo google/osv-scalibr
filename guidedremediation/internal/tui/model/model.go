@@ -18,10 +18,10 @@ package model
 import (
 	"os"
 
-	"github.com/charmbracelet/bubbles/help"
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/google/osv-scalibr/guidedremediation/internal/lockfile"
 	"github.com/google/osv-scalibr/guidedremediation/internal/manifest"
 	"github.com/google/osv-scalibr/guidedremediation/internal/remediation"
@@ -124,7 +124,7 @@ func errorAndExit(m Model, err error) (tea.Model, tea.Cmd) {
 
 // Init initializes the model.
 func (m Model) Init() tea.Cmd {
-	return m.st.Init(m)
+	return tea.Batch(tea.RequestBackgroundColor, m.st.Init(m))
 }
 
 // Update updates the model.
@@ -132,20 +132,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch {
-		case msg.Type == tea.KeyCtrlC: // always quit on ctrl+c
+		case msg.String() == "ctrl+c": // always quit on ctrl+c
 			return m, tea.Quit
 		case key.Matches(msg, components.Keys.Help): // toggle help
 			m.help.ShowAll = !m.help.ShowAll
 		}
 	case tea.WindowSizeMsg:
 		m = m.setTermSize(msg.Width, msg.Height)
+	case tea.BackgroundColorMsg:
+		components.SetDarkBackground(msg.IsDark())
+		m.help.Styles = help.DefaultStyles(msg.IsDark())
 	}
 
 	return m.st.Update(m, msg)
 }
 
 // View returns the view of the model.
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	// render both views side-by-side
 	mainStyle, infoStyle := m.getBorderStyles()
 	mainView := mainStyle.Render(m.st.View(m))
@@ -164,7 +167,10 @@ func (m Model) View() string {
 	// add the help to the bottom
 	view = lipgloss.JoinVertical(lipgloss.Center, view, m.help.View(components.Keys))
 
-	return lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, view)
+	v := tea.NewView(lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, view))
+	v.AltScreen = true
+
+	return v
 }
 
 // Error returns the error of the model, if any.

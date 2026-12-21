@@ -21,10 +21,10 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"deps.dev/util/resolve"
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/osv-scalibr/guidedremediation/internal/remediation"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 	"github.com/google/osv-scalibr/guidedremediation/internal/strategy/inplace"
@@ -92,11 +92,15 @@ func newStateChooseStrategy(m Model) stateChooseStrategy {
 		s.relockFixVulns = components.TextView("Re-run with manifest to resolve vulnerabilities by re-locking")
 	}
 
+	inputStyles := textinput.DefaultStyles(components.IsDarkBackground())
+
 	s.depthInput = textinput.New()
+	s.depthInput.SetStyles(inputStyles)
 	s.depthInput.CharLimit = 3
 	s.depthInput.SetValue(strconv.Itoa(m.options.MaxDepth))
 
 	s.severityInput = textinput.New()
+	s.severityInput.SetStyles(inputStyles)
 	s.severityInput.CharLimit = 4
 	s.severityInput.SetValue(strconv.FormatFloat(m.options.MinSeverity, 'g', -1, 64))
 

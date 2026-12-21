@@ -18,10 +18,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 	"github.com/muesli/reflow/wordwrap"
 )
@@ -60,7 +60,7 @@ func NewVulnInfo(vuln resolution.Vulnerability, detailsRenderer DetailsRenderer)
 		height:          ViewMinHeight,
 		cursor:          0,
 		numDetailLines:  5,
-		viewport:        viewport.New(ViewMinWidth, 20),
+		viewport:        viewport.New(viewport.WithWidth(ViewMinWidth), viewport.WithHeight(20)),
 		detailsRenderer: detailsRenderer,
 	}
 	v.viewport.KeyMap = viewport.KeyMap{
@@ -78,8 +78,8 @@ func NewVulnInfo(vuln resolution.Vulnerability, detailsRenderer DetailsRenderer)
 func (v *vulnInfo) Resize(w, h int) ViewModel {
 	v.width = w
 	v.height = h
-	v.viewport.Width = w
-	v.viewport.Height = h
+	v.viewport.SetWidth(w)
+	v.viewport.SetHeight(h)
 	if v.onlyDetails {
 		v.viewport.SetContent(v.detailsOnlyView())
 	}
