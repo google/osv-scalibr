@@ -229,111 +229,6 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
 			},
 		},
 		{
-			name: "unwraps_exact_version_ranges_and_trims_whitespace",
-			xml: `<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="[18.1.0]" />
-    <PackageReference Include="Spaced" Version=" [ 1.2.3-rc.1+sha.abc ] " />
-    <PackageReference Include="FourPart" Version=" 1.2.3.4 " />
-    <PackageReference Include="MajorOnly" Version="2" />
-    <PackageReference Include=" TrimmedName " Version="1.0.0-preview.1.24080.9" />
-  </ItemGroup>
-</Project>`,
-			filePath: "project.csproj",
-			wantPackages: []*extractor.Package{
-				{
-					Name:     "FourPart",
-					Version:  "1.2.3.4",
-					PURLType: purl.TypeNuget,
-					Location: extractor.LocationFromPath("project.csproj"),
-				},
-				{
-					Name:     "MajorOnly",
-					Version:  "2",
-					PURLType: purl.TypeNuget,
-					Location: extractor.LocationFromPath("project.csproj"),
-				},
-				{
-					Name:     "Spaced",
-					Version:  "1.2.3-rc.1+sha.abc",
-					PURLType: purl.TypeNuget,
-					Location: extractor.LocationFromPath("project.csproj"),
-				},
-				{
-					Name:     "TrimmedName",
-					Version:  "1.0.0-preview.1.24080.9",
-					PURLType: purl.TypeNuget,
-					Location: extractor.LocationFromPath("project.csproj"),
-				},
-				{
-					Name:     "YamlDotNet",
-					Version:  "18.1.0",
-					PURLType: purl.TypeNuget,
-					Location: extractor.LocationFromPath("project.csproj"),
-				},
-			},
-		},
-		{
-			name: "emits_empty_version_for_msbuild_expressions_wildcards_and_ranges",
-			xml: `<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="PropExpr" Version="$(RefitPackageVersion)" />
-    <PackageReference Include="PartialProp" Version="1.0.$(Patch)" />
-    <PackageReference Include="BracketedProp" Version="[$(RefitPackageVersion)]" />
-    <PackageReference Include="ItemExpr" Version="@(SomeVersion)" />
-    <PackageReference Include="MetaExpr" Version="%(SomeVersion)" />
-    <PackageReference Include="UnclosedProp" Version="$(Unclosed" />
-    <PackageReference Include="FloatAny" Version="*" />
-    <PackageReference Include="FloatPrerelease" Version="*-*" />
-    <PackageReference Include="FloatMinor" Version="3.6.*" />
-    <PackageReference Include="FloatPreSuffix" Version="1.0.0-beta.*" />
-    <PackageReference Include="BracketedFloat" Version="[1.0.*]" />
-    <PackageReference Include="HalfOpenRange" Version="[1.0.0, 2.0.0)" />
-    <PackageReference Include="ClosedRange" Version="[1.0.0,2.0.0]" />
-    <PackageReference Include="OpenRange" Version="(1.0.0,2.0.0)" />
-    <PackageReference Include="UpperBoundOnly" Version="(,1.0.0]" />
-    <PackageReference Include="LowerBoundOnly" Version="[1.0.0,)" />
-    <PackageReference Include="EmptyBrackets" Version="[]" />
-    <PackageReference Include="DoubleBrackets" Version="[[1.0.0]]" />
-    <PackageReference Include="ParensOnly" Version="(1.0.0)" />
-    <PackageReference Include="WhitespaceVersion" Version="   " />
-    <PackageReference Include="TrailingDash" Version="1.0.0-" />
-    <PackageReference Include="TrailingPlus" Version="1.0.0+" />
-    <PackageReference Include="FiveParts" Version="1.2.3.4.5" />
-    <PackageReference Include="LeadingV" Version="v1.0.0" />
-    <PackageReference Include="NonVersion" Version="not-a-version" />
-  </ItemGroup>
-</Project>`,
-			filePath: "project.csproj",
-			wantPackages: []*extractor.Package{
-				{Name: "BracketedFloat", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "BracketedProp", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "ClosedRange", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "DoubleBrackets", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "EmptyBrackets", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "FiveParts", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "FloatAny", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "FloatMinor", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "FloatPreSuffix", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "FloatPrerelease", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "HalfOpenRange", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "ItemExpr", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "LeadingV", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "LowerBoundOnly", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "MetaExpr", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "NonVersion", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "OpenRange", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "ParensOnly", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "PartialProp", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "PropExpr", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "TrailingDash", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "TrailingPlus", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "UnclosedProp", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "UpperBoundOnly", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-				{Name: "WhitespaceVersion", Version: "", PURLType: purl.TypeNuget, Location: extractor.LocationFromPath("project.csproj")},
-			},
-		},
-		{
 			name: "file path is recorded in locations",
 			xml: `<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
@@ -372,5 +267,63 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
 				t.Errorf("ExtractPackagesFromMSBuildXML() diff (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestExtractPackagesFromMSBuildXML_Versions(t *testing.T) {
+	tests := []struct {
+		version string
+		want    string
+	}{
+		{"[18.1.0]", "18.1.0"},
+		{" [ 1.2.3-rc.1+sha.abc ] ", "1.2.3-rc.1+sha.abc"},
+		{" 1.2.3.4 ", "1.2.3.4"},
+		{"2", "2"},
+		{"1.0.0-preview.1.24080.9", "1.0.0-preview.1.24080.9"},
+		{"$(RefitPackageVersion)", ""},
+		{"1.0.$(Patch)", ""},
+		{"[$(RefitPackageVersion)]", ""},
+		{"@(SomeVersion)", ""},
+		{"%(SomeVersion)", ""},
+		{"$(Unclosed", ""},
+		{"*", ""},
+		{"*-*", ""},
+		{"3.6.*", ""},
+		{"1.0.0-beta.*", ""},
+		{"[1.0.*]", ""},
+		{"[1.0.0, 2.0.0)", ""},
+		{"[1.0.0,2.0.0]", ""},
+		{"(1.0.0,2.0.0)", ""},
+		{"(,1.0.0]", ""},
+		{"[1.0.0,)", ""},
+		{"[]", ""},
+		{"[[1.0.0]]", ""},
+		{"(1.0.0)", ""},
+		{"   ", ""},
+		{"1.0.0-", ""},
+		{"1.0.0+", ""},
+		{"1.2.3.4.5", ""},
+		{"v1.0.0", ""},
+		{"not-a-version", ""},
+	}
+
+	for _, tt := range tests {
+		xml := `<Project><ItemGroup>
+  <PackageReference Include=" Refit " Version="` + tt.version + `" />
+</ItemGroup></Project>`
+		got, err := common.ExtractPackagesFromMSBuildXML(strings.NewReader(xml), "project.csproj")
+		if err != nil {
+			t.Errorf("Version %q: unexpected error: %v", tt.version, err)
+			continue
+		}
+		want := []*extractor.Package{{
+			Name:     "Refit",
+			Version:  tt.want,
+			PURLType: purl.TypeNuget,
+			Location: extractor.LocationFromPath("project.csproj"),
+		}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("Version %q: diff (-want +got):\n%s", tt.version, diff)
+		}
 	}
 }

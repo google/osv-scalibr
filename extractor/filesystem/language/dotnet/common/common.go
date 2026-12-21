@@ -52,10 +52,10 @@ type Project struct {
 
 // ExtractPackagesFromMSBuildXML decodes an MSBuild-style XML document from r and
 // returns the NuGet packages declared as <PackageReference> elements.
-// Exact NuGet version ranges (e.g. "[1.2.3]") are unwrapped to "1.2.3".
+// Single-value NuGet ranges (e.g. "[1.2.3]") are unwrapped to "1.2.3".
 // Entries whose name is missing or contains an MSBuild expression are skipped.
 // Entries whose version is missing or not a concrete NuGet version (such as an
-// MSBuild expression, wildcard, or non-exact range) are emitted with an empty
+// MSBuild expression, wildcard, or two-bound range) are emitted with an empty
 // version. The filePath is recorded in each package's Location field.
 func ExtractPackagesFromMSBuildXML(r io.Reader, filePath string) ([]*extractor.Package, error) {
 	var proj Project
@@ -70,7 +70,7 @@ func ExtractPackagesFromMSBuildXML(r io.Reader, filePath string) ([]*extractor.P
 		for _, pkg := range ig.PackageReferences {
 			name := strings.TrimSpace(pkg.Include)
 			if name == "" || containsMSBuildExpression(name) {
-				log.Warnf("Skipping package with missing or unresolved name: %+v", pkg)
+				log.Warnf("Skipping package with missing or unresolved name %q in %q", pkg.Include, filePath)
 				continue
 			}
 
@@ -96,10 +96,8 @@ func ExtractPackagesFromMSBuildXML(r io.Reader, filePath string) ([]*extractor.P
 	return result, nil
 }
 
-// normalizeNuGetVersion trims whitespace, unwraps exact-version range syntax
-// (e.g. "[1.2.3]" -> "1.2.3"), and returns an empty string when the result is
-// not a concrete NuGet version (such as an MSBuild expression, wildcard, or
-// non-exact version range).
+// normalizeNuGetVersion accepts plain versions and single-value pins like
+// "[1.2.3]". Leave all other ranges unresolved for dependency resolution.
 func normalizeNuGetVersion(raw string) string {
 	v := strings.TrimSpace(raw)
 	if strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]") && !strings.Contains(v, ",") {
