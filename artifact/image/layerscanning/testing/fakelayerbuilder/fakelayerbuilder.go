@@ -53,7 +53,7 @@ import (
 	"github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakelayer"
 	"github.com/google/osv-scalibr/artifact/image/whiteout"
 	"github.com/opencontainers/go-digest"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 func parseFakeLayerFileFromPath(path string) (FakeTestLayers, error) {
