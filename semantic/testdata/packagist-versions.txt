@@ -72,7 +72,6 @@ v1.0pl1 = v1.0pl1
 4.3-2RC1 < 4.3-2RC2
 4.3-2RC2 > 4.3-2beta5
 4.3-2 > 4.3-2beta1
-1.0.0 > 1.0
 1.0.0rc2 = 1.0.0.rc2
 
 v1 < 2
@@ -89,6 +88,20 @@ dev-foo < 1.26.0
 1.25.0beta2.1 = 1.25.0-b2.1
 1.26.0 > dev-foo
 1.25.0 > 1.24.0
+
+// Composer pads versions to four numbers before it compares them
+// (VersionParser::normalize), so these are the same versions
+1.0.0 = 1.0
+1.0.0 = 1.0.0.0
+1.0-beta = 1.0.0-beta
+v3.8 = 3.8.0
+1 > 1.0.0-beta
+
+// moodle/moodle 3.8 is affected by GHSA-93wh-35r4-6qmw (introduced 3.8.0, fixed 3.8.8)
+3.8 = 3.8.0
+3.8 < 3.8.8
+// composer/composer 1.0 is not affected by GHSA-725m-w832-q973 (fixed 1.0.0)
+1.0 = 1.0.0
 
 // Edge case tests
 1.2.3.# = 1.2.3
