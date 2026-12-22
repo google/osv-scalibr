@@ -21,7 +21,7 @@ import (
 
 	"deps.dev/util/resolve"
 	"deps.dev/util/resolve/schema"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // ResolutionUniverse defines a mock resolution universe.

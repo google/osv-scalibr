@@ -28,7 +28,7 @@ import (
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
