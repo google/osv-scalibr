@@ -1,6 +1,7 @@
 [versions]
 groovy = "3.0.5"
 checkstyle = "8.37"
+log4j = { strictly = "2.17.1" }
 
 [libraries]
 # 1. String shorthand
@@ -27,7 +28,10 @@ rich-prefer = { module = "org.example:pref", version = { prefer = "1.0" } }
 # 8. Rich version with ref nested in object form
 groovy-json = { module = "org.codehaus.groovy:groovy-json", version = { ref = "groovy" } }
 
-# 9. Missing version — Gradle allows this; we emit unpinned
+# 9. version.ref to a rich version in [versions]
+log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+
+# 10. Missing version — Gradle allows this; we emit unpinned
 unversioned = { module = "org.example:noversion" }
 
 [bundles]
