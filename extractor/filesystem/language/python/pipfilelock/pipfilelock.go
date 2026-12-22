@@ -164,9 +164,9 @@ func findLineNumber(content []byte, group string, pkgName string) int {
 	currentGroup := ""
 	lineIdx := 0
 
-	defaultPrefix := fmt.Sprintf(`"%s":`, jsonGroupDefault)
-	developPrefix := fmt.Sprintf(`"%s":`, jsonGroupDevelop)
-	expectedKey := fmt.Sprintf(`"%s":`, pkgName)
+	defaultPrefix := fmt.Sprintf("%q:", jsonGroupDefault)
+	developPrefix := fmt.Sprintf("%q:", jsonGroupDevelop)
+	expectedKey := fmt.Sprintf("%q:", pkgName)
 
 	for scanner.Scan() {
 		lineIdx++

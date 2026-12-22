@@ -184,7 +184,7 @@ func (d Detector) Scan(ctx context.Context, scanRoot *scalibrfs.ScanRoot, px *pa
 func sparkUIHTTPQuery(ctx context.Context, sparkDomain string, sparkPort int, cmdExec string) int {
 	client := &http.Client{Timeout: defaultTimeout}
 
-	targetURL := fmt.Sprintf("http://%s/?doAs=`%s`", net.JoinHostPort(sparkDomain, strconv.Itoa(sparkPort)), cmdExec)
+	targetURL := fmt.Sprintf("http://%s/?doAs=%#q", net.JoinHostPort(sparkDomain, strconv.Itoa(sparkPort)), cmdExec)
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	req.Header.Add("Accept", "*/*")
 	resp, err := client.Do(req)

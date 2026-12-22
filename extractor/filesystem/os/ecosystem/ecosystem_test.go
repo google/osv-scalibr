@@ -23,14 +23,13 @@ import (
 	dpkgmeta "github.com/google/osv-scalibr/extractor/filesystem/os/dpkg/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/ecosystem"
 	flatpakmeta "github.com/google/osv-scalibr/extractor/filesystem/os/flatpak/metadata"
+	freebsdmeta "github.com/google/osv-scalibr/extractor/filesystem/os/freebsd/metadata"
 	nixmeta "github.com/google/osv-scalibr/extractor/filesystem/os/nix/metadata"
 	pacmanmeta "github.com/google/osv-scalibr/extractor/filesystem/os/pacman/metadata"
 	portagemeta "github.com/google/osv-scalibr/extractor/filesystem/os/portage/metadata"
 	ospurl "github.com/google/osv-scalibr/extractor/filesystem/os/purl"
 	rpmmeta "github.com/google/osv-scalibr/extractor/filesystem/os/rpm/metadata"
 	snapmeta "github.com/google/osv-scalibr/extractor/filesystem/os/snap/metadata"
-	cdxmeta "github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx/metadata"
-	spdxmeta "github.com/google/osv-scalibr/extractor/filesystem/sbom/spdx/metadata"
 	"github.com/google/osv-scalibr/purl"
 )
 
@@ -105,6 +104,50 @@ func TestMakeEcosystemAPK(t *testing.T) {
 			},
 			want: "Chainguard",
 		},
+		{
+			desc: "MinimOS",
+			metadata: &apkmeta.Metadata{
+				OSID: "minimos",
+			},
+			want: "MinimOS",
+		},
+		{
+			desc: "MinimOS_version_not_used_as_suffix",
+			metadata: &apkmeta.Metadata{
+				OSID:        "minimos",
+				OSVersionID: "20241031",
+			},
+			want: "MinimOS",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.desc, func(t *testing.T) {
+			got := ecosystem.MakeEcosystem(tt.metadata)
+			if diff := cmp.Diff(tt.want, got.String()); diff != "" {
+				t.Errorf("ecosystem.MakeEcosystem(%v) (-want +got):\n%s", tt.metadata, diff)
+			}
+		})
+	}
+}
+
+func TestMakeEcosystemFreeBSD(t *testing.T) {
+	tests := []struct {
+		desc     string
+		metadata *freebsdmeta.Metadata
+		want     string
+	}{
+		{
+			desc: "with_version",
+			metadata: &freebsdmeta.Metadata{
+				OSVersionID: "14.0",
+			},
+			want: "FreeBSD:14.0",
+		},
+		{
+			desc:     "without_version",
+			metadata: &freebsdmeta.Metadata{},
+			want:     "FreeBSD",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.desc, func(t *testing.T) {
@@ -141,6 +184,21 @@ func TestMakeEcosystemDebian(t *testing.T) {
 				OSVersionID: "12",
 			},
 			want: "Debian:12",
+		},
+		{
+			desc: "Echo",
+			metadata: &dpkgmeta.Metadata{
+				OSID: "echo",
+			},
+			want: "Echo",
+		},
+		{
+			desc: "Echo_version_not_used_as_suffix",
+			metadata: &dpkgmeta.Metadata{
+				OSID:        "echo",
+				OSVersionID: "2.0",
+			},
+			want: "Echo",
 		},
 		{
 			desc: "OS_ID_present_(OpenWrt),_not_valid_ecosystem,_so_ecosystem_should_be_empty",
@@ -272,11 +330,45 @@ func TestEcosystemRPM(t *testing.T) {
 			want: "Red Hat:enterprise_linux:9::baseos",
 		},
 		{
-			desc: "rocky",
+			desc: "rocky_no_version",
 			metadata: &rpmmeta.Metadata{
 				OSID: "rocky",
 			},
 			want: "Rocky Linux",
+		},
+		{
+			desc: "rocky_8",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			// Real VERSION_ID from rockylinux:8 docker image is "8.10" not "8".
+			// OSV.dev RLSA advisories use "Rocky Linux:8" (major only).
+			desc: "rocky_8_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "8.10",
+			},
+			want: "Rocky Linux:8",
+		},
+		{
+			desc: "rocky_9",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9",
+			},
+			want: "Rocky Linux:9",
+		},
+		{
+			desc: "rocky_9_point_release",
+			metadata: &rpmmeta.Metadata{
+				OSID:        "rocky",
+				OSVersionID: "9.5",
+			},
+			want: "Rocky Linux:9",
 		},
 		{
 			desc: "openEuler_base_version_from_pretty_name",
@@ -1188,179 +1280,6 @@ func TestMakePackageURLNix(t *testing.T) {
 			got := ospurl.MakePackageURL(pkgName, pkgVersion, purl.TypeNix, tt.metadata)
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("ospurl.MakePackageURL(%v): unexpected PURL (-want +got):\n%s", tt.metadata, diff)
-			}
-		})
-	}
-}
-
-func TestMakeEcosystemSBOM(t *testing.T) {
-	tests := []struct {
-		desc     string
-		metadata any
-		want     string
-	}{
-		{
-			desc: "SPDX Alpine",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "alpine",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "v3.18"}),
-				},
-			},
-			want: "Alpine:v3.18",
-		},
-		{
-			desc: "SPDX Alpine (no v prefix)",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "alpine",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "3.18"}),
-				},
-			},
-			want: "Alpine:v3.18",
-		},
-		{
-			desc: "CDX Alpine",
-			metadata: &cdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "alpine",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "v3.18"}),
-				},
-			},
-			want: "Alpine:v3.18",
-		},
-		{
-			desc: "SPDX Wolfi",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:      purl.TypeApk,
-					Namespace: "wolfi",
-					Name:      "nginx",
-					Version:   "1.18.0",
-				},
-			},
-			want: "Wolfi",
-		},
-		{
-			desc: "SPDX Alpine invalid distro version",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "alpine",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "bad"}),
-				},
-			},
-			want: "Alpine",
-		},
-		{
-			desc: "SPDX Alpine invalid distro version (no minor)",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "alpine",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "v3"}),
-				},
-			},
-			want: "Alpine",
-		},
-		{
-			desc: "SPDX Wolfi with distro (should ignore distro)",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeApk,
-					Namespace:  "wolfi",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "v3.18"}),
-				},
-			},
-			want: "Wolfi",
-		},
-		{
-			desc: "SPDX Debian with version",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeDebian,
-					Namespace:  "debian",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "11"}),
-				},
-			},
-			want: "Debian:11",
-		},
-		{
-			desc: "SPDX Ubuntu with codename",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeDebian,
-					Namespace:  "ubuntu",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "jammy"}),
-				},
-			},
-			want: "Ubuntu:22.04:LTS",
-		},
-		{
-			desc: "SPDX Debian with sid",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeDebian,
-					Namespace:  "debian",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "sid"}),
-				},
-			},
-			want: "Debian:sid",
-		},
-		{
-			desc: "SPDX Debian with experimental",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeDebian,
-					Namespace:  "debian",
-					Name:       "nginx",
-					Version:    "1.18.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "experimental"}),
-				},
-			},
-			want: "Debian:experimental",
-		},
-		{
-			desc: "SPDX Non-apk purl with distro (should ignore)",
-			metadata: &spdxmeta.Metadata{
-				PURL: &purl.PackageURL{
-					Type:       purl.TypeNPM,
-					Namespace:  "",
-					Name:       "foo",
-					Version:    "1.0.0",
-					Qualifiers: purl.QualifiersFromMap(map[string]string{"distro": "v3.18"}),
-				},
-			},
-			want: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.desc, func(t *testing.T) {
-			got := ecosystem.MakeEcosystem(tt.metadata)
-			if diff := cmp.Diff(tt.want, got.String()); diff != "" {
-				t.Errorf("ecosystem.MakeEcosystem(%v) (-want +got):\n%s", tt.metadata, diff)
 			}
 		})
 	}

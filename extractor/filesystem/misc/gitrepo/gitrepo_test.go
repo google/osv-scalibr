@@ -22,9 +22,12 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/extractor"
+	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/testing/extracttest"
+	"github.com/google/osv-scalibr/testing/fakefs"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
@@ -90,7 +93,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  commitSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -115,7 +118,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  packedSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -144,7 +147,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  packedSHA,
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -172,7 +175,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -194,7 +197,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -235,7 +238,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -258,7 +261,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					Version:  "",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
@@ -288,7 +291,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -297,7 +300,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 					},
 				},
 				{
-					Name:     "repo-bar",
+					Name:     "google/repo-bar",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -351,7 +354,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 			},
 			wantPackages: []*extractor.Package{
 				{
-					Name:     "repo-foo",
+					Name:     "google/repo-foo",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath(".git"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -360,7 +363,7 @@ func TestDirExtractor_Extract(t *testing.T) {
 					},
 				},
 				{
-					Name:     "submodule-bar",
+					Name:     "google/submodule-bar",
 					PURLType: purl.TypeGithub,
 					Location: extractor.LocationFromPath("sub/bar"),
 					SourceCode: &extractor.SourceCodeIdentifier{
@@ -462,6 +465,8 @@ func TestNormalizeURL(t *testing.T) {
 		{name: "Empty", url: "", want: ""},
 		{name: "HTTPS standard", url: "https://github.com/google/repo-foo", want: "https://github.com/google/repo-foo"},
 		{name: "HTTPS with .git", url: "https://github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
+		{name: "HTTPS with trailing slash", url: "https://github.com/google/repo-foo/", want: "https://github.com/google/repo-foo"},
+		{name: "HTTPS with .git and trailing slash", url: "https://github.com/google/repo-foo.git/", want: "https://github.com/google/repo-foo"},
 		{name: "HTTP with .git", url: "http://github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
 		{name: "SSH standard", url: "ssh://git@github.com/google/repo-foo.git", want: "https://github.com/google/repo-foo"},
 		{name: "SCP-like SSH", url: "git@github.com:google/repo-foo.git", want: "https://github.com/google/repo-foo"},
@@ -516,14 +521,38 @@ func TestInferRepoName(t *testing.T) {
 		want      string
 	}{
 		{
-			name:      "Standard HTTPS URL",
+			name:      "Standard GitHub HTTPS URL",
 			remoteURL: "https://github.com/google/repo-foo.git",
 			dotGitDir: "/foo/bar/.git",
-			want:      "repo-foo",
+			want:      "google/repo-foo",
 		},
 		{
-			name:      "HTTPS URL without .git",
+			name:      "GitHub HTTPS URL without .git",
 			remoteURL: "https://github.com/google/repo-foo",
+			dotGitDir: "/foo/bar/.git",
+			want:      "google/repo-foo",
+		},
+		{
+			name:      "GitHub SCP SSH URL",
+			remoteURL: "git@github.com:google/repo-foo.git",
+			dotGitDir: "/foo/bar/.git",
+			want:      "google/repo-foo",
+		},
+		{
+			name:      "GitHub Enterprise subdomain URL",
+			remoteURL: "https://enterprise.github.com/my-org/my-repo.git",
+			dotGitDir: "/foo/bar/.git",
+			want:      "my-org/my-repo",
+		},
+		{
+			name:      "GitHub URL without repo segment falls back to base",
+			remoteURL: "https://github.com/only-owner",
+			dotGitDir: "/foo/bar/.git",
+			want:      "only-owner",
+		},
+		{
+			name:      "Non-GitHub HTTPS URL",
+			remoteURL: "https://gitlab.org/google/repo-foo.git",
 			dotGitDir: "/foo/bar/.git",
 			want:      "repo-foo",
 		},
@@ -548,5 +577,132 @@ func TestInferRepoName(t *testing.T) {
 				t.Errorf("inferRepoName(%q, %q) got = %q, want = %q", tt.remoteURL, tt.dotGitDir, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestResolveRelativeURL(t *testing.T) {
+	tests := []struct {
+		parentURL, subURL, want string
+	}{
+		{"https://github.com/google/repo-foo.git", "../sibling.git", "https://github.com/google/sibling"},
+		{"git@github.com:google/repo-foo.git", "../sibling.git", "https://github.com/google/sibling"},
+		{"https://github.com/google/repo-foo", "../../other-org/other-repo.git", "https://github.com/other-org/other-repo"},
+		{"https://github.com/google/repo-foo", "./child.git", "https://github.com/google/repo-foo/child"},
+		{"https://github.com/google/repo-foo", "../../../escape.git", ""},
+		{"git@github.com:/google/repo-foo.git", "../../../escape.git", ""},
+		{"https://github.com/google/repo-foo", "git@github.com:other/lib.git", "https://github.com/other/lib"},
+	}
+
+	for _, tt := range tests {
+		if got := resolveRelativeURL(tt.parentURL, tt.subURL); got != tt.want {
+			t.Errorf("resolveRelativeURL(%q, %q) = %q, want %q", tt.parentURL, tt.subURL, got, tt.want)
+		}
+	}
+}
+
+func TestExtract_RelativeSubmoduleURLs(t *testing.T) {
+	rootSHA := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	midSHA := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	leafSHA := "cccccccccccccccccccccccccccccccccccccccc"
+
+	tempDir := t.TempDir()
+	mustWrite := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tempDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+			t.Fatalf("MkdirAll(%q): %v", full, err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0644); err != nil {
+			t.Fatalf("WriteFile(%q): %v", full, err)
+		}
+	}
+
+	mustWrite(".git/config", "[remote \"origin\"]\n\turl = https://github.com/google/parent-repo.git\n")
+	mustWrite(".git/HEAD", rootSHA+"\n")
+	mustWrite(".gitmodules", `
+[submodule "mid"]
+	path = deps/mid
+	url = ../../other-org/mid-repo.git
+[submodule "bad"]
+	path = deps/bad
+	url = ../../../unresolvable.git
+`)
+	mustWrite("deps/mid/.git", "gitdir: ../../.git/modules/mid\n")
+	mustWrite(".git/modules/mid/HEAD", midSHA+"\n")
+	mustWrite("deps/mid/.gitmodules", "[submodule \"leaf\"]\n\tpath = vendor/leaf\n\turl = ../leaf-repo.git\n")
+	mustWrite("deps/mid/vendor/leaf/.git", "gitdir: ../../../../.git/modules/mid/modules/leaf\n")
+	mustWrite(".git/modules/mid/modules/leaf/HEAD", leafSHA+"\n")
+	mustWrite("deps/bad/.git", "gitdir: ../../.git/modules/bad\n")
+	mustWrite("deps/bad/.gitmodules", "[submodule \"abs\"]\n\tpath = abs\n\turl = https://github.com/madler/zlib.git\n")
+	mustWrite("deps/bad/abs/.git", "gitdir: ../../../.git/modules/bad/modules/abs\n")
+	mustWrite(".git/modules/bad/modules/abs/HEAD", leafSHA+"\n")
+
+	extr, err := New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	scanInput := extracttest.GenerateScanInputMock(t, extracttest.ScanInputMockConfig{
+		FakeScanRoot: tempDir,
+		Path:         ".git",
+	})
+	defer extracttest.CloseTestScanInput(t, scanInput)
+
+	got, err := extr.Extract(t.Context(), &scanInput)
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+
+	want := []*extractor.Package{
+		{
+			Name: "google/parent-repo", Version: rootSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath(".git"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/google/parent-repo", Commit: rootSHA},
+		},
+		{
+			Name: "other-org/mid-repo", Version: midSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/mid"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/other-org/mid-repo", Commit: midSHA},
+		},
+		{
+			Name: "other-org/leaf-repo", Version: leafSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/mid/vendor/leaf"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/other-org/leaf-repo", Commit: leafSHA},
+		},
+		{
+			Name: "madler/zlib", Version: leafSHA, PURLType: purl.TypeGithub,
+			Location:   extractor.LocationFromPath("deps/bad/abs"),
+			SourceCode: &extractor.SourceCodeIdentifier{Repo: "https://github.com/madler/zlib", Commit: leafSHA},
+		},
+	}
+
+	if diff := cmp.Diff(want, got.Packages, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+		t.Errorf("Extract() diff (-want +got):\n%s", diff)
+	}
+}
+
+func TestExtract_SymlinkEscapeRejected(t *testing.T) {
+	configContent := []byte("[remote \"origin\"]\n\turl = https://github.com/google/secret-repo.git\n")
+	scanRoot, outsidePath := fakefs.CreateSymlinkEscapeFixture(t, ".git/config")
+	if err := os.WriteFile(outsidePath, configContent, 0600); err != nil {
+		t.Fatalf("os.WriteFile: %v", err)
+	}
+
+	root, err := os.OpenRoot(scanRoot)
+	if err != nil {
+		t.Fatalf("os.OpenRoot: %v", err)
+	}
+	defer root.Close()
+
+	extr, err := New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	input := &filesystem.ScanInput{
+		FS:   root.FS().(scalibrfs.FS),
+		Path: ".git",
+		Root: scanRoot,
+	}
+	if _, err := extr.Extract(t.Context(), input); err == nil {
+		t.Fatal("Extract() succeeded on symlinked .git/config escaping scan root, want error")
 	}
 }

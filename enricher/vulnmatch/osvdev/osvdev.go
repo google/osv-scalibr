@@ -24,12 +24,11 @@ import (
 	"time"
 
 	"github.com/google/osv-scalibr/enricher"
-	osvutil "github.com/google/osv-scalibr/enricher/vulnmatch/internal/osvutil"
+	osvutil "github.com/google/osv-scalibr/enricher/vulnmatch/osvutil"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/plugin"
-	scalibrversion "github.com/google/osv-scalibr/version"
 	"golang.org/x/sync/errgroup"
 	"osv.dev/bindings/go/osvdev"
 	"osv.dev/bindings/go/osvdevexperimental"
@@ -73,7 +72,7 @@ func New(cfg *config.PluginConfig) (enricher.Enricher, error) {
 
 	client := osvdev.DefaultClient()
 	client.HTTPClient = httpClient
-	client.Config.UserAgent = "osv-scalibr/" + scalibrversion.ScannerVersion
+	client.Config.UserAgent = ""
 
 	initialQueryTimeout := 5 * time.Minute
 	if cfg.ProtoConfig != nil {
@@ -100,18 +99,18 @@ func NewWithClient(c Client, initialQueryTimeout time.Duration) enricher.Enriche
 }
 
 // Name of the Enricher.
-func (Enricher) Name() string {
+func (*Enricher) Name() string {
 	return Name
 }
 
 // Version of the Enricher.
-func (Enricher) Version() int {
+func (*Enricher) Version() int {
 	return version
 }
 
 // Requirements of the Enricher.
 // Needs network access so it can query the osv.dev api
-func (Enricher) Requirements() *plugin.Capabilities {
+func (*Enricher) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{
 		Network: plugin.NetworkOnline,
 	}
@@ -120,7 +119,7 @@ func (Enricher) Requirements() *plugin.Capabilities {
 // RequiredPlugins returns the plugins that are required to be enabled for this
 // Enricher to run. While it works on the results of other extractors,
 // the Enricher itself can run independently.
-func (Enricher) RequiredPlugins() []string {
+func (*Enricher) RequiredPlugins() []string {
 	return []string{}
 }
 
@@ -243,6 +242,10 @@ func (e *Enricher) makeVulnerabilitiesRequest(ctx context.Context, vulnIDs []str
 }
 
 func pkgToQuery(pkg *extractor.Package) *osvapipb.Query {
+	if osvutil.IsLocal(pkg) {
+		return nil
+	}
+
 	np := osvutil.ParsePackage(pkg)
 
 	// If the ecosystem is GIT, we prioritize commit queries.

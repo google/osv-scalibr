@@ -49,7 +49,7 @@ func canonicalizeRubyGemVersion(str string) string {
 
 func groupSegments(segs []string) (numbers []string, build []string) {
 	for _, seg := range segs {
-		_, err := convertToBigInt(seg)
+		_, err := convertToUnsignedBigInt(seg)
 
 		if len(build) > 0 || err != nil {
 			build = append(build, seg)
@@ -92,8 +92,8 @@ func compareRubyGemsComponents(a, b []string) int {
 		as := fetch(a, i, "0")
 		bs := fetch(b, i, "0")
 
-		ai, aErr := convertToBigInt(as)
-		bi, bErr := convertToBigInt(bs)
+		ai, aErr := convertToUnsignedBigInt(as)
+		bi, bErr := convertToUnsignedBigInt(bs)
 
 		switch {
 		case aErr == nil && bErr == nil:

@@ -23,17 +23,19 @@ import (
 
 var (
 	keyRe = regexp.MustCompile(`AQ\.Ab8R[a-zA-Z0-9_-]{46}`)
+	b64Re = regexp.MustCompile(`QVEuQWI4U[a-zA-Z0-9\+/]{62}=`)
 )
 
 const (
-	maxKeyLen = 53
+	maxKeyLen = 72
 )
 
 // NewDetector creates a new Veles Detector that finds candidate GCP Express Mode API keys.
 func NewDetector() veles.Detector {
 	return &simpletoken.Detector{
-		Re:     keyRe,
-		MaxLen: maxKeyLen,
+		Re:       keyRe,
+		ReBase64: b64Re,
+		MaxLen:   maxKeyLen,
 		FromMatch: func(b []byte) (veles.Secret, bool) {
 			return APIKey{Key: string(b)}, true
 		},

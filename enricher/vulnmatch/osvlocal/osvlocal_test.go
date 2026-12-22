@@ -16,6 +16,7 @@ package osvlocal
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -27,6 +28,7 @@ import (
 	"github.com/google/osv-scalibr/enricher"
 	"github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/fakeserver"
 	"github.com/google/osv-scalibr/extractor"
+	jsmeta "github.com/google/osv-scalibr/extractor/filesystem/language/javascript/metadata"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/plugin"
@@ -69,8 +71,27 @@ func TestRequirements(t *testing.T) {
 		t.Errorf("New() = %v, want nil", err)
 	}
 
-	if e.Requirements().Network != plugin.NetworkOffline {
-		t.Errorf("requirements.Network = %v, want %v", e.Requirements().Network, plugin.NetworkOffline)
+	if e.Requirements().Network != plugin.NetworkAny {
+		t.Errorf("requirements.Network = %v, want %v", e.Requirements().Network, plugin.NetworkAny)
+	}
+}
+
+func TestEnrichVersionlessPackageWithoutCache(t *testing.T) {
+	e := &Enricher{localPath: t.TempDir(), download: false, httpClient: http.DefaultClient}
+	pkg := &extractor.Package{Name: "Refit", PURLType: purl.TypeNuget}
+	inv := &inventory.Inventory{Packages: []*extractor.Package{pkg}}
+
+	if err := e.Enrich(t.Context(), nil, inv); err != nil {
+		t.Fatalf("Enrich() with no version: %v", err)
+	}
+	if len(inv.PackageVulns) != 0 || len(inv.Packages) != 1 || inv.Packages[0] != pkg {
+		t.Errorf("Enrich() should preserve the versionless package without findings, got %+v", inv)
+	}
+
+	// With a version, the same package requires the missing database.
+	pkg.Version = "1.0.0"
+	if err := e.Enrich(t.Context(), nil, inv); !errors.Is(err, errOfflineDatabaseNotFound) {
+		t.Errorf("Enrich() with a version: got %v, want %v", err, errOfflineDatabaseNotFound)
 	}
 }
 
@@ -80,10 +101,55 @@ func TestEnrich(t *testing.T) {
 
 	var (
 		jsPkg      = &extractor.Package{Name: "express", Version: "4.17.1", PURLType: purl.TypeNPM}
+		localJsPkg = &extractor.Package{
+			Name:     "express",
+			Version:  "4.17.1",
+			PURLType: purl.TypeNPM,
+			Metadata: &jsmeta.JavascriptPackageMetadata{
+				Source: jsmeta.Local,
+			},
+		}
 		goPkg      = &extractor.Package{Name: "github.com/gin-gonic/gin", Version: "1.8.1", PURLType: purl.TypeGolang}
 		fzfPkg     = &extractor.Package{Name: "fzf", Version: "0.63.0", PURLType: purl.TypeBrew}
 		pyPkg      = &extractor.Package{Name: "requests", Version: "1.63.0", PURLType: purl.TypePyPi}
+		rustPkg    = &extractor.Package{Name: "serde", Version: "1.0.0", PURLType: purl.TypeCargo} // missing db
 		unknownPkg = &extractor.Package{Name: "unknown", PURLType: purl.TypeGolang}
+		versionPkg = &extractor.Package{Version: "1.0.0"}
+		gitPkg     = &extractor.Package{
+			Name:     "some-git-dep",
+			Version:  "",
+			PURLType: purl.TypeGit,
+			SourceCode: &extractor.SourceCodeIdentifier{
+				Repo:   "https://github.com/some/repo",
+				Commit: "1234567890abcdef1234567890abcdef12345678",
+			},
+		}
+		gitPkgWithTag = &extractor.Package{
+			Name:     "some-git-dep",
+			Version:  "1.0.0",
+			PURLType: purl.TypeGit,
+			SourceCode: &extractor.SourceCodeIdentifier{
+				Repo:   "https://github.com/some/repo",
+				Commit: "1234567890abcdef1234567890abcdef12345678",
+			},
+		}
+		gitPkgWithVTag = &extractor.Package{
+			Name:     "some-git-dep",
+			Version:  "v1.0.0",
+			PURLType: purl.TypeGit,
+			SourceCode: &extractor.SourceCodeIdentifier{
+				Repo:   "https://github.com/some/repo",
+				Commit: "1234567890abcdef1234567890abcdef12345678",
+			},
+		}
+		goPkgWithCommit = &extractor.Package{
+			Name:     "github.com/gin-gonic/gin",
+			Version:  "1.8.1",
+			PURLType: purl.TypeGolang,
+			SourceCode: &extractor.SourceCodeIdentifier{
+				Commit: "1234567890abcdef1234567890abcdef12345678",
+			},
+		}
 
 		goPkgWithSignals = &extractor.Package{
 			Name:     "github.com/gin-gonic/gin",
@@ -414,6 +480,20 @@ func TestEnrich(t *testing.T) {
 				Score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
 			}),
 		}
+		gitVuln1 = osvpb.Vulnerability{
+			Id: "GHSA-git-test-vuln-1",
+			Affected: []*osvpb.Affected{
+				{
+					Ranges: []*osvpb.Range{
+						{
+							Type: osvpb.Range_GIT,
+							Repo: "https://github.com/some/repo",
+						},
+					},
+					Versions: []string{"v1.0.0"},
+				},
+			},
+		}
 	)
 
 	ts := fakeserver.CreateZipServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -445,7 +525,16 @@ func TestEnrich(t *testing.T) {
 		}
 
 		if strings.HasSuffix(r.URL.Path, "GIT/all.zip") {
-			_, _ = fakeserver.WriteOSVsZip(t, w, map[string]*osvpb.Vulnerability{})
+			_, _ = fakeserver.WriteOSVsZip(t, w, map[string]*osvpb.Vulnerability{
+				gitVuln1.Id + ".json": &gitVuln1,
+			})
+
+			return
+		}
+
+		// Intentionally return 404 for crates.io to be a missing/unavailable database.
+		if strings.HasSuffix(r.URL.Path, "crates.io/all.zip") {
+			w.WriteHeader(http.StatusNotFound)
 
 			return
 		}
@@ -486,6 +575,11 @@ func TestEnrich(t *testing.T) {
 		{
 			name:             "unknown_package",
 			packages:         []*extractor.Package{unknownPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:             "local_npm_package_skipped",
+			packages:         []*extractor.Package{localJsPkg},
 			wantPackageVulns: []*inventory.PackageVuln{},
 		},
 		{
@@ -543,6 +637,54 @@ func TestEnrich(t *testing.T) {
 				{Vulnerability: &goVuln2, Package: goPkgWithSignals, Plugins: []string{Name}},
 				{Vulnerability: &goVuln3, Package: goPkgWithSignals, Plugins: []string{Name}},
 			}},
+		{
+			name:             "git_commit_package_skipped",
+			packages:         []*extractor.Package{gitPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:     "git_package_with_tag_matches_local_db",
+			packages: []*extractor.Package{gitPkgWithTag, versionPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &gitVuln1, Package: gitPkgWithTag, Plugins: []string{Name}},
+			},
+		},
+		{
+			name:     "git_package_with_v_tag_matches_local_db",
+			packages: []*extractor.Package{gitPkgWithVTag},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &gitVuln1, Package: gitPkgWithVTag, Plugins: []string{Name}},
+			},
+		},
+		{
+			name:     "interleaving_git_commit_and_covered",
+			packages: []*extractor.Package{gitPkg, goPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &goVuln1, Package: goPkg, Plugins: []string{Name}},
+				{Vulnerability: &goVuln2, Package: goPkg, Plugins: []string{Name}},
+				{Vulnerability: &goVuln3, Package: goPkg, Plugins: []string{Name}},
+			},
+		},
+		{
+			name:     "non_git_package_with_commit_not_skipped",
+			packages: []*extractor.Package{goPkgWithCommit},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &goVuln1, Package: goPkgWithCommit, Plugins: []string{Name}},
+				{Vulnerability: &goVuln2, Package: goPkgWithCommit, Plugins: []string{Name}},
+				{Vulnerability: &goVuln3, Package: goPkgWithCommit, Plugins: []string{Name}},
+			},
+		},
+		{
+			name:     "missing_db_continues_matching_other_ecosystems",
+			packages: []*extractor.Package{rustPkg, goPkg, jsPkg},
+			wantErr:  cmpopts.AnyError,
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &goVuln1, Package: goPkg, Plugins: []string{Name}},
+				{Vulnerability: &goVuln2, Package: goPkg, Plugins: []string{Name}},
+				{Vulnerability: &goVuln3, Package: goPkg, Plugins: []string{Name}},
+				{Vulnerability: &jsVuln1, Package: jsPkg, Plugins: []string{Name}},
+			},
+		},
 	}
 
 	for _, tt := range tests {

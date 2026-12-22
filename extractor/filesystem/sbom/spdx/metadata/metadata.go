@@ -16,7 +16,9 @@
 package metadata
 
 import (
+	"github.com/google/osv-scalibr/inventory/osvecosystem"
 	"github.com/google/osv-scalibr/purl"
+	purlecosystem "github.com/google/osv-scalibr/purl/ecosystem"
 	"github.com/google/osv-scalibr/purl/purlproto"
 
 	"github.com/google/osv-scalibr/binary/proto/metadata"
@@ -40,6 +42,7 @@ type Metadata struct {
 	PURL               *purl.PackageURL
 	CPEs               []string
 	ExternalReferences []ExternalReference
+	SPDXID             string
 }
 
 // ToProto converts the SPDX metadata struct to the SPDXPackageMetadata proto.
@@ -57,11 +60,18 @@ func ToProto(m *Metadata) *pb.SPDXPackageMetadata {
 		Purl:               purlproto.ToProto(m.PURL),
 		Cpes:               m.CPEs,
 		ExternalReferences: extRefs,
+		SpdxId:             m.SPDXID,
 	}
 }
 
 // IsProtoable marks the struct as a metadata type.
 func (m *Metadata) IsProtoable() {}
+
+// Ecosystem returns the OSV ecosystem derived from the package's PURL, or an
+// empty value if the PURL does not determine one.
+func (m *Metadata) Ecosystem() osvecosystem.Parsed {
+	return purlecosystem.FromPURL(m.PURL)
+}
 
 // ToStruct converts the SPDX metadata proto to the Metadata struct.
 func ToStruct(m *pb.SPDXPackageMetadata) *Metadata {
@@ -78,5 +88,6 @@ func ToStruct(m *pb.SPDXPackageMetadata) *Metadata {
 		PURL:               purlproto.FromProto(m.GetPurl()),
 		CPEs:               m.GetCpes(),
 		ExternalReferences: extRefs,
+		SPDXID:             m.GetSpdxId(),
 	}
 }
