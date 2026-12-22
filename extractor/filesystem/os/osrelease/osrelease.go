@@ -47,14 +47,14 @@ func GetOSRelease(fs scalibrfs.FS) (map[string]string, error) {
 			return nil, err
 		}
 		defer f.Close()
-		return parse(f), nil
+		return parse(f)
 	}
 
 	return nil, os.ErrNotExist
 }
 
 // parse the os-release(5) file.
-func parse(r io.Reader) map[string]string {
+func parse(r io.Reader) (map[string]string, error) {
 	s := bufio.NewScanner(r)
 
 	m := map[string]string{}
@@ -68,13 +68,16 @@ func parse(r io.Reader) map[string]string {
 		kv := strings.SplitN(line, "=", 2)
 		m[kv[0]] = resolveString(kv[1])
 	}
-	return m
+	if err := s.Err(); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 // resolveString parses the right side of an environment-like shell-compatible variable assignment.
 // Currently it just removes double quotes. See `man os-release 5` for more details.
 func resolveString(s string) string {
-	if strings.HasPrefix(s, "\"") && strings.HasSuffix(s, "\"") {
+	if len(s) >= 2 && strings.HasPrefix(s, "\"") && strings.HasSuffix(s, "\"") {
 		s = s[1 : len(s)-1]
 	}
 	return s
