@@ -29,3 +29,5 @@ example.com/afterheaderonly/pkg
 # example.com/wildcard => example.com/wildcard-fork v0.2.0
 ## explicit
 example.com/wildcard-fork/pkg
+# example.com/zero v0.0.0-00010101000000-000000000000 => ./local
+example.com/zero/pkg

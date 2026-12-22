@@ -77,8 +77,8 @@ func comparePackagistComponents(a, b []string) int {
 	var compare int
 
 	for i := range minLength {
-		ai, aErr := convertToBigInt(a[i])
-		bi, bErr := convertToBigInt(b[i])
+		ai, aErr := convertToUnsignedBigInt(a[i])
+		bi, bErr := convertToUnsignedBigInt(b[i])
 
 		switch {
 		case aErr == nil && bErr == nil:

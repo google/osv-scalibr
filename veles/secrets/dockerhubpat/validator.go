@@ -48,7 +48,7 @@ func (v *Validator) Validate(ctx context.Context, k DockerHubPAT) (veles.Validat
 		Endpoint:   v.Endpoint,
 		HTTPMethod: http.MethodPost,
 		Body: func(k DockerHubPAT) (string, error) {
-			return fmt.Sprintf(`{"identifier": "%s","secret": "%s"}`, k.Username, k.Pat), nil
+			return fmt.Sprintf(`{"identifier": %q,"secret": %q}`, k.Username, k.Pat), nil
 		},
 		HTTPHeaders: func(k DockerHubPAT) map[string]string {
 			return map[string]string{

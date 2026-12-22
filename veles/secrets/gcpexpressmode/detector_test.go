@@ -15,6 +15,7 @@
 package gcpexpressmode_test
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -33,6 +34,17 @@ func TestDetectorAcceptance(t *testing.T) {
 	velestest.AcceptDetector(
 		t, gcpexpressmode.NewDetector(),
 		testKey,
+		gcpexpressmode.APIKey{Key: testKey},
+		velestest.WithBackToBack(),
+		velestest.WithPad('a'),
+	)
+}
+
+func TestDetectorAcceptance_b64(t *testing.T) {
+	velestest.AcceptDetector(
+		t,
+		gcpexpressmode.NewDetector(),
+		base64.StdEncoding.EncodeToString([]byte(testKey)),
 		gcpexpressmode.APIKey{Key: testKey},
 		velestest.WithBackToBack(),
 		velestest.WithPad('a'),

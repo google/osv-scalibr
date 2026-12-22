@@ -46,13 +46,13 @@ type Annotator struct{}
 func New(_ *cpb.PluginConfig) (annotator.Annotator, error) { return &Annotator{}, nil }
 
 // Name of the annotator.
-func (Annotator) Name() string { return Name }
+func (*Annotator) Name() string { return Name }
 
 // Version of the annotator.
-func (Annotator) Version() int { return 0 }
+func (*Annotator) Version() int { return 0 }
 
 // Requirements of the annotator.
-func (Annotator) Requirements() *plugin.Capabilities {
+func (*Annotator) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{OS: plugin.OSLinux}
 }
 
@@ -88,10 +88,11 @@ func (a *Annotator) Annotate(ctx context.Context, input *annotator.ScanInput, re
 			break
 		}
 
-		// Do not add duplication annotation on packages which are from non-main repos
-		// since vuln matching can happen only on packages hosted on main repos
+		// Skip packages not listed in any matched apt Packages index when the
+		// cache is present. Official components such as universe are included;
+		// when the cache is missing we annotate every dpkg-owned path.
 		pkgName := trimExtension(it.Name())
-		if !isAptCacheEmpty && !aptCache.isFromMainOSRepo(pkgName) {
+		if !isAptCacheEmpty && !aptCache.isFromOSRepo(pkgName) {
 			it.Skip()
 			continue
 		}

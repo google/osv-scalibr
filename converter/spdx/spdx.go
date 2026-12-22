@@ -56,6 +56,21 @@ type Config struct {
 	DocumentName      string
 	DocumentNamespace string
 	Creators          []common.Creator
+	// Created is written as the document's creation time. The zero value
+	// means the current time.
+	Created time.Time
+}
+
+// generateID returns an ID for name from the package ID generator, or a random
+// UUID if that fails. Characters that SPDX IDs don't allow are replaced, which
+// also keeps the ID safe in a URI.
+func generateID(name string) string {
+	id, err := extractor.GetIDGenerator().GenerateID(name)
+	if err != nil {
+		log.Warnf("Failed to generate ID for %q: %v", name, err)
+		return uuid.New().String()
+	}
+	return replaceSPDXIDInvalidChars(id)
 }
 
 // ToSPDX23 converts the SCALIBR scan results into an SPDX v2.3 document.
@@ -63,7 +78,7 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 	packages := make([]*v2_3.Package, 0, len(i.Packages)+1)
 
 	// Add a main package that contains all other top-level packages.
-	mainPackageID := SPDXRefPrefix + "Package-main-" + uuid.New().String()
+	mainPackageID := SPDXRefPrefix + "Package-main-" + generateID("main")
 	packages = append(packages, &v2_3.Package{
 		PackageName:           "main",
 		PackageSPDXIdentifier: common.ElementID(mainPackageID),
@@ -86,6 +101,7 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 	allOtherLicenses := stringset.Set{}
 	scalibrToSPDXID := make(map[string]string)
 	pkgToSPDXID := make(map[*extractor.Package]string)
+	seenSourceSPDXID := make(map[string]string)
 	var files []*v2_3.File
 
 	for _, pkg := range i.Packages {
@@ -94,13 +110,15 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 			log.Warnf("Package %v has no PURL, skipping", pkg)
 			continue
 		}
+
 		pName := p.Name
 		pVersion := p.Version
-		if pName == "" || pVersion == "" {
-			log.Warnf("Package %v PURL name or version empty, skipping", pkg)
+
+		if pName == "" {
+			log.Warnf("Package %v PURL name empty, skipping", pkg)
 			continue
 		}
-		id, err := pkg.GetIDOrGenerate(&extractor.RandomIDGenerator{})
+		id, err := pkg.GetIDOrGenerate()
 		if err != nil {
 			log.Warnf("Failed to get or generate ID for package %v: %v", pkg, err)
 			continue
@@ -111,6 +129,10 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 			scalibrToSPDXID[pkg.Name] = pID
 		}
 		pkgToSPDXID[pkg] = pID
+		purlStr := p.String()
+		if _, exists := seenSourceSPDXID[purlStr]; !exists {
+			seenSourceSPDXID[purlStr] = pID
+		}
 
 		pSourceInfo := getPackageSourceInfo(pkg)
 
@@ -134,20 +156,20 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 				{
 					Category: "PACKAGE-MANAGER",
 					RefType:  "purl",
-					Locator:  p.String(),
+					Locator:  purlStr,
 				},
 			},
 		})
 	}
 
-	packages, files, relationships = addRelationshipsAndNodes(i.Packages, packages, files, relationships, mainPackageID, pkgToSPDXID, scalibrToSPDXID)
+	packages, files, relationships = addRelationshipsAndNodes(i.Packages, packages, files, relationships, mainPackageID, pkgToSPDXID, scalibrToSPDXID, seenSourceSPDXID)
 	name := c.DocumentName
 	if name == "" {
 		name = "SCALIBR-generated SPDX"
 	}
 	namespace := c.DocumentNamespace
 	if namespace == "" {
-		namespace = "https://spdx.google/" + uuid.New().String()
+		namespace = "https://spdx.google/" + generateID(name)
 	}
 	creators := []common.Creator{
 		{
@@ -156,6 +178,10 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 		},
 	}
 	creators = append(creators, c.Creators...)
+	created := c.Created
+	if created.IsZero() {
+		created = time.Now()
+	}
 	return &v2_3.Document{
 		SPDXVersion:       "SPDX-2.3",
 		DataLicense:       "CC0-1.0",
@@ -164,7 +190,7 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 		DocumentNamespace: namespace,
 		CreationInfo: &v2_3.CreationInfo{
 			Creators: creators,
-			Created:  time.Now().UTC().Format("2006-01-02T15:04:05Z"),
+			Created:  created.UTC().Format("2006-01-02T15:04:05Z"),
 		},
 		Packages:      packages,
 		Files:         files,
@@ -185,15 +211,54 @@ func GetFileSHA256(path, rootPath string) string {
 	return EmptyFileDigest
 }
 
+func cleanRepoURL(rawURL string) string {
+	url := strings.TrimSpace(rawURL)
+	url, _, _ = strings.Cut(url, "?")
+	url, _, _ = strings.Cut(url, "#")
+	if _, after, ok := strings.Cut(url, "://"); ok {
+		url = after
+	}
+	if _, after, ok := strings.Cut(url, "@"); ok {
+		url = after
+	}
+	// Convert SCP host:path to host/path (e.g. github.com:owner/repo -> github.com/owner/repo)
+	if host, path, ok := strings.Cut(url, ":"); ok && !strings.Contains(host, "/") {
+		url = host + "/" + path
+	}
+	return strings.TrimSuffix(strings.Trim(url, "/"), ".git")
+}
+
 // GetSourceCodePURL returns a PackageURL for the source repository and commit.
 func GetSourceCodePURL(repoURL, commit string) *purl.PackageURL {
-	url := strings.TrimPrefix(strings.TrimPrefix(repoURL, "https://"), "http://")
-	if after, ok := strings.CutPrefix(url, "github.com/"); ok {
-		if owner, repo, ok := strings.Cut(after, "/"); ok {
-			return &purl.PackageURL{Type: purl.TypeGithub, Namespace: owner, Name: repo, Version: commit}
-		}
+	url := cleanRepoURL(repoURL)
+	if url == "" {
+		return nil
 	}
-	return &purl.PackageURL{Type: purl.TypeGeneric, Name: url, Version: commit}
+	// 1. Handle GitHub repositories: GitHub URLs must be in the format
+	// github.com/<owner>/<repo>. Both owner and repo cannot be empty, otherwise return nil.
+	if after, ok := strings.CutPrefix(url, "github.com/"); ok {
+		if owner, repo, ok := strings.Cut(after, "/"); ok && owner != "" && repo != "" {
+			return &purl.PackageURL{
+				Type:      purl.TypeGithub,
+				Namespace: owner,
+				Name:      repo,
+				Version:   commit,
+			}
+		}
+		return nil
+	}
+	// 2. Handle Generic repositories (GoB, GitLab, etc.):
+	// Split on the last '/' so leading parts form the namespace, and the trailing part forms the name.
+	namespace, name := "", url
+	if i := strings.LastIndex(url, "/"); i != -1 {
+		namespace, name = url[:i], url[i+1:]
+	}
+	return &purl.PackageURL{
+		Type:      purl.TypeGeneric,
+		Namespace: namespace,
+		Name:      name,
+		Version:   commit,
+	}
 }
 
 // addRelationshipsAndNodes generates SPDX relationships (CONTAINS, DEPENDS_ON,
@@ -206,9 +271,9 @@ func addRelationshipsAndNodes(
 	mainPackageID string,
 	pkgToSPDXID map[*extractor.Package]string,
 	scalibrToSPDXID map[string]string,
+	seenSourceSPDXID map[string]string,
 ) ([]*v2_3.Package, []*v2_3.File, []*v2_3.Relationship) {
 	seenFileSPDXID := make(map[string]bool)
-	seenSourceSPDXID := make(map[string]string)
 
 	for _, pkg := range invPackages {
 		pID, ok := pkgToSPDXID[pkg]
@@ -309,6 +374,9 @@ func descendantOf(
 		return packages, relationships
 	}
 	key := p.String()
+	if pkgPURL := pkg.PURL(); pkgPURL != nil && pkgPURL.String() == key {
+		return packages, relationships
+	}
 	sourceID, exists := seenSourceSPDXID[key]
 	if !exists {
 		pName := p.Name
