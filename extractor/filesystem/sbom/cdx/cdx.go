@@ -170,6 +170,9 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 			}
 		}
 	}
+	if name, ok := goModulePathFromPURL(cdxPkg, m.PURL); ok {
+		pkg.Name = name
+	}
 	if cdxPkg.Evidence != nil && cdxPkg.Evidence.Occurrences != nil {
 		for _, occ := range *cdxPkg.Evidence.Occurrences {
 			if occ.Location != "" {
