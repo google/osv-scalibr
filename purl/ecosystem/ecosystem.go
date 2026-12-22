@@ -135,7 +135,7 @@ func debToEcosystem(p *purl.PackageURL) osvecosystem.Parsed {
 		return osvecosystem.Parsed{}
 	}
 
-	if distro == "" {
+	if distro == "" || (baseEcosystem == osvconstants.EcosystemDebian && strings.EqualFold(distro, "debian")) {
 		return osvecosystem.FromEcosystem(baseEcosystem)
 	}
 
