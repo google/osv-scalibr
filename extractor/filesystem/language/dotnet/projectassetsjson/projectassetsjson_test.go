@@ -319,6 +319,25 @@ func TestExtractor(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 		},
 		{
+			name: "requested_version_differs_from_resolved_version",
+			path: "testdata/valid/resolved/project.assets.json",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "Example.Client",
+					Version:  "1.0.0",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("testdata/valid/resolved/project.assets.json"),
+				},
+				{
+					Name:     "Newtonsoft.Json",
+					Version:  "13.0.3",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("testdata/valid/resolved/project.assets.json"),
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
 			name:             "non json input",
 			path:             "testdata/invalid/invalid",
 			wantErr:          cmpopts.AnyError,

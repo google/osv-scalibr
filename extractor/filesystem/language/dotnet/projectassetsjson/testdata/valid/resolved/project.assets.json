@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "targets": {
+    "net8.0": {
+      "Example.Client/1.0.0": {
+        "type": "package",
+        "dependencies": {
+          "Newtonsoft.Json": "9.0.1"
+        },
+        "compile": {
+          "lib/net8.0/Example.Client.dll": {}
+        },
+        "runtime": {
+          "lib/net8.0/Example.Client.dll": {}
+        }
+      },
+      "Newtonsoft.Json/13.0.3": {
+        "type": "package",
+        "compile": {
+          "lib/net6.0/Newtonsoft.Json.dll": {}
+        },
+        "runtime": {
+          "lib/net6.0/Newtonsoft.Json.dll": {}
+        }
+      },
+      "Example.Library/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v8.0",
+        "dependencies": {
+          "Example.Client": "0.9.0"
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Example.Client/1.0.0": {
+      "type": "package",
+      "path": "example.client/1.0.0"
+    },
+    "Newtonsoft.Json/13.0.3": {
+      "type": "package",
+      "path": "newtonsoft.json/13.0.3"
+    },
+    "Example.Library/1.0.0": {
+      "type": "project",
+      "path": "../library/library.csproj",
+      "msbuildProject": "../library/library.csproj"
+    }
+  }
+}
