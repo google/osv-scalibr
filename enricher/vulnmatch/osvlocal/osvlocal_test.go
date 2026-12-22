@@ -16,6 +16,7 @@ package osvlocal
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -72,6 +73,25 @@ func TestRequirements(t *testing.T) {
 
 	if e.Requirements().Network != plugin.NetworkAny {
 		t.Errorf("requirements.Network = %v, want %v", e.Requirements().Network, plugin.NetworkAny)
+	}
+}
+
+func TestEnrichVersionlessPackageWithoutCache(t *testing.T) {
+	e := &Enricher{localPath: t.TempDir(), download: false, httpClient: http.DefaultClient}
+	pkg := &extractor.Package{Name: "Refit", PURLType: purl.TypeNuget}
+	inv := &inventory.Inventory{Packages: []*extractor.Package{pkg}}
+
+	if err := e.Enrich(t.Context(), nil, inv); err != nil {
+		t.Fatalf("Enrich() with no version: %v", err)
+	}
+	if len(inv.PackageVulns) != 0 || len(inv.Packages) != 1 || inv.Packages[0] != pkg {
+		t.Errorf("Enrich() should preserve the versionless package without findings, got %+v", inv)
+	}
+
+	// With a version, the same package requires the missing database.
+	pkg.Version = "1.0.0"
+	if err := e.Enrich(t.Context(), nil, inv); !errors.Is(err, errOfflineDatabaseNotFound) {
+		t.Errorf("Enrich() with a version: got %v, want %v", err, errOfflineDatabaseNotFound)
 	}
 }
 

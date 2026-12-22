@@ -306,7 +306,8 @@ func newZippedDB(ctx context.Context, dbBasePath, name, url string, offline bool
 	return db, nil
 }
 
-// VulnerabilitiesAffectingPackage returns the vulnerabilities that affects the provided package
+// VulnerabilitiesAffectingPackage returns the vulnerabilities affecting pkg.
+// Packages without a normalized version or tag yield no matches.
 func VulnerabilitiesAffectingPackage(allVulns []*osvpb.Vulnerability, pkg *extractor.Package) []*osvpb.Vulnerability {
 	var vulnerabilities []*osvpb.Vulnerability
 
