@@ -65,7 +65,8 @@ func (matcher *localMatcher) MatchVulnerabilities(ctx context.Context, pkg *extr
 		return nil, ctx.Err()
 	}
 
-	if osvutil.IsLocal(pkg) {
+	if pkg == nil || osvutil.IsLocal(pkg) ||
+		osvutil.IsUnknownVersion(pkg.Version) {
 		return nil, nil
 	}
 
