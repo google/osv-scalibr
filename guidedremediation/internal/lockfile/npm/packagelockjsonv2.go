@@ -319,7 +319,8 @@ func updatePackage(lockf []byte, fullPath string, pkg string, newVer string, api
 
 	// Pretty-print the JSON because setting nested fields break the formatting.
 	// setting prefix to match indentation at the level.
-	pkgText = gjson.Get(pkgText, "@this|@pretty:{\"prefix\": \"    \", \"intent\": \"  \"}").Raw
+	// width 0 keeps every object and array multi-line, matching npm.
+	pkgText = gjson.Get(pkgText, "@this|@pretty:{\"prefix\": \"    \", \"intent\": \"  \", \"width\": 0}").Raw
 	// Trim trailing newline that @pretty creates.
 	pkgText = strings.TrimSuffix(pkgText, "\n")
 	if crlf {
