@@ -15,6 +15,7 @@
 package github_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
@@ -31,6 +32,31 @@ const (
 	s2sTestKeyBase64  = `Z2hzX29KckkzTnhKb25YZWdhNGNkM3YxWEhEampNazNqaDJFTld6Yg==`
 	s2sAnotherTestKey = `ghs_DCASJRv332FYglZzXPw7n0onKEqqt50ugSfn`
 )
+
+var (
+	// Made-up stateless tokens in the ghs_APPID_JWT format, sized like the ones
+	// Github documents (about 520 characters). The signatures are not real.
+	s2sStatelessTestKey        = fakeStatelessS2SToken("123456", `{"iss":"example","data":"`+strings.Repeat("x", 240)+`"}`)
+	s2sStatelessAnotherTestKey = fakeStatelessS2SToken("7890123", `{"iss":"example","data":"`+strings.Repeat("y", 300)+`"}`)
+)
+
+func fakeStatelessS2SToken(appID, claims string) string {
+	enc := base64.RawURLEncoding.EncodeToString
+	return "ghs_" + appID + "_" + enc([]byte(`{"alg":"ES256","typ":"JWT"}`)) + "." +
+		enc([]byte(claims)) + "." + strings.Repeat("fake-Sig_0", 9)[:86]
+}
+
+func TestAppS2SDetectorAcceptance_stateless(t *testing.T) {
+	// No WithBackToBack: every character that can start a second token is also
+	// valid in the signature of the first.
+	velestest.AcceptDetector(
+		t,
+		github.NewAppS2STokenDetector(),
+		s2sStatelessTestKey,
+		github.AppServerToServerToken{Token: s2sStatelessTestKey},
+		velestest.WithPad(' '),
+	)
+}
 
 func TestAppS2SDetectorAcceptance(t *testing.T) {
 	d := github.NewAppS2STokenDetector()
@@ -134,6 +160,26 @@ func TestAppS2SDetector_truePositives(t *testing.T) {
 			github.AppServerToServerToken{Token: s2sTestKey},
 		},
 	}, {
+		name:  "stateless token",
+		input: `GITHUB_TOKEN="` + s2sStatelessTestKey + `"`,
+		want: []veles.Secret{
+			github.AppServerToServerToken{Token: s2sStatelessTestKey},
+		},
+	}, {
+		name:  "stateless token in git remote URL",
+		input: "https://x-access-token:" + s2sStatelessTestKey + "@github.com/example/repo.git",
+		want: []veles.Secret{
+			github.AppServerToServerToken{Token: s2sStatelessTestKey},
+		},
+	}, {
+		name:  "stateless and stateful tokens",
+		input: s2sStatelessTestKey + "\n" + s2sTestKey + "\n" + s2sStatelessAnotherTestKey,
+		want: []veles.Secret{
+			github.AppServerToServerToken{Token: s2sStatelessTestKey},
+			github.AppServerToServerToken{Token: s2sTestKey},
+			github.AppServerToServerToken{Token: s2sStatelessAnotherTestKey},
+		},
+	}, {
 		name:  "base64 encoded key",
 		input: s2sTestKeyBase64,
 		want: []veles.Secret{
@@ -179,6 +225,15 @@ func TestAppS2SDetector_trueNegatives(t *testing.T) {
 	}, {
 		name:  "bad checksum should not match",
 		input: `ghs_oJrI3NxJonXega4cd2v1XHDjjMk3jh2ENWzb`,
+	}, {
+		name:  "stateless token without signature should not match",
+		input: s2sStatelessTestKey[:strings.LastIndex(s2sStatelessTestKey, ".")],
+	}, {
+		name:  "stateless token with malformed JWT should not match",
+		input: "ghs_123456_eyJhbGciOi.eyJpc3MiOi.c2lnbmF0dXJl",
+	}, {
+		name:  "JWT without prefix should not match",
+		input: strings.TrimPrefix(s2sStatelessTestKey, "ghs_123456_"),
 	}, {
 		name:  "prefix missing dash should not match",
 		input: `ghsoJrI3NxJonXega4cd2v1XHDjjMk3jh2ENWzb`,
