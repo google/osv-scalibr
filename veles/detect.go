@@ -36,6 +36,10 @@ const (
 	// retain to avoid false negatives from Secrets overlapping the edge of two
 	// chunks.
 	MinRetainLen = 1 * KiB
+
+	// firstReadLen is how much Detect reads before it allocates the full
+	// readLen+retainLen buffer, so small inputs don't pay for a large one.
+	firstReadLen = MinReadLen
 )
 
 // Detector finds instances of Secrets inside a chunk of text.
@@ -150,10 +154,27 @@ func (e *DetectionEngine) Detect(ctx context.Context, r io.Reader) ([]Secret, er
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	buf := make([]byte, 0, e.readLen+e.retainLen)
 	// Fill up the entire buffer on the first Read. This is the only time the
-	// engine reads more than readLen at once.
-	n, err := io.ReadFull(r, buf[:cap(buf)])
+	// engine reads more than readLen at once. The buffer can be several MiB
+	// while most inputs are small, so a large buffer is only allocated once a
+	// first, small read fills up.
+	bufLen := e.readLen + e.retainLen
+	firstLen := bufLen
+	if bufLen >= 2*firstReadLen {
+		firstLen = firstReadLen
+	}
+	buf := make([]byte, firstLen)
+	n, err := io.ReadFull(r, buf)
+	if err == nil && n < bufLen {
+		// Length n, not bufLen: make followed by copy of a full-length slice
+		// compiles to runtime.makeslicecopy, which always clears the rest of
+		// the buffer.
+		full := make([]byte, n, bufLen)
+		copy(full, buf)
+		var m int
+		m, err = io.ReadFull(r, full[n:bufLen])
+		buf, n = full[:bufLen], n+m
+	}
 	if err != nil {
 		if !isEOF(err) {
 			return nil, err
