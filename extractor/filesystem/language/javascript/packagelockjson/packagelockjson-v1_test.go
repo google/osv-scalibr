@@ -646,6 +646,47 @@ func TestNPMLockExtractor_Extract_V1(t *testing.T) {
 			},
 		},
 		{
+			Name: "tarball urls",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/urls.v1.json",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "foo",
+					Version:    "",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPath("testdata/urls.v1.json"),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &metadata.JavascriptPackageMetadata{
+						Source:       metadata.Other,
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "bar",
+					Version:    "",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPath("testdata/urls.v1.json"),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &metadata.JavascriptPackageMetadata{
+						Source:       metadata.Other,
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:       "wrappy",
+					Version:    "1.0.2",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPath("testdata/urls.v1.json"),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &metadata.JavascriptPackageMetadata{
+						Source:       metadata.PublicRegistry,
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
 			Name: "commits",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/commits.v1.json",
