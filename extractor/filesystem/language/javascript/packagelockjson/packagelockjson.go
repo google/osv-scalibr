@@ -159,12 +159,21 @@ func parseNpmLockDependencies(dependencies map[string]packagelockjson.Dependency
 			}
 		}
 
+		resolved := detail.Resolved
+		// a tarball dependency has its URL as the version, so the version is unknown
+		if commit == "" && isHTTP(detail.Version) {
+			finalVersion = ""
+			if resolved == "" {
+				resolved = detail.Version
+			}
+		}
+
 		line := 0
 		if finder != nil {
 			line = finder.LineOf(currentPath)
 		}
 
-		source := DeterminePackageSource(detail.Resolved, commit)
+		source := DeterminePackageSource(resolved, commit)
 		if isLocalVersion(detail.Version) {
 			source = metadata.Local
 		}
