@@ -29,6 +29,9 @@ func init() {
 }
 
 var (
+	// Only the name can contain hyphens in name-version-release.[no]src.rpm.
+	sourceRPMRegexp = regexp.MustCompile(`^([^/\s]+)-[^/\s-]+-[^/\s-]+\.(?:no)?src\.rpm$`)
+
 	// pattern to match: openEuler version (qualifier)
 	// where (qualifier) is optional. Those without qualifier are considered innovation versions.
 	// version: YY.MM format. e.g. 24.03
@@ -49,6 +52,16 @@ type Metadata struct {
 	OSBuildID    string
 	Vendor       string
 	Architecture string
+}
+
+// SourcePackageName returns the package name from the source RPM filename,
+// or an empty string if the filename is missing or malformed.
+func (m *Metadata) SourcePackageName() string {
+	match := sourceRPMRegexp.FindStringSubmatch(m.SourceRPM)
+	if match == nil {
+		return ""
+	}
+	return match[1]
 }
 
 // ToNamespace extracts the PURL namespace from the metadata.

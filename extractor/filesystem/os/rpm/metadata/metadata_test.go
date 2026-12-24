@@ -24,6 +24,30 @@ import (
 	pb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
 )
 
+func TestSourcePackageName(t *testing.T) {
+	for _, tc := range []struct {
+		desc, filename, want string
+	}{
+		{"regular", "openssl-3.0.7-6.el9_2.src.rpm", "openssl"},
+		{"hyphenated_name", "python3-pip-wheel-21.2.3-7.el9.noarch.src.rpm", "python3-pip-wheel"},
+		{"nosrc", "libstdc++-13.2.0-1.nosrc.rpm", "libstdc++"},
+		{"missing", "", ""},
+		{"placeholder", "(none)", ""},
+		{"binary_rpm", "openssl-3.0.7-6.el9.x86_64.rpm", ""},
+		{"missing_release", "openssl-3.0.7.src.rpm", ""},
+		{"empty_version", "openssl--6.el9.src.rpm", ""},
+		{"missing_name", "-3.0.7-6.el9.src.rpm", ""},
+		{"path", "dir/openssl-3.0.7-6.el9.src.rpm", ""},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			m := metadata.Metadata{SourceRPM: tc.filename}
+			if got := m.SourcePackageName(); got != tc.want {
+				t.Errorf("SourcePackageName() for %q = %q, want %q", tc.filename, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestToProto(t *testing.T) {
 	testCases := []struct {
 		desc string
