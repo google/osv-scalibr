@@ -15,8 +15,10 @@
 package osvlocal
 
 import (
+	"archive/zip"
 	"bytes"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path"
@@ -25,10 +27,15 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/fakeserver"
 	"github.com/google/osv-scalibr/extractor"
+	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/plugin/config"
 	"github.com/google/osv-scalibr/purl"
+	"github.com/ossf/osv-schema/bindings/go/osvconstants"
 	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/testing/protocmp"
 )
 
@@ -653,4 +660,306 @@ func TestNewZippedDB_WithSpecificPackages_NormalizedNames(t *testing.T) {
 			},
 		},
 	})
+}
+
+func readZipFixture(t *testing.T, name string) []byte {
+	t.Helper()
+
+	b, err := os.ReadFile(path.Join("testdata", "corruptzip", name))
+	if err != nil {
+		t.Fatalf("could not read fixture %s: %v", name, err)
+	}
+
+	return b
+}
+
+// readZipMember reads one member through the normal ZIP reader, which verifies checksums.
+func readZipMember(t *testing.T, zipped []byte, name string) ([]byte, error) {
+	t.Helper()
+
+	reader, err := zip.NewReader(bytes.NewReader(zipped), int64(len(zipped)))
+	if err != nil {
+		t.Fatalf("could not open fixture zip: %v", err)
+	}
+
+	var file *zip.File
+
+	for _, candidate := range reader.File {
+		if candidate.Name == name {
+			file = candidate
+
+			break
+		}
+	}
+
+	if file == nil {
+		t.Fatalf("fixture member %s not found", name)
+	}
+
+	rc, err := file.Open()
+	if err != nil {
+		t.Fatalf("could not open fixture member %s: %v", name, err)
+	}
+
+	defer rc.Close()
+
+	return io.ReadAll(rc)
+}
+
+func advisoryIDs(vulns []*osvpb.Vulnerability) []string {
+	ids := make([]string, 0, len(vulns))
+	for _, vuln := range vulns {
+		ids = append(ids, vuln.GetId())
+	}
+
+	slices.Sort(ids)
+
+	return ids
+}
+
+func TestNewZippedDB_Offline_CorruptMember(t *testing.T) {
+	const member = "GHSA-test-corr-0001.json"
+
+	validZip := readZipFixture(t, "valid.zip")
+	badCRC := readZipFixture(t, "bad-crc.zip")
+	badJSON := readZipFixture(t, "bad-json.zip")
+	mixed := readZipFixture(t, "mixed.zip")
+
+	validPayload, err := readZipMember(t, validZip, member)
+	if err != nil {
+		t.Fatalf("valid fixture member: %v", err)
+	}
+
+	// bad-crc.zip is the valid advisory with one leading space changed to a tab.
+	// The stored CRC is not updated, so the parsed advisory is unchanged and the
+	// member checksum is invalid.
+	badPayload, err := readZipMember(t, badCRC, member)
+	if !errors.Is(err, zip.ErrChecksum) {
+		t.Fatalf("bad-crc fixture read error = %v, want %v", err, zip.ErrChecksum)
+	}
+
+	var want, got osvpb.Vulnerability
+
+	if err := protojson.Unmarshal(validPayload, &want); err != nil {
+		t.Fatalf("valid fixture JSON: %v", err)
+	}
+
+	if err := protojson.Unmarshal(badPayload, &got); err != nil {
+		t.Fatalf("bad-crc fixture JSON should still parse: %v", err)
+	}
+
+	if diff := cmp.Diff(&want, &got, protocmp.Transform()); diff != "" {
+		t.Fatalf("bad-crc advisory differs from the valid advisory (-want +got):\n%s", diff)
+	}
+
+	jsonBody, err := readZipMember(t, badJSON, member)
+	if err != nil {
+		t.Fatalf("bad-json fixture should have a valid checksum, got %v", err)
+	}
+
+	if string(jsonBody) != "{broken json" {
+		t.Fatalf("bad-json fixture payload = %q", jsonBody)
+	}
+
+	ts := fakeserver.CreateZipServer(t, func(_ http.ResponseWriter, _ *http.Request) {
+		t.Errorf("a server request was made when running offline")
+	})
+
+	tests := []struct {
+		name    string
+		zipped  []byte
+		wantErr error
+		errText string
+		wantIDs []string
+	}{
+		{
+			name:    "valid",
+			zipped:  validZip,
+			wantIDs: []string{"GHSA-test-corr-0001"},
+		},
+		{
+			name:    "bad_crc",
+			zipped:  badCRC,
+			wantErr: zip.ErrChecksum,
+			errText: member,
+		},
+		{
+			name:    "bad_json",
+			zipped:  badJSON,
+			wantErr: errIncompleteDatabase,
+			errText: "could not parse OSV database member " + member,
+		},
+		{
+			name:    "mixed_valid_and_bad_crc",
+			zipped:  mixed,
+			wantErr: zip.ErrChecksum,
+			errText: member,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testDir := createTestDir(t)
+			cacheWrite(t, determineStoredAtPath(testDir, "my-db"), tt.zipped)
+
+			db, err := newZippedDB(t.Context(), testDir, "my-db", ts.URL, true, nil, http.DefaultClient)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) || !errors.Is(err, errIncompleteDatabase) {
+					t.Fatalf("newZippedDB() error = %v, want %v and %v", err, tt.wantErr, errIncompleteDatabase)
+				}
+
+				if !strings.Contains(err.Error(), tt.errText) {
+					t.Fatalf("newZippedDB() error = %q, want substring %q", err, tt.errText)
+				}
+
+				if db != nil {
+					t.Fatalf("newZippedDB() returned a database with %d advisories after a failed load", len(db.Vulnerabilities))
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error %v", err)
+			}
+
+			if diff := cmp.Diff(tt.wantIDs, advisoryIDs(db.Vulnerabilities)); diff != "" {
+				t.Errorf("loaded advisory ids (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestEnrich_Offline_CorruptMember(t *testing.T) {
+	const member = "GHSA-test-corr-0001.json"
+
+	ecosystem := string(osvconstants.EcosystemPyPI)
+	pkg := &extractor.Package{Name: "requests", Version: "2.19.1", PURLType: purl.TypePyPi}
+
+	fixtures := map[string][]byte{
+		"valid":    readZipFixture(t, "valid.zip"),
+		"bad_crc":  readZipFixture(t, "bad-crc.zip"),
+		"bad_json": readZipFixture(t, "bad-json.zip"),
+		"mixed":    readZipFixture(t, "mixed.zip"),
+		"bad_zip":  []byte("not a zip archive"),
+	}
+
+	ts := fakeserver.CreateZipServer(t, func(_ http.ResponseWriter, _ *http.Request) {
+		t.Errorf("a server request was made when running offline")
+	})
+
+	tests := []struct {
+		name       string
+		fixture    string
+		wantErr    error
+		incomplete bool
+		errText    string
+		wantIDs    []string
+	}{
+		{
+			name:    "valid",
+			fixture: "valid",
+			wantIDs: []string{"GHSA-test-corr-0001"},
+		},
+		{
+			name:       "bad_crc",
+			fixture:    "bad_crc",
+			wantErr:    zip.ErrChecksum,
+			incomplete: true,
+			errText:    member,
+		},
+		{
+			name:       "bad_json",
+			fixture:    "bad_json",
+			wantErr:    errIncompleteDatabase,
+			incomplete: true,
+			errText:    "could not parse OSV database member " + member,
+		},
+		{
+			name:       "mixed_valid_and_bad_crc",
+			fixture:    "mixed",
+			wantErr:    zip.ErrChecksum,
+			incomplete: true,
+			errText:    member,
+		},
+		{
+			name:    "bad_zip",
+			fixture: "bad_zip",
+			wantErr: zip.ErrFormat,
+		},
+		{
+			name:    "valid_again",
+			fixture: "valid",
+			wantIDs: []string{"GHSA-test-corr-0001"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := createTestDir(t)
+			cacheWrite(t, path.Join(root, "osv-scalibr", ecosystem, "all.zip"), fixtures[tt.fixture])
+
+			e, err := New(&config.PluginConfig{
+				ProtoConfig: &cpb.PluginConfig{
+					PluginSpecific: []*cpb.PluginSpecificConfig{
+						{Config: &cpb.PluginSpecificConfig_Osvlocal{
+							Osvlocal: &cpb.OSVLocalConfig{
+								Download:   false,
+								LocalPath:  root,
+								RemoteHost: ts.URL,
+							},
+						}},
+					},
+				},
+				ClientFactories: config.NewDefaultClientFactories(""),
+			})
+			if err != nil {
+				t.Fatalf("New() error = %v", err)
+			}
+
+			inv := &inventory.Inventory{Packages: []*extractor.Package{pkg}}
+
+			err = e.Enrich(t.Context(), nil, inv)
+
+			gotIDs := make([]string, 0, len(inv.PackageVulns))
+			for _, vuln := range inv.PackageVulns {
+				gotIDs = append(gotIDs, vuln.Vulnerability.GetId())
+			}
+
+			slices.Sort(gotIDs)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("Enrich() error = %v, want %v", err, tt.wantErr)
+				}
+
+				if tt.incomplete && !errors.Is(err, errIncompleteDatabase) {
+					t.Fatalf("Enrich() error = %v, want %v", err, errIncompleteDatabase)
+				}
+
+				if tt.errText != "" && !strings.Contains(err.Error(), tt.errText) {
+					t.Fatalf("Enrich() error = %q, want substring %q", err, tt.errText)
+				}
+
+				if !strings.Contains(err.Error(), "could not load db for "+ecosystem+" ecosystem") {
+					t.Fatalf("Enrich() error = %q, want ecosystem context", err)
+				}
+
+				if len(gotIDs) != 0 {
+					t.Fatalf("Enrich() ids = %v, want none", gotIDs)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error %v", err)
+			}
+
+			if diff := cmp.Diff(tt.wantIDs, gotIDs); diff != "" {
+				t.Errorf("Enrich() advisory ids (-want +got):\n%s", diff)
+			}
+		})
+	}
 }
