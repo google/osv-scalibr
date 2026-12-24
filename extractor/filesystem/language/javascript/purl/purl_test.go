@@ -154,6 +154,43 @@ func TestMakePackageURL(t *testing.T) {
 				Name:    "Name",
 				Version: "version",
 			},
+			wantStr: "pkg:npm/Name@version",
+		},
+		{
+			desc:     "source_empty_returns_no_qualifier_set",
+			name:     "Name",
+			version:  "version",
+			metadata: &metadata.JavascriptPackageJSONMetadata{},
+			want: &purl.PackageURL{
+				Type:    purl.TypeNPM,
+				Name:    "Name",
+				Version: "version",
+			},
+			wantStr: "pkg:npm/Name@version",
+		},
+		{
+			desc:     "source_typed_nil_metadata_returns_no_qualifier_set",
+			name:     "Name",
+			version:  "version",
+			metadata: (*metadata.JavascriptPackageJSONMetadata)(nil),
+			want: &purl.PackageURL{
+				Type:    purl.TypeNPM,
+				Name:    "Name",
+				Version: "version",
+			},
+			wantStr: "pkg:npm/Name@version",
+		},
+		{
+			desc:     "source_nil_metadata_returns_no_qualifier_set",
+			name:     "Name",
+			version:  "version",
+			metadata: nil,
+			want: &purl.PackageURL{
+				Type:    purl.TypeNPM,
+				Name:    "Name",
+				Version: "version",
+			},
+			wantStr: "pkg:npm/Name@version",
 		},
 	}
 
