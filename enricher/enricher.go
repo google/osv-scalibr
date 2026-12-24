@@ -84,6 +84,9 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	if len(config.Enrichers) == 0 {
 		return statuses, nil
 	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return statuses, ctxErr
+	}
 
 	orderEnrichers(config.Enrichers)
 
@@ -109,9 +112,15 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	}
 
 	for _, e := range config.Enrichers {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return statuses, ctxErr
+		}
 		err := e.Enrich(ctx, input, inventory)
 		// TODO - b/410630503: Support partial success.
 		statuses = append(statuses, plugin.StatusFromErr(e, false, err, nil))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return statuses, ctxErr
+		}
 	}
 	return statuses, nil
 }

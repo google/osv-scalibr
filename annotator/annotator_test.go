@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -217,6 +218,195 @@ func TestRun(t *testing.T) {
 				if len(tc.rec.seenPackages) != 1 || tc.rec.seenPackages[0].Name != "host-package" {
 					t.Errorf("expected only host package, got %+v", tc.rec.seenPackages)
 				}
+			}
+		})
+	}
+}
+
+type ctxAnnotator struct {
+	name     string
+	annotate func(ctx context.Context) error
+	calls    int
+}
+
+func (a *ctxAnnotator) Name() string                       { return a.name }
+func (a *ctxAnnotator) Version() int                       { return 1 }
+func (a *ctxAnnotator) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (a *ctxAnnotator) Annotate(ctx context.Context, _ *annotator.ScanInput, _ *inventory.Inventory) error {
+	a.calls++
+	if a.annotate != nil {
+		return a.annotate(ctx)
+	}
+	return nil
+}
+
+func TestRun_ContextError(t *testing.T) {
+	type annoSpec struct {
+		name          string
+		cancelParent  bool
+		childDeadline bool
+		returnCtxErr  bool
+	}
+
+	tests := []struct {
+		name         string
+		preCancel    bool
+		pastDeadline bool
+		annotators   []annoSpec
+		wantErr      error
+		wantStatuses []*plugin.Status
+		wantCalls    []int
+	}{
+		{
+			name:      "pre_canceled_context",
+			preCancel: true,
+			annotators: []annoSpec{
+				{name: "a1"},
+				{name: "a2"},
+			},
+			wantErr:      context.Canceled,
+			wantStatuses: nil,
+			wantCalls:    []int{0, 0},
+		},
+		{
+			name:         "deadline_exceeded_context",
+			pastDeadline: true,
+			annotators: []annoSpec{
+				{name: "a1"},
+				{name: "a2"},
+			},
+			wantErr:      context.DeadlineExceeded,
+			wantStatuses: nil,
+			wantCalls:    []int{0, 0},
+		},
+		{
+			name: "canceled_mid_run_returning_ctx_err",
+			annotators: []annoSpec{
+				{name: "a1", cancelParent: true, returnCtxErr: true},
+				{name: "a2"},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "a1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+			},
+			wantCalls: []int{1, 0},
+		},
+		{
+			name: "canceled_mid_run_returning_nil",
+			annotators: []annoSpec{
+				{name: "a1", cancelParent: true, returnCtxErr: false},
+				{name: "a2"},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "a1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1, 0},
+		},
+		{
+			name: "canceled_on_single_annotator_err",
+			annotators: []annoSpec{
+				{name: "a1", cancelParent: true, returnCtxErr: true},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "a1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+			},
+			wantCalls: []int{1},
+		},
+		{
+			name: "canceled_on_single_annotator_nil",
+			annotators: []annoSpec{
+				{name: "a1", cancelParent: true, returnCtxErr: false},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "a1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1},
+		},
+		{
+			name: "child_deadline_exceeded_with_active_parent",
+			annotators: []annoSpec{
+				{name: "a1", childDeadline: true},
+				{name: "a2"},
+			},
+			wantErr: nil,
+			wantStatuses: []*plugin.Status{
+				{Name: "a1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+				{Name: "a2", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1, 1},
+		},
+		{
+			name:         "empty_annotators_with_canceled_context",
+			preCancel:    true,
+			annotators:   nil,
+			wantErr:      nil,
+			wantStatuses: nil,
+			wantCalls:    nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var ctx context.Context
+			var cancel context.CancelFunc
+			if tc.pastDeadline {
+				ctx, cancel = context.WithDeadline(t.Context(), time.Time{})
+			} else {
+				ctx, cancel = context.WithCancel(t.Context())
+			}
+			defer cancel()
+			if tc.preCancel {
+				cancel()
+			}
+
+			var annos []*ctxAnnotator
+			var cfgAnnos []annotator.Annotator
+			for _, spec := range tc.annotators {
+				a := &ctxAnnotator{
+					name: spec.name,
+					annotate: func(runCtx context.Context) error {
+						if spec.cancelParent {
+							cancel()
+							if spec.returnCtxErr {
+								return runCtx.Err()
+							}
+							return nil
+						}
+						if spec.childDeadline {
+							childCtx, childCancel := context.WithDeadline(runCtx, time.Time{})
+							defer childCancel()
+							return childCtx.Err()
+						}
+						return nil
+					},
+				}
+				annos = append(annos, a)
+				cfgAnnos = append(cfgAnnos, a)
+			}
+
+			cfg := &annotator.Config{Annotators: cfgAnnos}
+			got, err := annotator.Run(ctx, cfg, &inventory.Inventory{})
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("annotator.Run(%s) error = %v, want %v", tc.name, err, tc.wantErr)
+			}
+			if diff := cmp.Diff(tc.wantStatuses, got, cmpopts.IgnoreFields(plugin.ScanStatus{}, "FailureReason")); diff != "" {
+				t.Errorf("annotator.Run(%s) statuses diff (-want +got):\n%s", tc.name, diff)
+			}
+			for i, st := range got {
+				if st.Status.Status == plugin.ScanStatusFailed && st.Status.FailureReason == "" {
+					t.Errorf("annotator.Run(%s) status[%d] FailureReason = %q, want non-empty", tc.name, i, st.Status.FailureReason)
+				}
+			}
+
+			var gotCalls []int
+			for _, a := range annos {
+				gotCalls = append(gotCalls, a.calls)
+			}
+			if diff := cmp.Diff(tc.wantCalls, gotCalls); diff != "" {
+				t.Errorf("annotator.Run(%s) call counts diff (-want +got):\n%s", tc.name, diff)
 			}
 		})
 	}

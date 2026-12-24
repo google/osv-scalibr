@@ -16,6 +16,7 @@ package list_test
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	el "github.com/google/osv-scalibr/extractor/standalone/list"
@@ -37,5 +38,27 @@ func TestPluginNamesValid(t *testing.T) {
 				t.Errorf("Invalid plugin name %q", p.Name())
 			}
 		}
+	}
+}
+
+func TestExtractorsFromName_DeterministicOrder(t *testing.T) {
+	got, err := el.ExtractorsFromName("all", configtest.NewFakePluginConfig())
+	if err != nil {
+		t.Fatalf("el.ExtractorsFromName(%q) unexpected error: %v", "all", err)
+	}
+	var gotNames []string
+	for _, e := range got {
+		gotNames = append(gotNames, e.Name())
+	}
+	wantNames := []string{
+		"containers/docker",
+		"os/netports",
+		"windows/dismpatch",
+		"windows/ospackages",
+		"windows/regosversion",
+		"windows/regpatchlevel",
+	}
+	if !slices.Equal(gotNames, wantNames) {
+		t.Errorf("el.ExtractorsFromName(%q) = %v, want %v", "all", gotNames, wantNames)
 	}
 }

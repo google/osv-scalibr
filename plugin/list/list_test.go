@@ -129,14 +129,90 @@ func TestFromNames(t *testing.T) {
 		wantErr   error
 	}{
 		{
-			desc:      "Find_all_Plugins_of_a_type",
-			names:     []string{"python", "windows", "cis", "layerdetails"},
-			wantNames: []string{"python/pdmlock", "python/pipfilelock", "python/poetrylock", "python/pylock", "python/condameta", "python/condaenv", "python/ipythoninstall", "python/uvlock", "python/wheelegg", "python/pyprojecttoml", "python/requirements", "python/setup", "python/setupcfg", "windows/dismpatch", "cis/generic-linux/etcpasswdpermissions", "baseimage", "layerdetails/buildpacks"},
+			desc:  "Find_all_Plugins_of_a_type",
+			names: []string{"python", "windows", "cis", "layerdetails"},
+			wantNames: []string{
+				"python/condaenv",
+				"python/condameta",
+				"python/ipythoninstall",
+				"python/pdmlock",
+				"python/pipfilelock",
+				"python/poetrylock",
+				"python/pylock",
+				"python/pyprojecttoml",
+				"python/requirements",
+				"python/setup",
+				"python/setupcfg",
+				"python/uvlock",
+				"python/wheelegg",
+				"windows/dismpatch",
+				"cis/generic-linux/etcpasswdpermissions",
+				"layerdetails/buildpacks",
+				"baseimage",
+			},
 		},
 		{
-			desc:      "Remove_duplicates",
-			names:     []string{"python", "python"},
-			wantNames: []string{"python/pdmlock", "python/pipfilelock", "python/poetrylock", "python/pylock", "python/condameta", "python/condaenv", "python/ipythoninstall", "python/uvlock", "python/wheelegg", "python/pyprojecttoml", "python/requirements", "python/setup", "python/setupcfg"},
+			desc:  "Remove_duplicates",
+			names: []string{"python", "python"},
+			wantNames: []string{
+				"python/condaenv",
+				"python/condameta",
+				"python/ipythoninstall",
+				"python/pdmlock",
+				"python/pipfilelock",
+				"python/poetrylock",
+				"python/pylock",
+				"python/pyprojecttoml",
+				"python/requirements",
+				"python/setup",
+				"python/setupcfg",
+				"python/uvlock",
+				"python/wheelegg",
+			},
+		},
+		{
+			desc:      "Order_preserves_caller_sequence",
+			names:     []string{"vex/os-duplicate/dpkg", "vex/cachedir"},
+			wantNames: []string{"vex/os-duplicate/dpkg", "vex/cachedir"},
+		},
+		{
+			desc:      "Reverse_order_preserves_caller_sequence",
+			names:     []string{"vex/cachedir", "vex/os-duplicate/dpkg"},
+			wantNames: []string{"vex/cachedir", "vex/os-duplicate/dpkg"},
+		},
+		{
+			desc:  "Remove_duplicates_preserves_first_seen_order_python",
+			names: []string{"python/wheelegg", "windows", "python", "python/wheelegg"},
+			wantNames: []string{
+				"python/wheelegg",
+				"windows/dismpatch",
+				"python/condaenv",
+				"python/condameta",
+				"python/ipythoninstall",
+				"python/pdmlock",
+				"python/pipfilelock",
+				"python/poetrylock",
+				"python/pylock",
+				"python/pyprojecttoml",
+				"python/requirements",
+				"python/setup",
+				"python/setupcfg",
+				"python/uvlock",
+			},
+		},
+		{
+			desc:  "Remove_duplicates_preserves_first_seen_order_explicit_vex",
+			names: []string{"vex/os-duplicate/dpkg", "vex/cachedir", "vex/filter", "vex/os-duplicate/dpkg"},
+			wantNames: []string{
+				"vex/os-duplicate/dpkg",
+				"vex/cachedir",
+				"vex/filter",
+			},
+		},
+		{
+			desc:      "Empty_names",
+			names:     []string{},
+			wantNames: []string{},
 		},
 		{
 			desc:      "Nonexistent_plugin",
@@ -156,11 +232,100 @@ func TestFromNames(t *testing.T) {
 			for _, p := range got {
 				gotNames = append(gotNames, p.Name())
 			}
-			sort := func(p1, p2 string) bool { return p1 < p2 }
-			if diff := cmp.Diff(tc.wantNames, gotNames, cmpopts.SortSlices(sort)); diff != "" {
+			if diff := cmp.Diff(tc.wantNames, gotNames); diff != "" {
 				t.Errorf("pl.FromNames(%v): got diff (-want +got):\n%s", tc.names, diff)
 			}
 		})
+	}
+}
+
+func TestFromNames_VexGroupFirstSeenOrder(t *testing.T) {
+	names := []string{"vex/os-duplicate/dpkg", "vex", "vex/os-duplicate/dpkg"}
+	cfg := configtest.NewFakePluginConfig()
+	got, err := pl.FromNames(names, cfg)
+	if err != nil {
+		t.Fatalf("pl.FromNames(%v) unexpected error: %v", names, err)
+	}
+	var gotNames []string
+	for _, p := range got {
+		gotNames = append(gotNames, p.Name())
+	}
+	wantNames := []string{
+		"vex/os-duplicate/dpkg",
+		"vex/cachedir",
+		"vex/no-executable/dpkg",
+		"vex/os-duplicate/apk",
+		"vex/os-duplicate/cos",
+		"vex/os-duplicate/rpm",
+		"vex/filter",
+	}
+	if diff := cmp.Diff(wantNames, gotNames); diff != "" {
+		t.Errorf("pl.FromNames(%v) diff (-want +got):\n%s", names, diff)
+	}
+}
+
+func TestFromNames_Deterministic(t *testing.T) {
+	names := []string{"vex/os-duplicate/dpkg", "vex", "python"}
+	var wantNames []string
+	for i := range 20 {
+		got, err := pl.FromNames(names, configtest.NewFakePluginConfig())
+		if err != nil {
+			t.Fatalf("pl.FromNames(%v) iter %d error: %v", names, i, err)
+		}
+		var gotNames []string
+		for _, p := range got {
+			gotNames = append(gotNames, p.Name())
+		}
+		if i == 0 {
+			wantNames = gotNames
+			continue
+		}
+		if diff := cmp.Diff(wantNames, gotNames); diff != "" {
+			t.Fatalf("pl.FromNames(%v) iter %d order diff (-want +got):\n%s", names, i, diff)
+		}
+	}
+}
+
+func TestAll_Deterministic(t *testing.T) {
+	var wantNames []string
+	for i := range 20 {
+		got, err := pl.All(configtest.NewFakePluginConfig())
+		if err != nil {
+			t.Fatalf("pl.All() iter %d error: %v", i, err)
+		}
+		var gotNames []string
+		for _, p := range got {
+			gotNames = append(gotNames, p.Name())
+		}
+		if i == 0 {
+			wantNames = gotNames
+			continue
+		}
+		if diff := cmp.Diff(wantNames, gotNames); diff != "" {
+			t.Fatalf("pl.All() iter %d order diff (-want +got):\n%s", i, diff)
+		}
+	}
+}
+
+func TestFromCapabilities_Deterministic(t *testing.T) {
+	capab := &plugin.Capabilities{OS: plugin.OSLinux}
+	var wantNames []string
+	for i := range 20 {
+		got, err := pl.FromCapabilities(capab, configtest.NewFakePluginConfig())
+		if err != nil {
+			t.Fatalf("pl.FromCapabilities(%v) iter %d error: %v", capab, i, err)
+		}
+		var gotNames []string
+		for _, p := range got {
+			gotNames = append(gotNames, p.Name())
+		}
+		if i == 0 {
+			wantNames = gotNames
+			continue
+		}
+		if diff := cmp.Diff(wantNames, gotNames); diff != "" {
+			t.Fatalf("pl.FromCapabilities(%v) iter %d order diff (-want +got):\n%s", capab, i, diff)
+		}
 	}
 }
 

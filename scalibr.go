@@ -324,6 +324,8 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	sro.PluginStatus = append(sro.PluginStatus, annotatorStatus...)
 	if err != nil {
 		sro.Err = errors.Join(sro.Err, err)
+		sro.EndTime = time.Now()
+		return newScanResult(sro)
 	}
 
 	enrichers := pl.Enrichers(cfg.Plugins)
@@ -349,6 +351,8 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	sro.PluginStatus = append(sro.PluginStatus, enricherStatus...)
 	if err != nil {
 		sro.Err = errors.Join(sro.Err, err)
+		sro.EndTime = time.Now()
+		return newScanResult(sro)
 	}
 
 	if cfg.StoreAbsolutePath {
@@ -452,6 +456,8 @@ func (s Scanner) ScanContainer(ctx context.Context, img image.Image, cfg *ScanCo
 	if err != nil {
 		scanResult.Status.Status = plugin.ScanStatusFailed
 		scanResult.Status.FailureReason = err.Error()
+		runtime.KeepAlive(img)
+		return scanResult, nil
 	}
 
 	// Run enrichers with the updated inventory.
@@ -477,6 +483,8 @@ func (s Scanner) ScanContainer(ctx context.Context, img image.Image, cfg *ScanCo
 	if err != nil {
 		scanResult.Status.Status = plugin.ScanStatusFailed
 		scanResult.Status.FailureReason = err.Error()
+		runtime.KeepAlive(img)
+		return scanResult, nil
 	}
 
 	// Since we skipped storing absolute path in the main Scan function.
