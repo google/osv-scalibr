@@ -95,7 +95,7 @@ func TestDetectorsFromName(t *testing.T) {
 			for _, d := range got {
 				gotNames = append(gotNames, d.Name())
 			}
-			if diff := cmp.Diff(tc.wantDets, gotNames, cmpopts.SortSlices(func(a, b string) bool { return a < b })); diff != "" {
+			if diff := cmp.Diff(tc.wantDets, gotNames); diff != "" {
 				t.Errorf("dl.DetectorsFromName(%v): got diff (-want +got):\n%s", tc.name, diff)
 			}
 		})

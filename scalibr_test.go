@@ -1399,3 +1399,176 @@ func TestScan_ClosesScanRoots(t *testing.T) {
 		}
 	})
 }
+
+type cancelingAnnotator struct {
+	returnCtxErr bool
+	cancel       context.CancelFunc
+}
+
+func (a *cancelingAnnotator) Name() string                       { return "canceling-annotator" }
+func (a *cancelingAnnotator) Version() int                       { return 1 }
+func (a *cancelingAnnotator) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (a *cancelingAnnotator) Annotate(ctx context.Context, _ *annotator.ScanInput, _ *inventory.Inventory) error {
+	a.cancel()
+	if a.returnCtxErr {
+		return ctx.Err()
+	}
+	return nil
+}
+
+type cancelingEnricher struct {
+	returnCtxErr bool
+	cancel       context.CancelFunc
+	called       bool
+}
+
+func (e *cancelingEnricher) Name() string                       { return "canceling-enricher" }
+func (e *cancelingEnricher) Version() int                       { return 1 }
+func (e *cancelingEnricher) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *cancelingEnricher) RequiredPlugins() []string          { return nil }
+func (e *cancelingEnricher) Enrich(ctx context.Context, _ *enricher.ScanInput, _ *inventory.Inventory) error {
+	e.called = true
+	if e.cancel != nil {
+		e.cancel()
+		if e.returnCtxErr {
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+func TestScan_ContextError(t *testing.T) {
+	tests := []struct {
+		name              string
+		cancelInAnnotator bool
+		returnCtxErr      bool
+		wantEnricherCall  bool
+	}{
+		{
+			name:              "annotator_cancels_returning_ctx_err",
+			cancelInAnnotator: true,
+			returnCtxErr:      true,
+			wantEnricherCall:  false,
+		},
+		{
+			name:              "annotator_cancels_returning_nil",
+			cancelInAnnotator: true,
+			returnCtxErr:      false,
+			wantEnricherCall:  false,
+		},
+		{
+			name:              "enricher_cancels_returning_ctx_err",
+			cancelInAnnotator: false,
+			returnCtxErr:      true,
+			wantEnricherCall:  true,
+		},
+		{
+			name:              "enricher_cancels_returning_nil",
+			cancelInAnnotator: false,
+			returnCtxErr:      false,
+			wantEnricherCall:  true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tmp := t.TempDir()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			enr := &cancelingEnricher{returnCtxErr: tc.returnCtxErr}
+			var plugins []plugin.Plugin
+			if tc.cancelInAnnotator {
+				plugins = []plugin.Plugin{
+					&cancelingAnnotator{returnCtxErr: tc.returnCtxErr, cancel: cancel},
+					enr,
+				}
+			} else {
+				enr.cancel = cancel
+				plugins = []plugin.Plugin{enr}
+			}
+
+			cfg := &scalibr.ScanConfig{
+				Plugins:   plugins,
+				ScanRoots: []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(tmp), Path: tmp}},
+			}
+			got := scalibr.New().Scan(ctx, cfg)
+			if got.Status.Status != plugin.ScanStatusFailed {
+				t.Errorf("Scan(%s) status = %v, want %v", tc.name, got.Status.Status, plugin.ScanStatusFailed)
+			}
+			if !strings.Contains(got.Status.FailureReason, context.Canceled.Error()) {
+				t.Errorf("Scan(%s) FailureReason = %q, want substring %q", tc.name, got.Status.FailureReason, context.Canceled.Error())
+			}
+			if enr.called != tc.wantEnricherCall {
+				t.Errorf("Scan(%s) enricher called = %v, want %v", tc.name, enr.called, tc.wantEnricherCall)
+			}
+		})
+	}
+}
+
+func TestScanContainer_ContextError(t *testing.T) {
+	fakeChainLayers := fakelayerbuilder.BuildFakeChainLayersFromPath(t, t.TempDir(), "testdata/populatelayers.yml")
+
+	tests := []struct {
+		name              string
+		cancelInAnnotator bool
+		returnCtxErr      bool
+		wantEnricherCall  bool
+	}{
+		{
+			name:              "annotator_cancels_returning_ctx_err",
+			cancelInAnnotator: true,
+			returnCtxErr:      true,
+			wantEnricherCall:  false,
+		},
+		{
+			name:              "annotator_cancels_returning_nil",
+			cancelInAnnotator: true,
+			returnCtxErr:      false,
+			wantEnricherCall:  false,
+		},
+		{
+			name:              "enricher_cancels_returning_ctx_err",
+			cancelInAnnotator: false,
+			returnCtxErr:      true,
+			wantEnricherCall:  true,
+		},
+		{
+			name:              "enricher_cancels_returning_nil",
+			cancelInAnnotator: false,
+			returnCtxErr:      false,
+			wantEnricherCall:  true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			enr := &cancelingEnricher{returnCtxErr: tc.returnCtxErr}
+			plugins := []plugin.Plugin{fakelayerbuilder.FakeTestLayersExtractor{}}
+			if tc.cancelInAnnotator {
+				plugins = append(plugins, &cancelingAnnotator{returnCtxErr: tc.returnCtxErr, cancel: cancel}, enr)
+			} else {
+				enr.cancel = cancel
+				plugins = append(plugins, enr)
+			}
+
+			fi := fakeimage.New([]image.ChainLayer{fakeChainLayers[0]}, nil)
+			got, err := scalibr.New().ScanContainer(ctx, fi, &scalibr.ScanConfig{Plugins: plugins})
+			if err != nil {
+				t.Fatalf("ScanContainer(%s) unexpected error: %v", tc.name, err)
+			}
+			if got.Status.Status != plugin.ScanStatusFailed {
+				t.Errorf("ScanContainer(%s) status = %v, want %v", tc.name, got.Status.Status, plugin.ScanStatusFailed)
+			}
+			if !strings.Contains(got.Status.FailureReason, context.Canceled.Error()) {
+				t.Errorf("ScanContainer(%s) FailureReason = %q, want substring %q", tc.name, got.Status.FailureReason, context.Canceled.Error())
+			}
+			if enr.called != tc.wantEnricherCall {
+				t.Errorf("ScanContainer(%s) enricher called = %v, want %v", tc.name, enr.called, tc.wantEnricherCall)
+			}
+		})
+	}
+}

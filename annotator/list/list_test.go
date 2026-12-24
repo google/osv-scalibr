@@ -16,6 +16,7 @@ package list_test
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	al "github.com/google/osv-scalibr/annotator/list"
@@ -37,5 +38,27 @@ func TestPluginNamesValid(t *testing.T) {
 				t.Errorf("Invalid plugin name %q", p.Name())
 			}
 		}
+	}
+}
+
+func TestAnnotatorsFromName_DeterministicOrder(t *testing.T) {
+	got, err := al.AnnotatorsFromName("vex", configtest.NewFakePluginConfig())
+	if err != nil {
+		t.Fatalf("al.AnnotatorsFromName(%q) unexpected error: %v", "vex", err)
+	}
+	var gotNames []string
+	for _, a := range got {
+		gotNames = append(gotNames, a.Name())
+	}
+	wantNames := []string{
+		"vex/cachedir",
+		"vex/no-executable/dpkg",
+		"vex/os-duplicate/apk",
+		"vex/os-duplicate/cos",
+		"vex/os-duplicate/dpkg",
+		"vex/os-duplicate/rpm",
+	}
+	if !slices.Equal(gotNames, wantNames) {
+		t.Errorf("al.AnnotatorsFromName(%q) = %v, want %v", "vex", gotNames, wantNames)
 	}
 }

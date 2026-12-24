@@ -62,6 +62,11 @@ func TestEnrichersFromName(t *testing.T) {
 			want: []string{binarytosource.Name},
 		},
 		{
+			desc: "Find_transitive_dependency_enrichers",
+			name: "transitivedependency",
+			want: []string{"transitivedependency/pomxml", "transitivedependency/requirements"},
+		},
+		{
 			desc:    "Nonexistent plugin",
 			name:    "nonexistent",
 			wantErr: cmpopts.AnyError,
@@ -78,8 +83,7 @@ func TestEnrichersFromName(t *testing.T) {
 			for _, e := range got {
 				gotNames = append(gotNames, e.Name())
 			}
-			sort := func(e1, e2 string) bool { return e1 < e2 }
-			if diff := cmp.Diff(tc.want, gotNames, cmpopts.SortSlices(sort)); diff != "" {
+			if diff := cmp.Diff(tc.want, gotNames); diff != "" {
 				t.Errorf("el.EnrichersFromName(%v): got diff (-want +got):\n%s", tc.name, diff)
 			}
 		})
