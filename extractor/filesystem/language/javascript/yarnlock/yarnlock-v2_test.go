@@ -228,6 +228,42 @@ func TestExtractor_Extract_v2(t *testing.T) {
 			},
 		},
 		{
+			Name: "tags",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/with-tags.v2.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "@types/ms",
+					Version:    "2.1.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/with-tags.v2.lock", 8),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "kind-of",
+					Version:    "6.0.3",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/with-tags.v2.lock", 15),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "isarray",
+					Version:    "2.0.5",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/with-tags.v2.lock", 22),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+				{
+					Name:       "ms",
+					Version:    "2.1.3",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/with-tags.v2.lock", 29),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+				},
+			},
+		},
+		{
 			Name: "commits",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/commits.v2.lock",
