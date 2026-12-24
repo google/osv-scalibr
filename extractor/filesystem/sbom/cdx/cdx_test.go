@@ -241,6 +241,129 @@ func TestExtract(t *testing.T) {
 					},
 					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
 				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-x86_64-linux"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-x86_64-linux-musl"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-arm64-darwin"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-universal-darwin"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-x64-mingw-ucrt"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-x86-mingw32"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.19.3",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.19.3-java"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-platform.cdx.json"),
+				},
+			},
+		},
+		{
+			name: "sbom-gem-prerelease.cdx.json",
+			path: "testdata/sbom-gem-prerelease.cdx.json",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "jquery-rails",
+					Version:  "3.0.0-rc.1",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/jquery-rails@3.0.0-rc.1"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
+				{
+					Name:     "bootstrap",
+					Version:  "4.0.0-beta.2",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/bootstrap@4.0.0-beta.2"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
+				{
+					Name:     "rack",
+					Version:  "1.0.0-pre",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/rack@1.0.0-pre"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
+				{
+					Name:     "rails",
+					Version:  "2.0.0-alpha-1",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/rails@2.0.0-alpha-1"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
+				{
+					Name:     "nokogiri",
+					Version:  "1.0.0.rc1",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/nokogiri@1.0.0.rc1-x86_64-linux"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
+				{
+					Name:     "ffi",
+					Version:  "1.17.0",
+					PURLType: purl.TypeGem,
+					Metadata: &cdxmeta.Metadata{
+						PURL: purlFromString(t, "pkg:gem/ffi@1.17.0-x86_64-haiku?platform=x86_64-haiku"),
+					},
+					Location: extractor.LocationFromPath("testdata/sbom-gem-prerelease.cdx.json"),
+				},
 			},
 		},
 		{

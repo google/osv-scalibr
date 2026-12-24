@@ -20,6 +20,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/CycloneDX/cyclonedx-go"
@@ -38,6 +39,19 @@ const (
 	// Name is the unique name of this extractor.
 	Name = "sbom/cdx"
 )
+
+// gemOSRegexp matches the OS part of a RubyGems platform, with an optional OS
+// version, for example "linux", "linux-musl", "darwin-23", "mingw-ucrt",
+// "mingw32" or "java". The OS names and OS version formats are the ones that
+// Gem::Platform#initialize recognizes, see
+// https://github.com/rubygems/rubygems/blob/89685faed94200e343e6271f11fb96109434319b/lib/rubygems/platform.rb#L93-L119
+var gemOSRegexp = regexp.MustCompile(`^(?:` +
+	`aix(?:-?\d+)?|cygwin|darwin(?:-?\d+)?|` +
+	`macruby(?:-?\d+(?:\.\d+)*)?|freebsd(?:-?\d+)?|` +
+	`jruby|java(?:-?\d+(?:\.\d+)*)?|dalvik(?:-?\d+)?|` +
+	`dotnet(?:-?\d+(?:\.\d+)*)?|linux(?:-?\w+)?|mingw32|mingw(?:-?\w+)?|` +
+	`mswin\d+(?:[_-]\d+)?|netbsdelf|openbsd(?:-?\d+\.\d+)?|` +
+	`solaris(?:-?\d+\.\d+)?|wasi)$`)
 
 // Extractor extracts software dependencies from an CycloneDX SBOM.
 type Extractor struct{}
@@ -166,7 +180,7 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 				pkg.Version = packageURL.Version
 			}
 			if packageURL.Type == purl.TypeGem {
-				pkg.Version = stripGemPlatform(pkg.Version)
+				pkg.Version = stripGemPlatform(pkg.Version, packageURL.Qualifiers)
 			}
 		}
 	}
@@ -186,9 +200,39 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 	return pkg
 }
 
-func stripGemPlatform(version string) string {
-	before, _, _ := strings.Cut(version, "-")
-	return before
+// stripGemPlatform removes a platform suffix such as "-x86_64-linux-gnu" from
+// a RubyGems version. The suffix is only removed if it is a platform: either
+// the one given in the "platform" qualifier of the PURL, or one that
+// isGemPlatform recognizes. Other suffixes after a hyphen are pre-release
+// parts of the version (RubyGems reads "3.0.0-rc.1" as "3.0.0.pre.rc.1") and
+// are kept.
+func stripGemPlatform(version string, qualifiers purl.Qualifiers) string {
+	for _, q := range qualifiers {
+		if q.Key == "platform" && q.Value != "" {
+			if before, ok := strings.CutSuffix(version, "-"+q.Value); ok {
+				return before
+			}
+		}
+	}
+	before, after, found := strings.Cut(version, "-")
+	if found && isGemPlatform(after) {
+		return before
+	}
+	return version
+}
+
+// isGemPlatform reports whether s is a RubyGems platform as
+// Gem::Platform#to_s writes it, for example "x86_64-linux-gnu", "arm64-darwin"
+// or "java". Like Gem::Platform#initialize, s is split at the first hyphen
+// into a CPU and an OS; without a hyphen, s is only the OS. The OS must match
+// gemOSRegexp, or be "unknown" after a CPU, which is how Gem::Platform#to_s
+// writes an OS that it does not know.
+func isGemPlatform(s string) bool {
+	cpu, osName, found := strings.Cut(s, "-")
+	if !found {
+		return gemOSRegexp.MatchString(cpu)
+	}
+	return cpu != "" && (osName == "unknown" || gemOSRegexp.MatchString(osName))
 }
 
 func hasFileExtension(path string, extension string) bool {
