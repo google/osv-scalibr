@@ -681,6 +681,13 @@ func iterUpgrades(patches []result.Patch) iter.Seq[result.PackageUpdate] {
 
 // buildPatches returns dependency patches ready for updates.
 func buildPatches(patches []result.Patch, specific ManifestSpecific) (map[string]Patches, error) {
+	// Names of all the packages that are being updated, used to tell whether
+	// a property is shared with a dependency that is not part of any patch.
+	updated := make(map[string]bool)
+	for patch := range iterUpgrades(patches) {
+		updated[patch.Name] = true
+	}
+
 	result := make(map[string]Patches)
 	for patch := range iterUpgrades(patches) {
 		var path string
@@ -716,6 +723,17 @@ func buildPatches(patches []result.Patch, specific ManifestSpecific) (map[string
 		if !ok {
 			// Not able to update properties to update the requirement.
 			// Update the dependency directly instead.
+			if err := result[path].DependencyPatches.addPatch(patch, true); err != nil {
+				return nil, err
+			}
+
+			continue
+		}
+
+		if propertiesSharedWithUnchanged(properties, path, origDep.Origin, specific, updated) {
+			// Changing a property would also change a dependency that is not being
+			// updated (e.g. one held back by the upgrade config), and that change
+			// would be missing from the patches. Update the dependency directly instead.
 			if err := result[path].DependencyPatches.addPatch(patch, true); err != nil {
 				return nil, err
 			}
@@ -761,6 +779,63 @@ func buildPatches(patches []result.Patch, specific ManifestSpecific) (map[string
 	}
 
 	return result, nil
+}
+
+// propertiesSharedWithUnchanged reports whether any of the given properties is
+// also used by the version of a local dependency that is not being updated.
+// path and origin locate the dependency being patched; updated holds the names
+// of all packages being updated.
+func propertiesSharedWithUnchanged(properties map[string]string, path, origin string, specific ManifestSpecific, updated map[string]bool) bool {
+	// A pom.xml file sees the properties of its own file and its parents, so a
+	// property in path is also used by files that come before it in ParentPaths.
+	depth := func(p string) int {
+		if p == "" {
+			return 0
+		}
+		return slices.Index(specific.ParentPaths, p)
+	}
+	propDepth := depth(path)
+	profile, inProfile := profileFromOrigin(origin)
+
+	for name := range properties {
+		// A dependency in a profile uses the profile's own property if the
+		// profile defines one, and the property of the whole file otherwise.
+		profileProperty := inProfile && slices.ContainsFunc(specific.Properties, func(p PropertyWithOrigin) bool {
+			return p.Name == name && p.Origin == mavenOrigin(mavenutil.OriginProfile, profile)
+		})
+		placeholder := "${" + name + "}"
+		for _, d := range specific.LocalRequirements {
+			if !strings.Contains(string(d.Version), placeholder) {
+				continue
+			}
+			dPath, dOrigin := parentPathFromOrigin(d.Origin)
+			if dDepth := depth(dPath); dDepth < 0 || dDepth > propDepth {
+				// This dependency is in a parent of the file with the property.
+				continue
+			}
+			if dProfile, ok := profileFromOrigin(dOrigin); profileProperty && (!ok || dProfile != profile || dPath != path) {
+				// A property defined in a profile is only used in that profile.
+				continue
+			}
+			if !updated[d.Name()] {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// profileFromOrigin returns the profile ID of an origin like "profile@id"
+// or "profile@id@management", and whether the origin is in a profile.
+func profileFromOrigin(origin string) (string, bool) {
+	rest, ok := strings.CutPrefix(origin, mavenutil.OriginProfile+"@")
+	if !ok {
+		return "", false
+	}
+	id, _, _ := strings.Cut(rest, "@")
+
+	return id, true
 }
 
 // OriginalDependency returns the original dependency of a dependency patch.
