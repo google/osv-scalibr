@@ -219,8 +219,8 @@ func NewDetector() veles.Detector {
 		KeywordsRe:          keywordsRe,
 		ContextWindowBefore: contextWindowSize,
 		ContextWindowAfter:  contextWindowSize,
-		FromMatch: func(b []byte, keywordMatch bool) (sensitiveinformation.SensitiveInformation, bool) {
-			if !validCreditCardNumber(b) {
+		FromMatch: func(blob []byte, matchedKeywords [][]byte) (sensitiveinformation.SensitiveInformation, bool) {
+			if !validCreditCardNumber(blob) {
 				return sensitiveinformation.SensitiveInformation{}, false
 			}
 
@@ -230,16 +230,16 @@ func NewDetector() veles.Detector {
 					Sensitivity: sensitiveinformation.SensitivityLevelHigh,
 				},
 				Likelihood: sensitiveinformation.LikelihoodUnlikely,
-				Raw:        bytes.Clone(b),
+				Raw:        bytes.Clone(blob),
 			}
 
-			if !luhnCheck(normalizedDigits(b)) {
+			if !luhnCheck(normalizedDigits(blob)) {
 				return finding, true
 			}
 
-			if keywordMatch {
+			if len(matchedKeywords) > 0 {
 				finding.Likelihood = sensitiveinformation.LikelihoodLikely
-				if hasCommonIssuerAndLength(normalizedDigits(b)) {
+				if hasCommonIssuerAndLength(normalizedDigits(blob)) {
 					finding.Likelihood = sensitiveinformation.LikelihoodVeryLikely
 				}
 			}
