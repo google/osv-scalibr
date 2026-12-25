@@ -328,6 +328,38 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "trailing_comments_on_headers",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/trailing-comments.toml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "first-pkg",
+					Version:  "1.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/trailing-comments.toml", 6),
+				},
+				{
+					Name:     "second-pkg",
+					Version:  "2.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/trailing-comments.toml", 13),
+				},
+				{
+					Name:     "third-pkg",
+					Version:  "3.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/trailing-comments.toml", 20),
+				},
+				{
+					Name:     "fourth-pkg",
+					Version:  "4.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/trailing-comments.toml", 24),
+				},
+			},
+		},
+		{
 			Name: "empty file",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/empty.toml",
