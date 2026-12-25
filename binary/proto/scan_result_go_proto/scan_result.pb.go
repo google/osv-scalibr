@@ -5193,6 +5193,7 @@ type PythonRequirementsMetadata struct {
 	HashCheckingModeValues []string               `protobuf:"bytes,1,rep,name=hash_checking_mode_values,json=hashCheckingModeValues,proto3" json:"hash_checking_mode_values,omitempty"`
 	VersionComparator      string                 `protobuf:"bytes,2,opt,name=version_comparator,json=versionComparator,proto3" json:"version_comparator,omitempty"`
 	Requirement            string                 `protobuf:"bytes,3,opt,name=requirement,proto3" json:"requirement,omitempty"`
+	DepGroupVals           []string               `protobuf:"bytes,4,rep,name=dep_group_vals,json=depGroupVals,proto3" json:"dep_group_vals,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -5246,6 +5247,13 @@ func (x *PythonRequirementsMetadata) GetRequirement() string {
 		return x.Requirement
 	}
 	return ""
+}
+
+func (x *PythonRequirementsMetadata) GetDepGroupVals() []string {
+	if x != nil {
+		return x.DepGroupVals
+	}
+	return nil
 }
 
 type PythonSetupMetadata struct {
@@ -15905,11 +15913,12 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\n" +
 	"compare_as\x18\x04 \x01(\tR\tcompareAs\"8\n" +
 	"\x10DepGroupMetadata\x12$\n" +
-	"\x0edep_group_vals\x18\x01 \x03(\tR\fdepGroupVals\"\xa8\x01\n" +
+	"\x0edep_group_vals\x18\x01 \x03(\tR\fdepGroupVals\"\xce\x01\n" +
 	"\x1aPythonRequirementsMetadata\x129\n" +
 	"\x19hash_checking_mode_values\x18\x01 \x03(\tR\x16hashCheckingModeValues\x12-\n" +
 	"\x12version_comparator\x18\x02 \x01(\tR\x11versionComparator\x12 \n" +
-	"\vrequirement\x18\x03 \x01(\tR\vrequirement\"D\n" +
+	"\vrequirement\x18\x03 \x01(\tR\vrequirement\x12$\n" +
+	"\x0edep_group_vals\x18\x04 \x03(\tR\fdepGroupVals\"D\n" +
 	"\x13PythonSetupMetadata\x12-\n" +
 	"\x12version_comparator\x18\x02 \x01(\tR\x11versionComparator\"o\n" +
 	"\n" +

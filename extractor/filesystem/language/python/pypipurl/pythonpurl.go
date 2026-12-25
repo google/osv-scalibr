@@ -16,13 +16,9 @@
 package pypipurl
 
 import (
-	"regexp"
-	"strings"
-
+	pyinternal "github.com/google/osv-scalibr/extractor/filesystem/language/python/internal"
 	"github.com/google/osv-scalibr/purl"
 )
-
-var specialCharRunFinder = regexp.MustCompile("[-_.]+")
 
 // MakePackageURL returns a package URL following the purl PyPI spec:
 // - Name is lowercased
@@ -34,10 +30,9 @@ var specialCharRunFinder = regexp.MustCompile("[-_.]+")
 // This function does *not* handle package names with invalid characters, and will
 // return them as is.
 func MakePackageURL(name string, version string) *purl.PackageURL {
-	normalizedName := specialCharRunFinder.ReplaceAllLiteralString(strings.ToLower(name), "-")
 	return &purl.PackageURL{
 		Type:    purl.TypePyPi,
-		Name:    normalizedName,
+		Name:    pyinternal.NormalizeName(name),
 		Version: version,
 	}
 }
