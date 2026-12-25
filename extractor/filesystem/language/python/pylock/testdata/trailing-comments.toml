@@ -1,0 +1,25 @@
+lock-version = '1.0'
+requires-python = '==3.12'
+created-by = 'mousebender'
+
+[[packages]] # trailing comment
+name = 'first-pkg' # inline comment
+version = '1.0.0'
+
+[[packages.wheels]] # [[packages]]
+name = 'first_pkg-1.0.0-py3-none-any.whl'
+
+[[packages]]#comment without space
+name = 'second-pkg'
+version = '2.0.0'
+
+[packages.tool.pylock] # [[packages]]
+name = 'second-pkg-tool'
+
+[[ packages ]] # inner whitespace with comment
+name = 'third-pkg'
+version = '3.0.0'
+
+[["packages"]] # quoted table key with comment
+name = 'fourth-pkg'
+version = '4.0.0'

@@ -1,0 +1,25 @@
+version = 1
+
+[[package]] # trailing comment
+name = "first-pkg" # inline comment
+version = "1.0.0"
+
+[package.tool.poetry] # [[package]]
+name = "first-pkg-tool"
+
+[[package]]#comment without space
+name = "second-pkg"
+version = "2.0.0"
+
+[[ package ]] # inner whitespace with comment
+name = "third-pkg"
+version = "3.0.0"
+
+[["package"]] # quoted table key with comment
+name = "fourth-pkg"
+version = "4.0.0"
+
+[metadata] # lockfile metadata comment
+lock-version = "1.1"
+python-versions = "^3.7"
+content-hash = "1e6f29ae514d3dd64bd2a40ee33215bec7a7853fee7a469c9c9445f5e27bc3a3"
