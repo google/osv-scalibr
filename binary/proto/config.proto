@@ -273,6 +273,9 @@ message RpmConfig {
   // If set, this overrides the global max_file_size_bytes configuration
   // for this specific plugin.
   int64 max_file_size_bytes = 2;
+  // Extract packages from RPM databases under nested roots, for example
+  // <prefix>/var/lib/rpm/rpmdb.sqlite.
+  bool include_nested_roots = 3;
 }
 
 message ApkConfig {
