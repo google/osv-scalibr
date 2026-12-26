@@ -16,11 +16,15 @@ package mavenutil
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"deps.dev/util/maven"
 	"deps.dev/util/resolve"
 	"deps.dev/util/semver"
+	"github.com/google/osv-scalibr/clients/clienttest"
 	"github.com/google/osv-scalibr/clients/datasource"
+	"github.com/google/osv-scalibr/extractor/filesystem"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/testing/extracttest"
 	"github.com/google/osv-scalibr/testing/fakefs"
@@ -232,4 +236,179 @@ func TestDiscoverModules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMergeParentsVersionRange(t *testing.T) {
+	t.Run("local_parent_matches_version_range", func(t *testing.T) {
+		fsys, err := fakefs.PrepareFS(`
+-- pom.xml --
+<project>
+  <groupId>org.example</groupId>
+  <artifactId>parent</artifactId>
+  <version>1.10</version>
+  <packaging>pom</packaging>
+  <properties>
+    <parent.prop>local-ok</parent.prop>
+  </properties>
+</project>
+-- child/pom.xml --
+<project>
+  <parent>
+    <groupId>org.example</groupId>
+    <artifactId>parent</artifactId>
+    <version>[1.0,2.0)</version>
+  </parent>
+  <artifactId>child</artifactId>
+  <version>1.0</version>
+</project>
+`)
+		if err != nil {
+			t.Fatalf("PrepareFS() unexpected error: %v", err)
+		}
+
+		proj := maven.Project{
+			ProjectKey: maven.ProjectKey{ArtifactID: "child", Version: "1.0"},
+			Parent: maven.Parent{
+				ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "parent", Version: "[1.0,2.0)"},
+			},
+			Dependencies: []maven.Dependency{
+				{GroupID: "org.example", ArtifactID: "lib", Version: "${project.parent.version}"},
+				{GroupID: "org.example", ArtifactID: "prop", Version: "${parent.prop}"},
+			},
+		}
+		err = MergeParents(t.Context(), proj.Parent, &proj, Options{
+			Input:              &filesystem.ScanInput{FS: fsys, Path: "child/pom.xml"},
+			AllowLocal:         true,
+			InitialParentIndex: 1,
+		})
+		if err != nil {
+			t.Fatalf("MergeParents() unexpected error: %v", err)
+		}
+		if proj.Parent.Version != "1.10" {
+			t.Errorf("proj.Parent.Version = %q, want %q", proj.Parent.Version, "1.10")
+		}
+		if proj.Dependencies[0].Version != "1.10" {
+			t.Errorf("lib version = %q, want %q", proj.Dependencies[0].Version, "1.10")
+		}
+		if proj.Dependencies[1].Version != "local-ok" {
+			t.Errorf("prop version = %q, want %q", proj.Dependencies[1].Version, "local-ok")
+		}
+	})
+
+	t.Run("local_parent_outside_range_falls_back_to_remote", func(t *testing.T) {
+		fsys, err := fakefs.PrepareFS(`
+-- pom.xml --
+<project>
+  <groupId>org.example</groupId>
+  <artifactId>parent</artifactId>
+  <version>2.0</version>
+  <packaging>pom</packaging>
+</project>
+`)
+		if err != nil {
+			t.Fatalf("PrepareFS() unexpected error: %v", err)
+		}
+
+		srv := clienttest.NewMockHTTPServer(t)
+		srv.SetResponse(t, "org/example/parent/maven-metadata.xml", []byte(`
+		<metadata><versioning><versions>
+		  <version>1.5</version>
+		  <version>2.0</version>
+		</versions></versioning></metadata>`))
+		srv.SetResponse(t, "org/example/parent/1.5/parent-1.5.pom", []byte(`
+		<project>
+		  <groupId>org.example</groupId>
+		  <artifactId>parent</artifactId>
+		  <version>1.5</version>
+		  <packaging>pom</packaging>
+		</project>`))
+		client, err := datasource.NewDefaultMavenRegistryAPIClient(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatalf("NewDefaultMavenRegistryAPIClient() unexpected error: %v", err)
+		}
+
+		proj := maven.Project{
+			ProjectKey: maven.ProjectKey{ArtifactID: "child", Version: "1.0"},
+			Parent: maven.Parent{
+				ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "parent", Version: "[1.0,2.0)"},
+			},
+			Dependencies: []maven.Dependency{
+				{GroupID: "org.example", ArtifactID: "lib", Version: "${project.parent.version}"},
+			},
+		}
+		err = MergeParents(t.Context(), proj.Parent, &proj, Options{
+			Input:              &filesystem.ScanInput{FS: fsys, Path: "child/pom.xml"},
+			Client:             client,
+			AllowLocal:         true,
+			InitialParentIndex: 1,
+		})
+		if err != nil {
+			t.Fatalf("MergeParents() unexpected error: %v", err)
+		}
+		if proj.Parent.Version != "1.5" {
+			t.Errorf("proj.Parent.Version = %q, want %q", proj.Parent.Version, "1.5")
+		}
+		if proj.Dependencies[0].Version != "1.5" {
+			t.Errorf("lib version = %q, want %q", proj.Dependencies[0].Version, "1.5")
+		}
+	})
+
+	t.Run("cycle_through_overlapping_parent_version_ranges", func(t *testing.T) {
+		srv := clienttest.NewMockHTTPServer(t)
+		srv.SetResponse(t, "org/example/parent/maven-metadata.xml", []byte(`
+		<metadata><versioning><versions>
+		  <version>1.5</version>
+		</versions></versioning></metadata>`))
+		srv.SetResponse(t, "org/example/parent/1.5/parent-1.5.pom", []byte(`
+		<project>
+		  <parent>
+		    <groupId>org.example</groupId>
+		    <artifactId>parent</artifactId>
+		    <version>[1.0,3.0)</version>
+		  </parent>
+		  <groupId>org.example</groupId>
+		  <artifactId>parent</artifactId>
+		  <version>1.5</version>
+		  <packaging>pom</packaging>
+		</project>`))
+		client, err := datasource.NewDefaultMavenRegistryAPIClient(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatalf("NewDefaultMavenRegistryAPIClient() unexpected error: %v", err)
+		}
+
+		proj := maven.Project{
+			ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "child", Version: "1.0"},
+			Parent: maven.Parent{
+				ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "parent", Version: "[1.0,2.0)"},
+			},
+		}
+		err = MergeParents(t.Context(), proj.Parent, &proj, Options{
+			Client:             client,
+			InitialParentIndex: 1,
+		})
+		if err == nil || !strings.Contains(err.Error(), "cycle") {
+			t.Errorf("MergeParents() error = %v, want cycle detection error", err)
+		}
+	})
+
+	t.Run("offline_without_client_preserves_parent_version", func(t *testing.T) {
+		proj := maven.Project{
+			ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "child", Version: "1.0"},
+			Parent: maven.Parent{
+				ProjectKey: maven.ProjectKey{GroupID: "org.example", ArtifactID: "parent", Version: "1.0.0"},
+			},
+			Dependencies: []maven.Dependency{
+				{GroupID: "org.example", ArtifactID: "lib", Version: "${project.parent.version}"},
+			},
+		}
+		if err := MergeParents(t.Context(), proj.Parent, &proj, Options{InitialParentIndex: 1}); err != nil {
+			t.Fatalf("MergeParents() unexpected error: %v", err)
+		}
+		if proj.Parent.Version != "1.0.0" {
+			t.Errorf("proj.Parent.Version = %q, want %q", proj.Parent.Version, "1.0.0")
+		}
+		if proj.Dependencies[0].Version != "1.0.0" {
+			t.Errorf("lib version = %q, want %q", proj.Dependencies[0].Version, "1.0.0")
+		}
+	})
 }

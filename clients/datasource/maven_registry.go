@@ -400,11 +400,26 @@ func (m *MavenRegistryAPIClient) fetchProject(ctx context.Context, key maven.Pro
 func (m *MavenRegistryAPIClient) GetVersions(ctx context.Context, groupID, artifactID string) ([]maven.String, error) {
 	var versions []maven.String
 	for _, registry := range append(m.registries, m.defaultRegistry) {
-		metadata, err := m.getArtifactMetadata(ctx, registry, groupID, artifactID)
-		if err != nil {
+		if !registry.ReleasesEnabled && !registry.SnapshotsEnabled {
 			continue
 		}
-		versions = append(versions, metadata.Versioning.Versions...)
+		metadata, err := m.getArtifactMetadata(ctx, registry, groupID, artifactID)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			continue
+		}
+		for _, v := range metadata.Versioning.Versions {
+			if strings.HasSuffix(string(v), "-SNAPSHOT") {
+				if !registry.SnapshotsEnabled {
+					continue
+				}
+			} else if !registry.ReleasesEnabled {
+				continue
+			}
+			versions = append(versions, v)
+		}
 	}
 	slices.SortFunc(versions, func(a, b maven.String) int { return semver.Maven.Compare(string(a), string(b)) })
 
