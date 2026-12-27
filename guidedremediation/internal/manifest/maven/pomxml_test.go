@@ -1019,6 +1019,29 @@ func TestMavenWriteDM(t *testing.T) {
 	compareToFile(t, out, filepath.Join(dir, "testdata", "no-dependency-management", "want.pom.xml"))
 }
 
+func TestMavenWritePreservesFormatting(t *testing.T) {
+	const untouched = "<!-- comment -->\r\n\t<name>a&#x9;b &gt; <![CDATA[<c>]]></name>\r\n\t<x:url  a='1'  />\r\n\t"
+
+	in := "<?xml version='1.0'?>\r\n<project>" + untouched +
+		"<properties><a.version/><x:b.version c='1'>1</x:b.version></properties>\r\n</project>\r\n"
+	want := "<?xml version='1.0'?>\r\n<project>" + untouched +
+		"<properties><a.version>[1,2)&amp;</a.version><x:b.version c='1'>2</x:b.version></properties>\r\n</project>\r\n"
+
+	patches := Patches{
+		PropertyPatches: PropertyPatches{
+			"": {"a.version": "[1,2)&", "b.version": "2"},
+		},
+	}
+
+	out := new(bytes.Buffer)
+	if err := write(in, out, patches); err != nil {
+		t.Fatalf("unable to update Maven pom.xml: %v", err)
+	}
+	if diff := cmp.Diff(want, out.String()); diff != "" {
+		t.Errorf("write() mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func Test_buildPatches(t *testing.T) {
 	const parentPath = "testdata/parent/pom.xml"
 

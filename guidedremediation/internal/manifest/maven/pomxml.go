@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -39,7 +40,6 @@ import (
 	"github.com/google/osv-scalibr/guidedremediation/result"
 	"github.com/google/osv-scalibr/guidedremediation/strategy"
 	"github.com/google/osv-scalibr/internal/mavenutil"
-	forkedxml "github.com/michaelkedar/xml"
 )
 
 // RequirementKey is a comparable type that uniquely identifies a package dependency in a manifest.
@@ -879,10 +879,10 @@ func compareDependency(d1, d2 dependency) int {
 }
 
 func write(raw string, w io.Writer, patches Patches) error {
-	dec := forkedxml.NewDecoder(bytes.NewReader([]byte(raw)))
-	enc := forkedxml.NewEncoder(w)
+	dec := xml.NewDecoder(strings.NewReader(raw))
 
 	for {
+		start := dec.InputOffset()
 		token, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			break
@@ -891,7 +891,7 @@ func write(raw string, w io.Writer, patches Patches) error {
 			return fmt.Errorf("getting token: %w", err)
 		}
 
-		if tt, ok := token.(forkedxml.StartElement); ok {
+		if tt, ok := token.(xml.StartElement); ok {
 			if tt.Name.Local == "project" {
 				type RawProject struct {
 					InnerXML string `xml:",innerxml"`
@@ -900,10 +900,6 @@ func write(raw string, w io.Writer, patches Patches) error {
 				if err := dec.DecodeElement(&rawProj, &tt); err != nil {
 					return err
 				}
-
-				// xml.EncodeToken writes a start element with its all name spaces.
-				// It's very common to have a start project element with a few name spaces in Maven.
-				// Thus this would cause a big diff when we try to encode the start element of project.
 
 				// We first capture the raw start element string and write it.
 				projectStart := projectStartElement(raw)
@@ -914,14 +910,15 @@ func write(raw string, w io.Writer, patches Patches) error {
 					return fmt.Errorf("writing start element of project: %w", err)
 				}
 
-				// Then we update the project by passing the innerXML and name spaces are not passed.
+				// Then we update the project by passing the innerXML.
 				updated := make(map[string]bool) // origin -> updated
-				if err := writeProject(w, enc, rawProj.InnerXML, "", "", patches.DependencyPatches, patches.PropertyPatches, updated); err != nil {
+				if err := writeProject(w, rawProj.InnerXML, "", "", patches.DependencyPatches, patches.PropertyPatches, updated); err != nil {
 					return fmt.Errorf("updating project: %w", err)
 				}
 
 				// Check whether dependency management is updated, if not, add a new section of dependency management.
 				if dmPatches := patches.DependencyPatches[mavenutil.OriginManagement]; len(dmPatches) > 0 && !updated[mavenutil.OriginManagement] {
+					enc := xml.NewEncoder(w)
 					enc.Indent("  ", "  ")
 					var dm dependencyManagement
 					for p := range dmPatches {
@@ -935,7 +932,6 @@ func write(raw string, w io.Writer, patches Patches) error {
 					if _, err := w.Write([]byte("\n\n")); err != nil {
 						return err
 					}
-					enc.Indent("", "")
 				}
 
 				// Finally we write the end element of project.
@@ -946,10 +942,7 @@ func write(raw string, w io.Writer, patches Patches) error {
 				continue
 			}
 		}
-		if err := enc.EncodeToken(token); err != nil {
-			return err
-		}
-		if err := enc.Flush(); err != nil {
+		if _, err := io.WriteString(w, raw[start:dec.InputOffset()]); err != nil {
 			return err
 		}
 	}
@@ -957,9 +950,10 @@ func write(raw string, w io.Writer, patches Patches) error {
 	return nil
 }
 
-func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, patches DependencyPatches, properties PropertyPatches, updated map[string]bool) error {
-	dec := forkedxml.NewDecoder(bytes.NewReader([]byte(raw)))
+func writeProject(w io.Writer, raw, prefix, id string, patches DependencyPatches, properties PropertyPatches, updated map[string]bool) error {
+	dec := xml.NewDecoder(strings.NewReader(raw))
 	for {
+		start := dec.InputOffset()
 		token, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			break
@@ -968,7 +962,7 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 			return err
 		}
 
-		if tt, ok := token.(forkedxml.StartElement); ok {
+		if tt, ok := token.(xml.StartElement); ok {
 			switch tt.Name.Local {
 			case "parent":
 				updated["parent"] = true
@@ -981,17 +975,17 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				if err := dec.DecodeElement(&rawParent, &tt); err != nil {
 					return err
 				}
-				req := string(rawParent.Version)
+				values := make(map[string]string)
 				if parentPatches, ok := patches["parent"]; ok {
 					// There should only be one parent patch
 					if len(parentPatches) > 1 {
 						return fmt.Errorf("multiple parent patches: %v", parentPatches)
 					}
 					for k := range parentPatches {
-						req = k.NewRequire
+						values["version"] = k.NewRequire
 					}
 				}
-				if err := writeString(enc, "<parent>"+rawParent.InnerXML+"</parent>", map[string]string{"version": req}); err != nil {
+				if err := writeString(w, "<parent>"+rawParent.InnerXML+"</parent>", values); err != nil {
 					return fmt.Errorf("updating parent: %w", err)
 				}
 
@@ -1004,7 +998,7 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				if err := dec.DecodeElement(&rawProperties, &tt); err != nil {
 					return err
 				}
-				if err := writeString(enc, "<properties>"+rawProperties.InnerXML+"</properties>", properties[mavenOrigin(prefix, id)]); err != nil {
+				if err := writeString(w, "<properties>"+rawProperties.InnerXML+"</properties>", properties[mavenOrigin(prefix, id)]); err != nil {
 					return fmt.Errorf("updating properties: %w", err)
 				}
 
@@ -1023,7 +1017,7 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				if err := dec.DecodeElement(&rawProfile, &tt); err != nil {
 					return err
 				}
-				if err := writeProject(w, enc, "<profile>"+rawProfile.InnerXML+"</profile>", mavenutil.OriginProfile, string(rawProfile.ID), patches, properties, updated); err != nil {
+				if err := writeProject(w, "<profile>"+rawProfile.InnerXML+"</profile>", mavenutil.OriginProfile, string(rawProfile.ID), patches, properties, updated); err != nil {
 					return fmt.Errorf("updating profile: %w", err)
 				}
 
@@ -1042,7 +1036,7 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				if err := dec.DecodeElement(&rawPlugin, &tt); err != nil {
 					return err
 				}
-				if err := writeProject(w, enc, "<plugin>"+rawPlugin.InnerXML+"</plugin>", mavenutil.OriginPlugin, rawPlugin.Name(), patches, properties, updated); err != nil {
+				if err := writeProject(w, "<plugin>"+rawPlugin.InnerXML+"</plugin>", mavenutil.OriginPlugin, rawPlugin.Name(), patches, properties, updated); err != nil {
 					return fmt.Errorf("updating profile: %w", err)
 				}
 
@@ -1060,7 +1054,7 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				o := mavenOrigin(prefix, id, mavenutil.OriginManagement)
 				updated[o] = true
 				dmPatches := patches[o]
-				if err := writeDependency(w, enc, "<dependencyManagement>"+rawDepMgmt.InnerXML+"</dependencyManagement>", dmPatches); err != nil {
+				if err := writeDependency(w, "<dependencyManagement>"+rawDepMgmt.InnerXML+"</dependencyManagement>", dmPatches); err != nil {
 					return fmt.Errorf("updating dependency management: %w", err)
 				}
 
@@ -1077,19 +1071,19 @@ func writeProject(w io.Writer, enc *forkedxml.Encoder, raw, prefix, id string, p
 				o := mavenOrigin(prefix, id)
 				updated[o] = true
 				depPatches := patches[o]
-				if err := writeDependency(w, enc, "<dependencies>"+rawDeps.InnerXML+"</dependencies>", depPatches); err != nil {
+				if err := writeDependency(w, "<dependencies>"+rawDeps.InnerXML+"</dependencies>", depPatches); err != nil {
 					return fmt.Errorf("updating dependencies: %w", err)
 				}
 
 				continue
 			}
 		}
-		if err := enc.EncodeToken(token); err != nil {
+		if _, err := io.WriteString(w, raw[start:dec.InputOffset()]); err != nil {
 			return err
 		}
 	}
 
-	return enc.Flush()
+	return nil
 }
 
 // indentation returns the indentation of the dependency element.
@@ -1118,9 +1112,10 @@ func indentation(raw string) string {
 	return raw[k+1:]
 }
 
-func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches map[Patch]bool) error {
-	dec := forkedxml.NewDecoder(bytes.NewReader([]byte(raw)))
+func writeDependency(w io.Writer, raw string, patches map[Patch]bool) error {
+	dec := xml.NewDecoder(strings.NewReader(raw))
 	for {
+		start := dec.InputOffset()
 		token, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			break
@@ -1129,13 +1124,10 @@ func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches ma
 			return err
 		}
 
-		if tt, ok := token.(forkedxml.StartElement); ok {
+		if tt, ok := token.(xml.StartElement); ok {
 			if tt.Name.Local == "dependencies" {
 				// We still need to write the start element <dependencies>
-				if err := enc.EncodeToken(token); err != nil {
-					return err
-				}
-				if err := enc.Flush(); err != nil {
+				if _, err := io.WriteString(w, raw[start:dec.InputOffset()]); err != nil {
 					return err
 				}
 
@@ -1153,6 +1145,7 @@ func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches ma
 				// Sort dependencies for consistency in testing.
 				slices.SortFunc(deps, compareDependency)
 
+				enc := xml.NewEncoder(w)
 				enc.Indent(indentation(raw), "  ")
 				// Write a new line to keep the format.
 				if _, err := w.Write([]byte("\n")); err != nil {
@@ -1163,7 +1156,6 @@ func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches ma
 						return err
 					}
 				}
-				enc.Indent("", "")
 
 				continue
 			}
@@ -1177,16 +1169,14 @@ func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches ma
 				if err := dec.DecodeElement(&rawDep, &tt); err != nil {
 					return err
 				}
-				req := string(rawDep.Version)
+				values := make(map[string]string)
 				for patch := range patches {
 					// A Maven dependency key consists of Type and Classifier together with GroupID and ArtifactID.
 					if patch.DependencyKey == rawDep.Key() {
-						req = patch.NewRequire
+						values["version"] = patch.NewRequire
 					}
 				}
-				// xml.EncodeElement writes all empty elements and may not follow the existing format.
-				// Passing the innerXML can help to keep the original format.
-				if err := writeString(enc, "<dependency>"+rawDep.InnerXML+"</dependency>", map[string]string{"version": req}); err != nil {
+				if err := writeString(w, "<dependency>"+rawDep.InnerXML+"</dependency>", values); err != nil {
 					return fmt.Errorf("updating dependency: %w", err)
 				}
 
@@ -1194,18 +1184,20 @@ func writeDependency(w io.Writer, enc *forkedxml.Encoder, raw string, patches ma
 			}
 		}
 
-		if err := enc.EncodeToken(token); err != nil {
+		if _, err := io.WriteString(w, raw[start:dec.InputOffset()]); err != nil {
 			return err
 		}
 	}
 
-	return enc.Flush()
+	return nil
 }
 
 // writeString writes XML string specified by raw with replacements specified in values.
-func writeString(enc *forkedxml.Encoder, raw string, values map[string]string) error {
-	dec := forkedxml.NewDecoder(bytes.NewReader([]byte(raw)))
+// Everything that is not replaced is copied verbatim to keep the original format.
+func writeString(w io.Writer, raw string, values map[string]string) error {
+	dec := xml.NewDecoder(strings.NewReader(raw))
 	for {
+		start := dec.InputOffset()
 		token, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			break
@@ -1213,23 +1205,41 @@ func writeString(enc *forkedxml.Encoder, raw string, values map[string]string) e
 		if err != nil {
 			return err
 		}
-		if tt, ok := token.(forkedxml.StartElement); ok {
+		if tt, ok := token.(xml.StartElement); ok {
 			if value, ok2 := values[tt.Name.Local]; ok2 {
-				var str string
-				if err := dec.DecodeElement(&str, &tt); err != nil {
+				startTag := raw[start:dec.InputOffset()]
+				if err := dec.Skip(); err != nil {
 					return err
 				}
-				if err := enc.EncodeElement(value, tt); err != nil {
+				if err := writeElement(w, startTag, value); err != nil {
 					return err
 				}
 
 				continue
 			}
 		}
-		if err := enc.EncodeToken(token); err != nil {
+		if _, err := io.WriteString(w, raw[start:dec.InputOffset()]); err != nil {
 			return err
 		}
 	}
 
-	return enc.Flush()
+	return nil
+}
+
+// writeElement writes an element with the given raw start tag and value.
+// If the start tag is self-closing, it is expanded to hold the value.
+func writeElement(w io.Writer, startTag, value string) error {
+	startTag = strings.TrimRight(startTag, "/> \t\r\n")
+	// The name is taken from the raw tag as the decoder does not retain namespace prefixes.
+	name := strings.Fields(startTag)[0][1:]
+
+	if _, err := io.WriteString(w, startTag+">"); err != nil {
+		return err
+	}
+	if err := xml.EscapeText(w, []byte(value)); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "</"+name+">")
+
+	return err
 }
