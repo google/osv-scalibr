@@ -28,6 +28,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/commitextractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/osv"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
@@ -122,7 +123,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 			continue
 		}
 
-		_, commit, _ := strings.Cut(lockPackage.Source.Git, "#")
+		repo, commit, _ := strings.Cut(lockPackage.Source.Git, "#")
 
 		pkgDetails := &extractor.Package{
 			Name:     lockPackage.Name,
@@ -134,6 +135,10 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 		if commit != "" {
 			pkgDetails.SourceCode = &extractor.SourceCodeIdentifier{
 				Commit: commit,
+			}
+			// Local repositories have no remote URL to report.
+			if !strings.HasPrefix(repo, "file://") {
+				pkgDetails.SourceCode.Repo = commitextractor.NormalizeRepo(repo)
 			}
 		}
 

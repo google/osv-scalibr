@@ -152,12 +152,38 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 			WantPackages: []*extractor.Package{
 				{
-					Name:     "ruff",
-					Version:  "0.8.1",
+					Name:     "demo",
+					Version:  "0.1.0",
 					PURLType: purl.TypePyPi,
 					Location: extractor.LocationFromPathAndLine("testdata/source-git.lock", 5),
 					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f87e42b2b5ee94fd68fff147e232864c6467e8aa",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "iniconfig",
+					Version:  "2.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git.lock", 10),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "93f5930e668c0d1ddf4597e38dd0dea4e2665e7a",
+						Repo:   "https://github.com/pytest-dev/iniconfig",
+					},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "ruff",
+					Version:  "0.8.1",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/source-git.lock", 15),
+					SourceCode: &extractor.SourceCodeIdentifier{
 						Commit: "84748be16341b76e073d117329f7f5f4ee2941ad",
+						Repo:   "https://github.com/astral-sh/ruff",
 					},
 					Metadata: &osv.DepGroupMetadata{
 						DepGroupVals: []string{},
