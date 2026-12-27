@@ -17,6 +17,7 @@ package linetracker
 import (
 	"encoding/xml"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -45,7 +46,7 @@ func TestDependency_UnmarshalXML(t *testing.T) {
   </dependency>
 </dependencies>`,
 			want: []Dependency{
-				{GroupID: "com.example", ArtifactID: "my-lib", Version: "1.0.0", Type: "jar", Classifier: "tests"},
+				{GroupID: "com.example", ArtifactID: "my-lib", Version: "1.0.0", Type: "jar", Classifier: "tests", Line: 2},
 			},
 		},
 		{
@@ -58,7 +59,7 @@ func TestDependency_UnmarshalXML(t *testing.T) {
   </dependency>
 </dependencies>`,
 			want: []Dependency{
-				{GroupID: "com.example", ArtifactID: "my-lib"},
+				{GroupID: "com.example", ArtifactID: "my-lib", Line: 2},
 			},
 		},
 		{
@@ -77,8 +78,8 @@ func TestDependency_UnmarshalXML(t *testing.T) {
   </dependency>
 </dependencies>`,
 			want: []Dependency{
-				{GroupID: "com.example", ArtifactID: "first-lib", Version: "1.0.0"},
-				{GroupID: "com.example", ArtifactID: "second-lib", Version: "2.0.0"},
+				{GroupID: "com.example", ArtifactID: "first-lib", Version: "1.0.0", Line: 2},
+				{GroupID: "com.example", ArtifactID: "second-lib", Version: "2.0.0", Line: 7},
 			},
 		},
 		{
@@ -404,6 +405,59 @@ func TestRawDependencyLinesList(t *testing.T) {
 			content: `<project></project>`,
 			want:    nil,
 		},
+		{
+			// Tests non-UTF-8 (ISO-8859-1) XML where UTF-8 transcoding expands past len(content).
+			name: "iso_8859_1_non_ascii_exceeding_raw_length",
+			content: "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+				"<project>\n" +
+				"  <description>" + strings.Repeat("\xe9", 150) + "</description>\n" +
+				"  <dependencies>\n" +
+				"    <dependency>\n" +
+				"      <groupId>junit</groupId>\n" +
+				"      <artifactId>junit</artifactId>\n" +
+				"      <version>4.12</version>\n" +
+				"    </dependency>\n" +
+				"  </dependencies>\n" +
+				"</project>\n",
+			want: []int{5},
+		},
+		{
+			// Tests non-UTF-8 (ISO-8859-1) XML below the panic threshold where byte-offset slicing shifts lines.
+			name: "iso_8859_1_non_ascii_below_panic_threshold",
+			content: "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+				"<project>\n" +
+				"  <description>" + strings.Repeat("\xe9", 25) + "</description>\n" +
+				"  <dependencies>\n" +
+				"    <dependency>\n" +
+				"      <groupId>com.example</groupId>\n" +
+				"      <artifactId>first</artifactId>\n" +
+				"      <version>1.0.0</version>\n" +
+				"    </dependency>\n" +
+				"    <dependency>\n" +
+				"      <groupId>com.example</groupId>\n" +
+				"      <artifactId>second</artifactId>\n" +
+				"      <version>2.0.0</version>\n" +
+				"    </dependency>\n" +
+				"  </dependencies>\n" +
+				"</project>\n",
+			want: []int{5, 10},
+		},
+		{
+			// Tests Windows-1252 characters (e.g. 0x80 Euro sign -> 3 UTF-8 bytes) with CRLF line endings.
+			name: "windows_1252_crlf",
+			content: "<?xml version=\"1.0\" encoding=\"Windows-1252\"?>\r\n" +
+				"<project>\r\n" +
+				"  <description>" + strings.Repeat("\x80", 100) + "</description>\r\n" +
+				"  <dependencies>\r\n" +
+				"    <dependency>\r\n" +
+				"      <groupId>com.example</groupId>\r\n" +
+				"      <artifactId>euro</artifactId>\r\n" +
+				"      <version>1.0.0</version>\r\n" +
+				"    </dependency>\r\n" +
+				"  </dependencies>\r\n" +
+				"</project>\r\n",
+			want: []int{5},
+		},
 	}
 
 	for _, tt := range tests {
@@ -449,6 +503,44 @@ func TestParentLine(t *testing.T) {
 			name:    "invalid xml",
 			content: `<project><par`,
 			want:    0,
+		},
+		{
+			// Tests non-UTF-8 (ISO-8859-1) XML where UTF-8 transcoding before <parent> expands past len(content).
+			name: "iso_8859_1_non_ascii_exceeding_raw_length",
+			content: "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+				"<!-- " + strings.Repeat("\xe9", 120) + " -->\n" +
+				"<project>\n" +
+				"  <parent>\n" +
+				"    <groupId>org.parent</groupId>\n" +
+				"  </parent>\n" +
+				"</project>\n",
+			want: 4,
+		},
+		{
+			// Tests non-UTF-8 (ISO-8859-1) XML below the panic threshold where byte-offset slicing shifts lines.
+			name: "iso_8859_1_non_ascii_below_panic_threshold",
+			content: "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+				"<!-- " + strings.Repeat("\xe9", 25) + " -->\n" +
+				"<project>\n" +
+				"  <parent>\n" +
+				"    <groupId>org.parent</groupId>\n" +
+				"    <artifactId>parent</artifactId>\n" +
+				"    <version>1.0.0</version>\n" +
+				"  </parent>\n" +
+				"</project>\n",
+			want: 4,
+		},
+		{
+			// Tests Windows-1252 characters (0x80 Euro sign -> 3 UTF-8 bytes) with CRLF line endings.
+			name: "windows_1252_crlf",
+			content: "<?xml version=\"1.0\" encoding=\"Windows-1252\"?>\r\n" +
+				"<!-- " + strings.Repeat("\x80", 100) + " -->\r\n" +
+				"<project>\r\n" +
+				"  <parent>\r\n" +
+				"    <groupId>org.parent</groupId>\r\n" +
+				"  </parent>\r\n" +
+				"</project>\r\n",
+			want: 4,
 		},
 	}
 
