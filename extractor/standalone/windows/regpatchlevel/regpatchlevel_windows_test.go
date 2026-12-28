@@ -98,6 +98,35 @@ func TestExtract(t *testing.T) {
 			want: nil,
 		},
 		{
+			name: "packageInstallPending_returnsEmpty",
+			reg: &mockregistry.MockRegistry{
+				Keys: map[string]registry.Key{
+					regPackagesRoot: &mockregistry.MockKey{
+						KName: "Packages",
+						KSubkeys: []registry.Key{
+							&mockregistry.MockKey{
+								KName: "Package_for_KB5020683~31bf3856ad364e35~amd64~~19041.2304.1.3",
+							},
+						},
+					},
+					regPackagesRoot + "\\Package_for_KB5020683~31bf3856ad364e35~amd64~~19041.2304.1.3": &mockregistry.MockKey{
+						KName: "Package_for_KB5020683~31bf3856ad364e35~amd64~~19041.2304.1.3",
+						KValues: []registry.Value{
+							&mockregistry.MockValue{
+								VName:       "CurrentState",
+								VDataString: "80",
+							},
+							&mockregistry.MockValue{
+								VName:       "Visibility",
+								VDataString: "1",
+							},
+						},
+					},
+				},
+			},
+			want: nil,
+		},
+		{
 			name: "packageNotInstalled_returnsEmpty",
 			reg: &mockregistry.MockRegistry{
 				Keys: map[string]registry.Key{

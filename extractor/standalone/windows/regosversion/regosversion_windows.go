@@ -20,6 +20,8 @@ package regosversion
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/google/osv-scalibr/common/windows/registry"
@@ -35,9 +37,14 @@ import (
 
 const (
 	// Name of the DISM patch level extractor
-	Name           = "windows/regosversion"
-	regVersionPath = `SOFTWARE\Microsoft\Windows NT\CurrentVersion`
+	Name            = "windows/regosversion"
+	regVersionPath  = `SOFTWARE\Microsoft\Windows NT\CurrentVersion`
+	regPackagesRoot = `SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages`
+	// CBS CurrentState 0x50 (80) = InstallPending (staged, awaiting reboot).
+	cbsStateInstallPending = "80"
 )
+
+var cbsVersionRegexp = regexp.MustCompile(`~([^~]+)$`)
 
 // Extractor provides a metadata extractor for the patch level on Windows.
 type Extractor struct {
@@ -93,17 +100,113 @@ func (e *Extractor) Extract(ctx context.Context, input *standalone.ScanInput) (i
 	flavor := winproducts.WindowsFlavorFromRegistry(reg)
 	fullVersion := fmt.Sprintf("%s.%s.%s", currentVersion, buildNumber, revision)
 	winproduct := winproducts.WindowsProductFromVersion(flavor, fullVersion)
+	pendingVersion := e.pendingOSVersion(reg, currentVersion, buildNumber, revision)
 	return inventory.Inventory{Packages: []*extractor.Package{
 		{
 			Name:     winproduct,
 			Version:  fullVersion,
 			PURLType: "windows",
 			Metadata: &metadata.OSVersion{
-				Product:     winproduct,
-				FullVersion: fullVersion,
+				Product:        winproduct,
+				FullVersion:    fullVersion,
+				PendingVersion: pendingVersion,
 			},
 		},
 	}}, nil
+}
+
+// pendingOSVersion inspects CBS Packages for staged (InstallPending) OS
+// cumulative/security updates that advance the current build's UBR upon reboot.
+func (e *Extractor) pendingOSVersion(reg registry.Registry, currentVersion, buildNumber, revision string) string {
+	currentUBR, err := strconv.ParseUint(revision, 10, 64)
+	if err != nil {
+		return ""
+	}
+	packagesKey, err := reg.OpenKey("HKLM", regPackagesRoot)
+	if err != nil {
+		return ""
+	}
+	defer packagesKey.Close()
+
+	subkeys, err := packagesKey.SubkeyNames()
+	if err != nil {
+		return ""
+	}
+
+	var bestUBR uint64
+	found := false
+	for _, subkey := range subkeys {
+		if !isOSUpdateCBSPackage(subkey) {
+			continue
+		}
+		ubr, ok := pendingPackageUBR(reg, subkey, buildNumber)
+		if !ok || ubr <= currentUBR {
+			continue
+		}
+		if !found || ubr > bestUBR {
+			bestUBR = ubr
+			found = true
+		}
+	}
+	if !found {
+		return ""
+	}
+	return fmt.Sprintf("%s.%s.%d", currentVersion, buildNumber, bestUBR)
+}
+
+func isOSUpdateCBSPackage(subkey string) bool {
+	// Only OS cumulative updates (LCUs) register under Package_for_RollupFix~.
+	// Non-LCU Package_for_KB* entries (such as SSUs, WinRE/SafeOS, or .NET KBs)
+	// can carry a higher revision number without advancing the OS UBR or
+	// patching OS kernel CVEs.
+	return strings.HasPrefix(strings.ToLower(subkey), "package_for_rollupfix~")
+}
+
+// cbsServicingBaseBuild maps enablement-package Windows builds to the shared
+// servicing baseline build used in their CBS Package_for_RollupFix~ keys.
+func cbsServicingBaseBuild(buildNumber string) string {
+	switch buildNumber {
+	case "19042", "19043", "19044", "19045":
+		return "19041"
+	case "22631":
+		return "22621"
+	case "26200":
+		return "26100"
+	default:
+		return buildNumber
+	}
+}
+
+func pendingPackageUBR(reg registry.Registry, subkey, buildNumber string) (uint64, bool) {
+	submatch := cbsVersionRegexp.FindStringSubmatch(subkey)
+	if len(submatch) < 2 {
+		return 0, false
+	}
+	parts := strings.Split(submatch[1], ".")
+	if len(parts) < 2 || (parts[0] != buildNumber && parts[0] != cbsServicingBaseBuild(buildNumber)) {
+		return 0, false
+	}
+	ubr, err := strconv.ParseUint(parts[1], 10, 64)
+	if err != nil {
+		return 0, false
+	}
+
+	keyPath := fmt.Sprintf("%s\\%s", regPackagesRoot, subkey)
+	pkgKey, err := reg.OpenKey("HKLM", keyPath)
+	if err != nil {
+		return 0, false
+	}
+	defer pkgKey.Close()
+
+	currentState, err := pkgKey.ValueString("CurrentState")
+	if err != nil || currentState != cbsStateInstallPending {
+		return 0, false
+	}
+	visibility, err := pkgKey.ValueString("Visibility")
+	if err != nil || visibility != "1" {
+		return 0, false
+	}
+	return ubr, true
 }
 
 // windowsVersion extracts the version of Windows (major and minor, e.g. 6.3 or 10.0)

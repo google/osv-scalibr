@@ -35,6 +35,9 @@ import (
 const (
 	// Registry path to the Windows component based servicing packages.
 	regPackagesRoot = `SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages`
+	// CBS CurrentState 0x70 (112) = Installed. 0x50 (80) is InstallPending
+	// (awaiting reboot) and must not be reported as installed.
+	cbsStateInstalled = "112"
 )
 
 var (
@@ -121,8 +124,9 @@ func (e *Extractor) handleKey(reg registry.Registry, registryPath, keyName strin
 		return nil, err
 	}
 
-	// Is installed and visible
-	if (currentState != "112" && currentState != "80") || visibility != "1" {
+	// Only report fully installed and visible packages (exclude InstallPending
+	// state 80, where unpatched binaries remain active until reboot).
+	if currentState != cbsStateInstalled || visibility != "1" {
 		return nil, errSkipEntry
 	}
 

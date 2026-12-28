@@ -743,6 +743,9 @@ message ContainerdRuntimeContainerMetadata {
 message WindowsOSVersion {
   string product = 1;
   string full_version = 2;
+  // Highest staged (InstallPending, CBS CurrentState == 80) OS build version
+  // awaiting a system reboot to take effect, if any.
+  string pending_version = 3;
 }
 
 // The additional data found in Homebrew packages.
