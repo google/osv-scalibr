@@ -5638,11 +5638,14 @@ func (x *ContainerdRuntimeContainerMetadata) GetRootfsPath() string {
 }
 
 type WindowsOSVersion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Product       string                 `protobuf:"bytes,1,opt,name=product,proto3" json:"product,omitempty"`
-	FullVersion   string                 `protobuf:"bytes,2,opt,name=full_version,json=fullVersion,proto3" json:"full_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Product     string                 `protobuf:"bytes,1,opt,name=product,proto3" json:"product,omitempty"`
+	FullVersion string                 `protobuf:"bytes,2,opt,name=full_version,json=fullVersion,proto3" json:"full_version,omitempty"`
+	// Highest staged (InstallPending, CBS CurrentState == 96 / 0x60) OS build
+	// version awaiting a system reboot to take effect, if any.
+	PendingVersion string `protobuf:"bytes,3,opt,name=pending_version,json=pendingVersion,proto3" json:"pending_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WindowsOSVersion) Reset() {
@@ -5685,6 +5688,13 @@ func (x *WindowsOSVersion) GetProduct() string {
 func (x *WindowsOSVersion) GetFullVersion() string {
 	if x != nil {
 		return x.FullVersion
+	}
+	return ""
+}
+
+func (x *WindowsOSVersion) GetPendingVersion() string {
+	if x != nil {
+		return x.PendingVersion
 	}
 	return ""
 }
@@ -15945,10 +15955,11 @@ const file_proto_scan_result_proto_rawDesc = "" +
 	"\x02id\x18\x05 \x01(\tR\x02id\x12\x10\n" +
 	"\x03pid\x18\x06 \x01(\x05R\x03pid\x12\x1f\n" +
 	"\vrootfs_path\x18\a \x01(\tR\n" +
-	"rootfsPath\"O\n" +
+	"rootfsPath\"x\n" +
 	"\x10WindowsOSVersion\x12\x18\n" +
 	"\aproduct\x18\x01 \x01(\tR\aproduct\x12!\n" +
-	"\ffull_version\x18\x02 \x01(\tR\vfullVersion\"Y\n" +
+	"\ffull_version\x18\x02 \x01(\tR\vfullVersion\x12'\n" +
+	"\x0fpending_version\x18\x03 \x01(\tR\x0ependingVersion\"Y\n" +
 	"\x17HomebrewPackageMetadata\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x12\n" +
 	"\x04head\x18\x02 \x01(\tR\x04head\x12\x18\n" +
