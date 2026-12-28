@@ -199,6 +199,159 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
+			name: "installPendingRollupFix_setsHighestPendingVersion",
+			reg: &mockregistry.MockRegistry{
+				Keys: map[string]registry.Key{
+					regVersionPath: &mockregistry.MockKey{
+						KName: "CurrentVersion",
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentMajorVersionNumber", VDataString: "10"},
+							&mockregistry.MockValue{VName: "CurrentMinorVersionNumber", VDataString: "0"},
+							&mockregistry.MockValue{VName: "CurrentBuildNumber", VDataString: "22000"},
+							&mockregistry.MockValue{VName: "UBR", VDataString: "1234"},
+							&mockregistry.MockValue{VName: "InstallationType", VDataString: "client"},
+						},
+					},
+					regPackagesRoot: &mockregistry.MockKey{
+						KName: "Packages",
+						KSubkeys: []registry.Key{
+							&mockregistry.MockKey{KName: "Package_for_RollupFix~31bf3856ad364e35~amd64~~22000.1455.1.12"},
+							&mockregistry.MockKey{KName: "Package_for_KB5034441~31bf3856ad364e35~amd64~~22000.9998.1.3"},
+							&mockregistry.MockKey{KName: "Package_for_RollupFix~31bf3856ad364e35~amd64~~22000.1600.1.1"},
+							&mockregistry.MockKey{KName: "Package_for_DotNetRollup~31bf3856ad364e35~amd64~~22000.9999.1.1"},
+							&mockregistry.MockKey{KName: "Package_for_RollupFix~31bf3856ad364e35~amd64~~19041.9999.1.1"},
+						},
+					},
+					regPackagesRoot + `\Package_for_RollupFix~31bf3856ad364e35~amd64~~22000.1455.1.12`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+					// Non-LCU Package_for_KB* (e.g. WinRE/SSU) with higher revision must be ignored.
+					regPackagesRoot + `\Package_for_KB5034441~31bf3856ad364e35~amd64~~22000.9998.1.3`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+					// Already installed (112) must not be treated as pending.
+					regPackagesRoot + `\Package_for_RollupFix~31bf3856ad364e35~amd64~~22000.1600.1.1`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "112"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+					// Non-OS component package must be ignored.
+					regPackagesRoot + `\Package_for_DotNetRollup~31bf3856ad364e35~amd64~~22000.9999.1.1`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+					// Mismatched OS build must be ignored.
+					regPackagesRoot + `\Package_for_RollupFix~31bf3856ad364e35~amd64~~19041.9999.1.1`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+				},
+			},
+			want: []*extractor.Package{
+				{
+					Name:     "windows_11:21H2",
+					Version:  "10.0.22000.1234",
+					PURLType: "windows",
+					Metadata: &metadata.OSVersion{
+						Product:        "windows_11:21H2",
+						FullVersion:    "10.0.22000.1234",
+						PendingVersion: "10.0.22000.1455",
+					},
+				},
+			},
+		},
+		{
+			name: "windows11_23H2_enablementBuildMatchesBaseBuild22621",
+			reg: &mockregistry.MockRegistry{
+				Keys: map[string]registry.Key{
+					regVersionPath: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentMajorVersionNumber", VDataString: "10"},
+							&mockregistry.MockValue{VName: "CurrentMinorVersionNumber", VDataString: "0"},
+							&mockregistry.MockValue{VName: "CurrentBuildNumber", VDataString: "22631"},
+							&mockregistry.MockValue{VName: "UBR", VDataString: "4317"},
+							&mockregistry.MockValue{VName: "InstallationType", VDataString: "Client"},
+						},
+					},
+					regPackagesRoot: &mockregistry.MockKey{
+						KName: "Packages",
+						KSubkeys: []registry.Key{
+							&mockregistry.MockKey{KName: "Package_for_RollupFix~31bf3856ad364e35~amd64~~22621.4602.1.15"},
+						},
+					},
+					regPackagesRoot + `\Package_for_RollupFix~31bf3856ad364e35~amd64~~22621.4602.1.15`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+				},
+			},
+			want: []*extractor.Package{
+				{
+					Name:     "windows_11:23H2",
+					Version:  "10.0.22631.4317",
+					PURLType: "windows",
+					Metadata: &metadata.OSVersion{
+						Product:        "windows_11:23H2",
+						FullVersion:    "10.0.22631.4317",
+						PendingVersion: "10.0.22631.4602",
+					},
+				},
+			},
+		},
+		{
+			name: "windows10_22H2_enablementBuildMatchesBaseBuild19041",
+			reg: &mockregistry.MockRegistry{
+				Keys: map[string]registry.Key{
+					regVersionPath: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentMajorVersionNumber", VDataString: "10"},
+							&mockregistry.MockValue{VName: "CurrentMinorVersionNumber", VDataString: "0"},
+							&mockregistry.MockValue{VName: "CurrentBuildNumber", VDataString: "19045"},
+							&mockregistry.MockValue{VName: "UBR", VDataString: "5011"},
+							&mockregistry.MockValue{VName: "InstallationType", VDataString: "Client"},
+						},
+					},
+					regPackagesRoot: &mockregistry.MockKey{
+						KName: "Packages",
+						KSubkeys: []registry.Key{
+							&mockregistry.MockKey{KName: "Package_for_RollupFix~31bf3856ad364e35~amd64~~19041.5129.1.12"},
+						},
+					},
+					regPackagesRoot + `\Package_for_RollupFix~31bf3856ad364e35~amd64~~19041.5129.1.12`: &mockregistry.MockKey{
+						KValues: []registry.Value{
+							&mockregistry.MockValue{VName: "CurrentState", VDataString: "80"},
+							&mockregistry.MockValue{VName: "Visibility", VDataString: "1"},
+						},
+					},
+				},
+			},
+			want: []*extractor.Package{
+				{
+					Name:     "windows_10:22H2",
+					Version:  "10.0.19045.5011",
+					PURLType: "windows",
+					Metadata: &metadata.OSVersion{
+						Product:        "windows_10:22H2",
+						FullVersion:    "10.0.19045.5011",
+						PendingVersion: "10.0.19045.5129",
+					},
+				},
+			},
+		},
+		{
 			name:    "emptyRegistry_returnsError",
 			reg:     &mockregistry.MockRegistry{},
 			wantErr: true,
