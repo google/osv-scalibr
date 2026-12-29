@@ -40,7 +40,6 @@ require (
 	github.com/klauspost/compress v1.20.0
 	github.com/lib/pq v1.11.2
 	github.com/masahiro331/go-ext4-filesystem v0.0.0-20260423010602-fe51f5b5e52b
-	github.com/michaelkedar/xml v0.0.0-20250626233154-4ec9e090d1cd
 	github.com/micromdm/plist v0.3.0
 	github.com/microsoft/go-mssqldb v1.9.6
 	github.com/moby/buildkit v0.33.1
