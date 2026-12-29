@@ -1,0 +1,12 @@
+{
+  "name": "vite-react-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "vite": "6.4.5"
+  }
+}

@@ -319,7 +319,10 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Detects vulnerability CVE-2023-6019 in Ray Dashboard.                        | `cve/cve-2023-6019`                      |
 | Detects vulnerability CVE-2020-11978 in Apache Airflow.                      | `cve/cve-2020-11978`                     |
 | Detects vulnerability CVE-2024-2912 in BentoML.                              | `cve/cve-2024-2912`                      |
+| Detects vulnerability CVE-2024-38474 in Apache HTTP Server mod_rewrite.      | `cve/cve-2024-38474`                     |
 | Detects vulnerability CVE-2025-7775 in NetScaler ADC / Gateway               | `cve/cve-2025-7775`                      |
+| Detects vulnerability CVE-2026-140097 in Vite exposed dev server.            | `cve/cve-2026-140097`                    |
+| Detects vulnerability CVE-2026-145650 in pnpm v12 global virtual store.      | `cve/cve-2026-145650`                    |
 | Detects malicious NPM packages related to Canister worm                      | `cve/npm/canisterworm`                   |
 | Checks for whether code-server has authentication enabled.                   | `weakcredentials/codeserver`             |
 | Checks for weak passwords in /etc/shadow.                                    | `weakcredentials/etcshadow`              |

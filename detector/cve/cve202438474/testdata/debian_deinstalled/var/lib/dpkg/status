@@ -1,0 +1,7 @@
+Package: apache2
+Status: deinstall ok config-files
+Priority: optional
+Section: httpd
+Architecture: amd64
+Version: 2.4.59-1~deb12u1
+Description: Apache HTTP Server (removed, residual configs only)

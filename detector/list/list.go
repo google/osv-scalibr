@@ -22,7 +22,10 @@ import (
 
 	"github.com/google/osv-scalibr/detector"
 	"github.com/google/osv-scalibr/detector/cis/generic_linux/etcpasswdpermissions"
+	"github.com/google/osv-scalibr/detector/cve/cve202438474"
 	"github.com/google/osv-scalibr/detector/cve/cve20257775"
+	"github.com/google/osv-scalibr/detector/cve/cve2026140097"
+	"github.com/google/osv-scalibr/detector/cve/cve2026145650"
 	"github.com/google/osv-scalibr/detector/cve/npm/canisterworm"
 	"github.com/google/osv-scalibr/detector/cve/untested/cve202011978"
 	"github.com/google/osv-scalibr/detector/cve/untested/cve202016846"
@@ -109,8 +112,14 @@ var Misc = InitMap{
 
 // CVE for vulnerabilities that have a CVE associated
 var CVE = InitMap{
+	// CVE-2024-38474 Apache HTTP Server mod_rewrite detector
+	cve202438474.Name: {protoCfg(cve202438474.New)},
 	// CVE-2025-7775 detector
 	cve20257775.Name: {protoCfg(cve20257775.New)},
+	// CVE-2026-140097 Vite network-exposed dev server detector
+	cve2026140097.Name: {protoCfg(cve2026140097.New)},
+	// CVE-2026-145650 pnpm v12 global virtual store detector
+	cve2026145650.Name: {protoCfg(cve2026145650.New)},
 }
 
 // SupplyChain related vulnerability detectors.
