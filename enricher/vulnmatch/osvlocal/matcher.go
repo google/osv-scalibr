@@ -70,13 +70,12 @@ func (matcher *localMatcher) MatchVulnerabilities(ctx context.Context, pkg *extr
 	}
 
 	np := osvutil.ParsePackage(pkg)
-	eco := np.Ecosystem.Ecosystem
-
-	if (np.Ecosystem.String() == "GIT" || np.Ecosystem.IsEmpty()) && np.Version == "" {
-		// Commit-only query with no version tag; commit graph reachability requires online OSV API.
+	// Offline matching requires a version or tag. Commit-only lookups need the online OSV API.
+	if np.Version == "" {
 		return nil, nil
 	}
 
+	eco := np.Ecosystem.Ecosystem
 	if np.Ecosystem.IsEmpty() {
 		eco = "GIT"
 	}

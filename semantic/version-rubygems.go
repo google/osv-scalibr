@@ -49,7 +49,7 @@ func canonicalizeRubyGemVersion(str string) string {
 
 func groupSegments(segs []string) (numbers []string, build []string) {
 	for _, seg := range segs {
-		_, err := convertToBigInt(seg)
+		_, err := convertToUnsignedBigInt(seg)
 
 		if len(build) > 0 || err != nil {
 			build = append(build, seg)
@@ -92,8 +92,8 @@ func compareRubyGemsComponents(a, b []string) int {
 		as := fetch(a, i, "0")
 		bs := fetch(b, i, "0")
 
-		ai, aErr := convertToBigInt(as)
-		bi, bErr := convertToBigInt(bs)
+		ai, aErr := convertToUnsignedBigInt(as)
+		bi, bErr := convertToUnsignedBigInt(bs)
 
 		switch {
 		case aErr == nil && bErr == nil:
@@ -125,9 +125,13 @@ var _ Version = RubyGemsVersion{}
 
 // ParseRubyGemsVersion parses the given string as a RubyGems version.
 func ParseRubyGemsVersion(str string) RubyGemsVersion {
+	// Like Gem::Version, treat "-" as a pre-release marker, so that
+	// "1.0.0-rc1" is the same as "1.0.0.pre.rc1".
+	canonical := canonicalizeRubyGemVersion(strings.ReplaceAll(str, "-", ".pre."))
+
 	return RubyGemsVersion{
 		str,
-		canonicalSegments(strings.Split(canonicalizeRubyGemVersion(str), ".")),
+		canonicalSegments(strings.Split(canonical, ".")),
 	}
 }
 

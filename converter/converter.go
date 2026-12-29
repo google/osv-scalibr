@@ -17,6 +17,9 @@
 package converter
 
 import (
+	"cmp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/CycloneDX/cyclonedx-go"
@@ -28,7 +31,6 @@ import (
 	"github.com/google/osv-scalibr/inventory/location"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/purl"
-	"github.com/google/uuid"
 	"github.com/spdx/tools-golang/spdx/v2/v2_3"
 )
 
@@ -86,16 +88,11 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 			componentType = cyclonedx.ComponentTypeApplication
 		}
 
-		id, err := extractor.GetIDGenerator().GenerateID(c.ComponentName)
-		if err != nil {
-			log.Warnf("Failed to generate ID for component %q: %v", c.ComponentName, err)
-			id = uuid.New().String()
-		}
 		bom.Metadata.Component = &cyclonedx.Component{
 			Name:    c.ComponentName,
 			Version: c.ComponentVersion,
 			Type:    componentType,
-			BOMRef:  id,
+			BOMRef:  generateCDXBOMRef(c.ComponentName),
 		}
 	}
 	if len(c.Authors) > 0 {
@@ -108,6 +105,7 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 		bom.Metadata.Authors = &authors
 	}
 
+	pkgRefs := make(map[*extractor.Package]string)
 	comps := make([]cyclonedx.Component, 0, len(i.Packages))
 	for _, pkg := range i.Packages {
 		id, err := pkg.GetIDOrGenerate()
@@ -121,11 +119,16 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 			Name:    pkg.Name,
 			Version: pkg.Version,
 		}
+		pkgRefs[pkg] = comp.BOMRef
 		if p := pkg.PURL(); p != nil {
 			comp.PackageURL = p.String()
 		}
 		if cpes := extractCPEs(pkg); len(cpes) > 0 {
 			comp.CPE = cpes[0]
+		}
+		comp.Licenses = buildCDXLicenses(pkg.Licenses)
+		if pkg.Deprecated {
+			comp.Properties = &[]cyclonedx.Property{{Name: "osv:deprecated", Value: "true"}}
 		}
 		occ := []cyclonedx.EvidenceOccurrence{}
 		occ = appendOccurrenceFromLocation(pkg.Location.Descriptor, occ)
@@ -140,8 +143,56 @@ func ToCDX(i inventory.Inventory, c CDXConfig) *cyclonedx.BOM {
 		comps = append(comps, comp)
 	}
 	bom.Components = &comps
+	bom.Vulnerabilities = buildCDXVulnerabilities(i.PackageVulns, pkgRefs, comps)
 
 	return bom
+}
+
+func buildCDXVulnerabilities(vulns []*inventory.PackageVuln, pkgRefs map[*extractor.Package]string, comps []cyclonedx.Component) *[]cyclonedx.Vulnerability {
+	if len(vulns) == 0 {
+		return nil
+	}
+
+	cdxVulns := make(map[string]*cyclonedx.Vulnerability)
+
+	for _, pv := range vulns {
+		id := pv.Vulnerability.GetId()
+
+		if _, ok := cdxVulns[id]; !ok {
+			cdxVulns[id] = buildCDXVulnerability(pv.Vulnerability)
+		}
+
+		if ref, ok := pkgRefs[pv.Package]; ok {
+			affects := cdxVulns[id].Affects
+
+			if !slices.ContainsFunc(*affects, func(a cyclonedx.Affects) bool { return a.Ref == ref }) {
+				*affects = append(*affects, cyclonedx.Affects{Ref: ref})
+			}
+		}
+	}
+
+	// order affected components the same as the components list, since the order
+	// of vulns sharing an ID is not guaranteed and the refs themselves may be random
+	refPositions := make(map[string]int, len(comps))
+	for i, comp := range comps {
+		if _, ok := refPositions[comp.BOMRef]; !ok {
+			refPositions[comp.BOMRef] = i
+		}
+	}
+
+	sliced := make([]cyclonedx.Vulnerability, 0, len(cdxVulns))
+	for _, cdxVuln := range cdxVulns {
+		slices.SortFunc(*cdxVuln.Affects, func(a, b cyclonedx.Affects) int {
+			return cmp.Compare(refPositions[a.Ref], refPositions[b.Ref])
+		})
+		sliced = append(sliced, *cdxVuln)
+	}
+
+	slices.SortFunc(sliced, func(a, b cyclonedx.Vulnerability) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+
+	return &sliced
 }
 
 func extractCPEs(p *extractor.Package) []string {

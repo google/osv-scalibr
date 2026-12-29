@@ -41,3 +41,19 @@ type Detector interface {
 	// terminate early if it's not.
 	Scan(c context.Context, scanRoot *scalibrfs.ScanRoot, px *packageindex.PackageIndex) (inventory.Finding, error)
 }
+
+// OptionalExtractorsProvider can be implemented by a Detector that benefits from
+// additional extractors (such as OS package extractors for distribution backport
+// checks) when available, without strictly requiring them to run.
+//
+// When ScanConfig.ExplicitPlugins is false, SCALIBR auto-enables optional
+// extractors alongside RequiredExtractors. When ScanConfig.ExplicitPlugins is
+// true, SCALIBR uses whichever optional extractors are already enabled and skips
+// missing ones without error.
+type OptionalExtractorsProvider interface {
+	// OptionalExtractors returns a list of extractors that enhance this Detector
+	// when enabled, but may be omitted under ExplicitPlugins mode.
+	// Implementations must safely run Scan when none of these extractors are
+	// enabled.
+	OptionalExtractors() []string
+}

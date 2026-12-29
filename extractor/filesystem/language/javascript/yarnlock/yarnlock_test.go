@@ -15,8 +15,12 @@
 package yarnlock_test
 
 import (
+	"bufio"
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnlock"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 
@@ -69,5 +73,21 @@ func TestExtractor_FileRequired(t *testing.T) {
 				t.Errorf("FileRequired(%s, FileInfo) got = %v, want %v", tt.inputPath, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestExtractor_Extract_LargeFile(t *testing.T) {
+	input := "wrappy@^1.0.0:\n  version \"1.0.2\"\n\n# " +
+		strings.Repeat("a", bufio.MaxScanTokenSize) + "\n"
+
+	extr := yarnlock.Extractor{}
+
+	_, err := extr.Extract(t.Context(), &filesystem.ScanInput{
+		Path:   "yarn.lock",
+		Reader: strings.NewReader(input),
+	})
+
+	if !errors.Is(err, bufio.ErrTooLong) {
+		t.Errorf("got %v, want %v", err, bufio.ErrTooLong)
 	}
 }

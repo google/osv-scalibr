@@ -33,6 +33,16 @@ var (
 		Product:     "windows_server_2019",
 		FullVersion: "10.0.17763.3793",
 	}
+	metadataStructWithPending = &metadata.OSVersion{
+		Product:        "windows_server_2022",
+		FullVersion:    "10.0.20348.2000",
+		PendingVersion: "10.0.20348.2400",
+	}
+	metadataProtoWithPending = &pb.WindowsOSVersion{
+		Product:        "windows_server_2022",
+		FullVersion:    "10.0.20348.2000",
+		PendingVersion: "10.0.20348.2400",
+	}
 )
 
 func TestToProto(t *testing.T) {
@@ -45,6 +55,11 @@ func TestToProto(t *testing.T) {
 			desc: "set_metadata",
 			m:    metadataStruct1,
 			want: metadataProto1,
+		},
+		{
+			desc: "with_pending_version",
+			m:    metadataStructWithPending,
+			want: metadataProtoWithPending,
 		},
 	}
 
@@ -78,6 +93,11 @@ func TestToStruct(t *testing.T) {
 			desc: "all_fields",
 			m:    metadataProto1,
 			want: metadataStruct1,
+		},
+		{
+			desc: "with_pending_version",
+			m:    metadataProtoWithPending,
+			want: metadataStructWithPending,
 		},
 	}
 

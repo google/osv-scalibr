@@ -103,6 +103,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 |            | deno TypeScript Source                            | `javascript/denotssource`            |
 |            | VS Code extension                                 | `javascript/vsix`                    |
 |            | Electron ASAR Archive                             | `javascript/electronasar`            |
+|            | NPM CDNs in `<script>` tags (ie, jsDelivr)        | `javascript/htmlcdn`                 |
 | Julia      | Julia package/project dependencies (Project.toml) | `julia/projecttoml`                  |
 |            | Julia installed packages (Manifest.toml)          | `julia/manifesttoml`                 |
 | Lua        | Luarocks modules                                  | `lua/luarocks`                       |
@@ -163,6 +164,7 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | Cloudflare API Token                        | `secrets/cloudflareapitoken`              |
 | Crates.io API Token                         | `secrets/cratesioapitoken`                |
 | Cursor API key                              | `secrets/cursorapikey`                    |
+| DeepSeek API key                            | `secrets/deepseekapikey`                  |
 | DigitalOcean API key                        | `secrets/digitaloceanapikey`              |
 | Docker hub PAT                              | `secrets/dockerhubpat`                    |
 | Elastic Cloud API key                       | `secrets/elasticcloudapikey`              |
@@ -175,6 +177,8 @@ See the docs on [how to add a new Extractor](/docs/new_extractor.md).
 | GCP OAuth 2 Client Credentials              | `secrets/gcpoauth2client`                 |
 | Google Cloud storage HMAC keys              | `secrets/gcshmackey`                      |
 | PayPal REST API credentials                 | `secrets/paypal`                          |
+| Gitlab Feed Token                           | `secrets/gitlab/feedtoken`                |
+| Gitlab OAuth Application Credentials        | `secrets/gitlaboauth`                     |
 | Gitlab PAT                                  | `secrets/gitlabpat`                       |
 | Grok xAI API key                            | `secrets/grokxaiapikey`                   |
 | Grok xAI Management key                     | `secrets/grokxaimanagementkey`            |

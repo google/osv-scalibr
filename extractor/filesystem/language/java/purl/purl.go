@@ -16,8 +16,6 @@
 package purl
 
 import (
-	"strings"
-
 	archivemeta "github.com/google/osv-scalibr/extractor/filesystem/language/java/archive/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/java/javalockfile"
 	bazelmavenmeta "github.com/google/osv-scalibr/extractor/filesystem/misc/bazelmaven/metadata"
@@ -26,22 +24,22 @@ import (
 
 // MakePackageURL returns a package URL from a version string and a Maven specific metadata struct
 // according to the Maven PURL spec:
-// - Group ID is lowercased and stored as the namespace
-// - Artifact ID is lowercased and stored as the name
+// - Group ID is case-sensitive and stored as the namespace
+// - Artifact ID is case-sensitive and stored as the name
 func MakePackageURL(version string, metadata any) *purl.PackageURL {
 	switch m := metadata.(type) {
 	case *bazelmavenmeta.Metadata:
 		return &purl.PackageURL{
 			Type:      purl.TypeMaven,
-			Namespace: strings.ToLower(m.GroupID),
-			Name:      strings.ToLower(m.ArtifactID),
+			Namespace: m.GroupID,
+			Name:      m.ArtifactID,
 			Version:   version,
 		}
 	case *archivemeta.Metadata:
 		return &purl.PackageURL{
 			Type:      purl.TypeMaven,
-			Namespace: strings.ToLower(m.GroupID),
-			Name:      strings.ToLower(m.ArtifactID),
+			Namespace: m.GroupID,
+			Name:      m.ArtifactID,
 			Version:   version,
 		}
 	case *javalockfile.Metadata:
@@ -58,8 +56,8 @@ func MakePackageURL(version string, metadata any) *purl.PackageURL {
 		}
 		return &purl.PackageURL{
 			Type:       purl.TypeMaven,
-			Namespace:  strings.ToLower(m.GroupID),
-			Name:       strings.ToLower(m.ArtifactID),
+			Namespace:  m.GroupID,
+			Name:       m.ArtifactID,
 			Version:    version,
 			Qualifiers: qualifiers,
 		}

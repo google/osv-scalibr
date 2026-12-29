@@ -35,6 +35,10 @@ import (
 const (
 	// Registry path to the Windows component based servicing packages.
 	regPackagesRoot = `SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages`
+	// CBS CurrentState values: 0x70 (112) = Installed, 0x50 (80) = Superseded.
+	// 0x60 (96) is InstallPending (awaiting reboot) and must not be reported as installed.
+	cbsStateInstalled  = "112"
+	cbsStateSuperseded = "80"
 )
 
 var (
@@ -121,8 +125,8 @@ func (e *Extractor) handleKey(reg registry.Registry, registryPath, keyName strin
 		return nil, err
 	}
 
-	// Is installed and visible
-	if (currentState != "112" && currentState != "80") || visibility != "1" {
+	// Is installed (or superseded) and visible; excludes InstallPending (96 / 0x60).
+	if (currentState != cbsStateInstalled && currentState != cbsStateSuperseded) || visibility != "1" {
 		return nil, errSkipEntry
 	}
 

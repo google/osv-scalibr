@@ -15,10 +15,17 @@
 package list_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/google/osv-scalibr/detector"
+	"github.com/google/osv-scalibr/extractor"
+	scalibrfs "github.com/google/osv-scalibr/fs"
+	"github.com/google/osv-scalibr/packageindex"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/plugin/config/configtest"
 	pl "github.com/google/osv-scalibr/plugin/list"
@@ -199,6 +206,47 @@ func TestFromName(t *testing.T) {
 			}
 			if tc.wantName != got.Name() {
 				t.Errorf("pl.FromName(%s): want %s, got %s", tc.name, tc.wantName, got.Name())
+			}
+		})
+	}
+}
+
+func TestOptionalExtractorsContract(t *testing.T) {
+	cfg := configtest.NewFakePluginConfig()
+	all, err := pl.All(cfg)
+	if err != nil {
+		t.Fatalf("pl.All() failed: %v", err)
+	}
+	emptyPx, err := packageindex.New(nil)
+	if err != nil {
+		t.Fatalf("packageindex.New(nil) failed: %v", err)
+	}
+
+	for _, d := range pl.Detectors(all) {
+		optDet, ok := d.(detector.OptionalExtractorsProvider)
+		if !ok {
+			continue
+		}
+		t.Run(strings.ReplaceAll(d.Name(), "/", "_"), func(t *testing.T) {
+			req := d.RequiredExtractors()
+			for _, name := range optDet.OptionalExtractors() {
+				if slices.Contains(req, name) {
+					t.Errorf("%s.OptionalExtractors() includes %q which is also in RequiredExtractors()", d.Name(), name)
+				}
+				p, err := pl.FromName(name, cfg)
+				if err != nil {
+					t.Errorf("pl.FromName(%q) for %s.OptionalExtractors() failed: %v", name, d.Name(), err)
+					continue
+				}
+				if _, isExt := p.(extractor.Extractor); !isExt {
+					t.Errorf("pl.FromName(%q) for %s.OptionalExtractors() = %T, want extractor.Extractor", name, d.Name(), p)
+				}
+			}
+
+			// Optional extractors may be omitted under ExplicitPlugins mode, so Scan
+			// must succeed without error when the PackageIndex is empty.
+			if _, err := d.Scan(t.Context(), &scalibrfs.ScanRoot{FS: fstest.MapFS{}}, emptyPx); err != nil {
+				t.Errorf("%s.Scan(emptyFS, emptyPx) failed: %v", d.Name(), err)
 			}
 		})
 	}
