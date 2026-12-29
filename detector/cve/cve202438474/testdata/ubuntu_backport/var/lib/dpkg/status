@@ -1,0 +1,17 @@
+Package: apache2-bin
+Status: install ok installed
+Priority: optional
+Section: httpd
+Architecture: amd64
+Source: apache2
+Version: 2.4.58-1ubuntu8.21
+Description: Apache HTTP Server (modules and other binary files)
+
+Package: apache2
+Status: install ok installed
+Priority: optional
+Section: httpd
+Architecture: amd64
+Version: 2.4.58-1ubuntu8.21
+Depends: apache2-bin (= 2.4.58-1ubuntu8.21)
+Description: Apache HTTP Server
