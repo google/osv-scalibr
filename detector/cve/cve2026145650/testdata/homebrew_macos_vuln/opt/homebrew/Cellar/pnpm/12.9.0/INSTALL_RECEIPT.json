@@ -1,0 +1,6 @@
+{
+  "homebrew_version": "4.4.0",
+  "source": {
+    "tap": "homebrew/core"
+  }
+}
