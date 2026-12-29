@@ -312,7 +312,11 @@ func concat(initMaps ...InitMap) InitMap {
 }
 
 func vals(initMap InitMap) []InitFn {
-	return slices.Concat(slices.AppendSeq(make([][]InitFn, 0, len(initMap)), maps.Values(initMap))...)
+	result := make([]InitFn, 0, len(initMap))
+	for _, k := range slices.Sorted(maps.Keys(initMap)) {
+		result = append(result, initMap[k]...)
+	}
+	return result
 }
 
 // EnricherFromName returns a single enricher based on its exact name.

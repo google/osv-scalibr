@@ -54,6 +54,9 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	if len(config.Annotators) == 0 {
 		return statuses, nil
 	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return statuses, ctxErr
+	}
 
 	input := &ScanInput{
 		ScanRoot: config.ScanRoot,
@@ -64,6 +67,9 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	filteredInventory := filterOutEmbeddedPackages(inventory)
 
 	for _, a := range config.Annotators {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return statuses, ctxErr
+		}
 		var err error
 
 		capabilities := a.Requirements()
@@ -74,6 +80,9 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 		}
 
 		statuses = append(statuses, plugin.StatusFromErr(a, false, err, nil))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return statuses, ctxErr
+		}
 	}
 	return statuses, nil
 }

@@ -17,6 +17,8 @@ package list
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/google/osv-scalibr/annotator"
 	al "github.com/google/osv-scalibr/annotator/list"
@@ -52,7 +54,8 @@ func FromNames(names []string, cfg *config.PluginConfig) ([]plugin.Plugin, error
 	} else if cfg.ProtoConfig == nil {
 		cfg.ProtoConfig = &cpb.PluginConfig{}
 	}
-	resultMap := make(map[string]plugin.Plugin)
+	result := make([]plugin.Plugin, 0, len(names))
+	seen := make(map[string]struct{})
 	for _, name := range names {
 		fsex, ferr := fl.ExtractorsFromName(name, cfg)
 		stex, serr := sl.ExtractorsFromName(name, cfg)
@@ -65,26 +68,11 @@ func FromNames(names []string, cfg *config.PluginConfig) ([]plugin.Plugin, error
 			return nil, fmt.Errorf("unknown plugin %q", name)
 		}
 
-		for _, p := range fsex {
-			resultMap[p.Name()] = p
-		}
-		for _, p := range stex {
-			resultMap[p.Name()] = p
-		}
-		for _, p := range det {
-			resultMap[p.Name()] = p
-		}
-		for _, p := range ann {
-			resultMap[p.Name()] = p
-		}
-		for _, p := range enr {
-			resultMap[p.Name()] = p
-		}
-	}
-
-	result := make([]plugin.Plugin, 0, len(resultMap))
-	for _, e := range resultMap {
-		result = append(result, e)
+		result = appendUniquePlugins(result, seen, fsex)
+		result = appendUniquePlugins(result, seen, stex)
+		result = appendUniquePlugins(result, seen, det)
+		result = appendUniquePlugins(result, seen, ann)
+		result = appendUniquePlugins(result, seen, enr)
 	}
 	return result, nil
 }
@@ -111,53 +99,21 @@ func All(cfg *config.PluginConfig) ([]plugin.Plugin, error) {
 	} else if cfg.ProtoConfig == nil {
 		cfg.ProtoConfig = &cpb.PluginConfig{}
 	}
+	var err error
 	all := []plugin.Plugin{}
-	for _, initers := range fl.All {
-		for _, initer := range initers {
-			p, err := initer(cfg)
-			if err != nil {
-				return nil, err
-			}
-			all = append(all, p)
-		}
+	if all, err = appendAllFromMap(all, fl.All, cfg); err != nil {
+		return nil, err
 	}
-	for _, initers := range sl.All {
-		for _, initer := range initers {
-			p, err := initer(cfg)
-			if err != nil {
-				return nil, err
-			}
-			all = append(all, p)
-		}
+	if all, err = appendAllFromMap(all, sl.All, cfg); err != nil {
+		return nil, err
 	}
-	for _, initers := range dl.All {
-		for _, initer := range initers {
-			p, err := initer(cfg)
-			if err != nil {
-				return nil, err
-			}
-			all = append(all, p)
-		}
+	if all, err = appendAllFromMap(all, dl.All, cfg); err != nil {
+		return nil, err
 	}
-	for _, initers := range al.All {
-		for _, initer := range initers {
-			p, err := initer(cfg)
-			if err != nil {
-				return nil, err
-			}
-			all = append(all, p)
-		}
+	if all, err = appendAllFromMap(all, al.All, cfg); err != nil {
+		return nil, err
 	}
-	for _, initers := range el.All {
-		for _, initer := range initers {
-			p, err := initer(cfg)
-			if err != nil {
-				return nil, err
-			}
-			all = append(all, p)
-		}
-	}
-	return all, nil
+	return appendAllFromMap(all, el.All, cfg)
 }
 
 // FilesystemExtractors returns the plugins from a list which are filesystem Extractors.
@@ -213,4 +169,28 @@ func Enrichers(plugins []plugin.Plugin) []enricher.Enricher {
 		}
 	}
 	return result
+}
+
+func appendUniquePlugins[T plugin.Plugin](result []plugin.Plugin, seen map[string]struct{}, plugins []T) []plugin.Plugin {
+	for _, p := range plugins {
+		if _, ok := seen[p.Name()]; ok {
+			continue
+		}
+		seen[p.Name()] = struct{}{}
+		result = append(result, p)
+	}
+	return result
+}
+
+func appendAllFromMap[T plugin.Plugin, F ~func(*config.PluginConfig) (T, error), M ~map[string][]F](all []plugin.Plugin, initMap M, cfg *config.PluginConfig) ([]plugin.Plugin, error) {
+	for _, name := range slices.Sorted(maps.Keys(initMap)) {
+		for _, initer := range initMap[name] {
+			p, err := initer(cfg)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, p)
+		}
+	}
+	return all, nil
 }

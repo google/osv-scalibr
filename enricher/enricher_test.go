@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -246,5 +247,195 @@ func TestRunEnricherOrdering(t *testing.T) {
 	}
 	if diff := cmp.Diff(wantInv, inv); diff != "" {
 		t.Errorf("Run(%+v) returned an unexpected diff of mutated inventory (-want +got): %v", cfg, diff)
+	}
+}
+
+type ctxEnricher struct {
+	name   string
+	enrich func(ctx context.Context) error
+	calls  int
+}
+
+func (e *ctxEnricher) Name() string                       { return e.name }
+func (e *ctxEnricher) Version() int                       { return 1 }
+func (e *ctxEnricher) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *ctxEnricher) RequiredPlugins() []string          { return nil }
+func (e *ctxEnricher) Enrich(ctx context.Context, _ *enricher.ScanInput, _ *inventory.Inventory) error {
+	e.calls++
+	if e.enrich != nil {
+		return e.enrich(ctx)
+	}
+	return nil
+}
+
+func TestRun_ContextError(t *testing.T) {
+	type enrSpec struct {
+		name          string
+		cancelParent  bool
+		childDeadline bool
+		returnCtxErr  bool
+	}
+
+	tests := []struct {
+		name         string
+		preCancel    bool
+		pastDeadline bool
+		enrichers    []enrSpec
+		wantErr      error
+		wantStatuses []*plugin.Status
+		wantCalls    []int
+	}{
+		{
+			name:      "pre_canceled_context",
+			preCancel: true,
+			enrichers: []enrSpec{
+				{name: "e1"},
+				{name: "e2"},
+			},
+			wantErr:      context.Canceled,
+			wantStatuses: nil,
+			wantCalls:    []int{0, 0},
+		},
+		{
+			name:         "deadline_exceeded_context",
+			pastDeadline: true,
+			enrichers: []enrSpec{
+				{name: "e1"},
+				{name: "e2"},
+			},
+			wantErr:      context.DeadlineExceeded,
+			wantStatuses: nil,
+			wantCalls:    []int{0, 0},
+		},
+		{
+			name: "canceled_mid_run_returning_ctx_err",
+			enrichers: []enrSpec{
+				{name: "e1", cancelParent: true, returnCtxErr: true},
+				{name: "e2"},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "e1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+			},
+			wantCalls: []int{1, 0},
+		},
+		{
+			name: "canceled_mid_run_returning_nil",
+			enrichers: []enrSpec{
+				{name: "e1", cancelParent: true, returnCtxErr: false},
+				{name: "e2"},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "e1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1, 0},
+		},
+		{
+			name: "canceled_on_single_enricher_err",
+			enrichers: []enrSpec{
+				{name: "e1", cancelParent: true, returnCtxErr: true},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "e1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+			},
+			wantCalls: []int{1},
+		},
+		{
+			name: "canceled_on_single_enricher_nil",
+			enrichers: []enrSpec{
+				{name: "e1", cancelParent: true, returnCtxErr: false},
+			},
+			wantErr: context.Canceled,
+			wantStatuses: []*plugin.Status{
+				{Name: "e1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1},
+		},
+		{
+			name: "child_deadline_exceeded_with_active_parent",
+			enrichers: []enrSpec{
+				{name: "e1", childDeadline: true},
+				{name: "e2"},
+			},
+			wantErr: nil,
+			wantStatuses: []*plugin.Status{
+				{Name: "e1", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusFailed}},
+				{Name: "e2", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+			},
+			wantCalls: []int{1, 1},
+		},
+		{
+			name:         "empty_enrichers_with_canceled_context",
+			preCancel:    true,
+			enrichers:    nil,
+			wantErr:      nil,
+			wantStatuses: nil,
+			wantCalls:    nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var ctx context.Context
+			var cancel context.CancelFunc
+			if tc.pastDeadline {
+				ctx, cancel = context.WithDeadline(t.Context(), time.Time{})
+			} else {
+				ctx, cancel = context.WithCancel(t.Context())
+			}
+			defer cancel()
+			if tc.preCancel {
+				cancel()
+			}
+
+			var enrs []*ctxEnricher
+			var cfgEnrs []enricher.Enricher
+			for _, spec := range tc.enrichers {
+				e := &ctxEnricher{
+					name: spec.name,
+					enrich: func(runCtx context.Context) error {
+						if spec.cancelParent {
+							cancel()
+							if spec.returnCtxErr {
+								return runCtx.Err()
+							}
+							return nil
+						}
+						if spec.childDeadline {
+							childCtx, childCancel := context.WithDeadline(runCtx, time.Time{})
+							defer childCancel()
+							return childCtx.Err()
+						}
+						return nil
+					},
+				}
+				enrs = append(enrs, e)
+				cfgEnrs = append(cfgEnrs, e)
+			}
+
+			cfg := &enricher.Config{Enrichers: cfgEnrs}
+			got, err := enricher.Run(ctx, cfg, &inventory.Inventory{})
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("enricher.Run(%s) error = %v, want %v", tc.name, err, tc.wantErr)
+			}
+			if diff := cmp.Diff(tc.wantStatuses, got, cmpopts.IgnoreFields(plugin.ScanStatus{}, "FailureReason")); diff != "" {
+				t.Errorf("enricher.Run(%s) statuses diff (-want +got):\n%s", tc.name, diff)
+			}
+			for i, st := range got {
+				if st.Status.Status == plugin.ScanStatusFailed && st.Status.FailureReason == "" {
+					t.Errorf("enricher.Run(%s) status[%d] FailureReason = %q, want non-empty", tc.name, i, st.Status.FailureReason)
+				}
+			}
+
+			var gotCalls []int
+			for _, e := range enrs {
+				gotCalls = append(gotCalls, e.calls)
+			}
+			if diff := cmp.Diff(tc.wantCalls, gotCalls); diff != "" {
+				t.Errorf("enricher.Run(%s) call counts diff (-want +got):\n%s", tc.name, diff)
+			}
+		})
 	}
 }

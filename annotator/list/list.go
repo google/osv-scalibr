@@ -118,7 +118,11 @@ func concat(initMaps ...InitMap) InitMap {
 }
 
 func vals(initMap InitMap) []InitFn {
-	return slices.Concat(slices.Collect(maps.Values(initMap))...)
+	result := make([]InitFn, 0, len(initMap))
+	for _, k := range slices.Sorted(maps.Keys(initMap)) {
+		result = append(result, initMap[k]...)
+	}
+	return result
 }
 
 // AnnotatorsFromName returns a list of annotators from a name.

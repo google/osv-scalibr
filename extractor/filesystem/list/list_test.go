@@ -50,9 +50,23 @@ func TestExtractorsFromName(t *testing.T) {
 		wantErr  error
 	}{
 		{
-			desc:     "Find_all_extractors_of_a_type",
-			name:     "python",
-			wantExts: []string{"python/pdmlock", "python/pipfilelock", "python/poetrylock", "python/pylock", "python/condameta", "python/condaenv", "python/ipythoninstall", "python/uvlock", "python/wheelegg", "python/requirements", "python/setup", "python/pyprojecttoml", "python/setupcfg"},
+			desc: "Find_all_extractors_of_a_type",
+			name: "python",
+			wantExts: []string{
+				"python/condaenv",
+				"python/condameta",
+				"python/ipythoninstall",
+				"python/pdmlock",
+				"python/pipfilelock",
+				"python/poetrylock",
+				"python/pylock",
+				"python/pyprojecttoml",
+				"python/requirements",
+				"python/setup",
+				"python/setupcfg",
+				"python/uvlock",
+				"python/wheelegg",
+			},
 		},
 		{
 			desc:     "Find_all_ruby_extractors",
@@ -82,8 +96,7 @@ func TestExtractorsFromName(t *testing.T) {
 			for _, e := range got {
 				gotNames = append(gotNames, e.Name())
 			}
-			sort := func(e1, e2 string) bool { return e1 < e2 }
-			if diff := cmp.Diff(tc.wantExts, gotNames, cmpopts.SortSlices(sort)); diff != "" {
+			if diff := cmp.Diff(tc.wantExts, gotNames); diff != "" {
 				t.Errorf("el.ExtractorsFromName(%v): got diff (-want +got):\n%s", tc.name, diff)
 			}
 		})
