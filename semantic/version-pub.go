@@ -39,7 +39,17 @@ func (v PubVersion) compare(w PubVersion) int {
 	_, vBuild, _ := strings.Cut(v.build, "+")
 	_, wBuild, _ := strings.Cut(w.build, "+")
 
-	return strings.Compare(vBuild, wBuild)
+	// versions without build metadata come before those with it
+	if vBuild == "" || wBuild == "" {
+		return strings.Compare(vBuild, wBuild)
+	}
+
+	// build identifiers are compared like pre-release identifiers, so numeric
+	// parts are compared as numbers rather than as strings
+	return compareSemverBuildComponents(
+		strings.Split(vBuild, "."),
+		strings.Split(wBuild, "."),
+	)
 }
 
 // Compare compares the given version to the receiver.

@@ -16,6 +16,7 @@ package maven
 
 import (
 	"bytes"
+	"encoding/xml"
 	"io"
 	"os"
 	"path/filepath"
@@ -1017,6 +1018,177 @@ func TestMavenWriteDM(t *testing.T) {
 		t.Fatalf("unable to update Maven pom.xml: %v", err)
 	}
 	compareToFile(t, out, filepath.Join(dir, "testdata", "no-dependency-management", "want.pom.xml"))
+}
+
+func TestMavenWritePreservesFormatting(t *testing.T) {
+	const untouched = "<!-- comment -->\r\n\t<name>a&#x9;b &gt; <![CDATA[<c>]]></name>\r\n\t<x:url  a='1'  />\r\n\t"
+
+	in := "<?xml version='1.0'?>\r\n<project>" + untouched +
+		"<properties><a.version/><x:b.version c='1'>1</x:b.version></properties>\r\n</project>\r\n"
+	want := "<?xml version='1.0'?>\r\n<project>" + untouched +
+		"<properties><a.version>[1,2)&amp;</a.version><x:b.version c='1'>2</x:b.version></properties>\r\n</project>\r\n"
+
+	patches := Patches{
+		PropertyPatches: PropertyPatches{
+			"": {"a.version": "[1,2)&", "b.version": "2"},
+		},
+	}
+
+	out := new(bytes.Buffer)
+	if err := write(in, out, patches); err != nil {
+		t.Fatalf("unable to update Maven pom.xml: %v", err)
+	}
+	if diff := cmp.Diff(want, out.String()); diff != "" {
+		t.Errorf("write() mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestMavenWriteSelfClosingDependencies(t *testing.T) {
+	oneDepPatch := Patches{
+		DependencyPatches: DependencyPatches{
+			"management": map[Patch]bool{
+				{
+					DependencyKey: maven.DependencyKey{
+						GroupID:    "org.example",
+						ArtifactID: "extra",
+						Type:       "jar",
+					},
+					NewRequire: "1.2.3",
+				}: false,
+			},
+		},
+	}
+	twoDepPatches := Patches{
+		DependencyPatches: DependencyPatches{
+			"management": map[Patch]bool{
+				{
+					DependencyKey: maven.DependencyKey{
+						GroupID:    "org.example",
+						ArtifactID: "extra-one",
+						Type:       "jar",
+					},
+					NewRequire: "1.2.3",
+				}: false,
+				{
+					DependencyKey: maven.DependencyKey{
+						GroupID:    "org.example",
+						ArtifactID: "extra-two",
+						Type:       "jar",
+					},
+					NewRequire: "4.5.6",
+				}: false,
+			},
+		},
+	}
+
+	tests := []struct {
+		name     string
+		in       string
+		patches  Patches
+		want     string
+		wantDeps int
+	}{
+		{
+			name: "expands indented self-closing dependencies",
+			in: `<project>
+  <dependencyManagement>
+    <dependencies/>
+  </dependencyManagement>
+</project>
+`,
+			patches: twoDepPatches,
+			want: `<project>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.example</groupId>
+        <artifactId>extra-one</artifactId>
+        <version>1.2.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.example</groupId>
+        <artifactId>extra-two</artifactId>
+        <version>4.5.6</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>
+`,
+			wantDeps: 2,
+		},
+		{
+			name: "expands namespaced self-closing dependencies with attributes",
+			in: `<project xmlns:m="http://maven.apache.org/POM/4.0.0">
+  <dependencyManagement>
+    <m:dependencies a='1' />
+  </dependencyManagement>
+</project>
+`,
+			patches: oneDepPatch,
+			want: `<project xmlns:m="http://maven.apache.org/POM/4.0.0">
+  <dependencyManagement>
+    <m:dependencies a='1'>
+      <dependency>
+        <groupId>org.example</groupId>
+        <artifactId>extra</artifactId>
+        <version>1.2.3</version>
+      </dependency>
+    </m:dependencies>
+  </dependencyManagement>
+</project>
+`,
+			wantDeps: 1,
+		},
+		{
+			name:    "expands single-line self-closing dependencies",
+			in:      `<project><dependencyManagement><dependencies/></dependencyManagement></project>`,
+			patches: oneDepPatch,
+			want: `<project><dependencyManagement><dependencies>
+  <dependency>
+    <groupId>org.example</groupId>
+    <artifactId>extra</artifactId>
+    <version>1.2.3</version>
+  </dependency>
+</dependencies></dependencyManagement></project>`,
+			wantDeps: 1,
+		},
+		{
+			name: "preserves self-closing dependencies when no patches add dependencies",
+			in: `<project>
+  <dependencyManagement>
+    <dependencies/>
+  </dependencyManagement>
+</project>
+`,
+			patches: Patches{},
+			want: `<project>
+  <dependencyManagement>
+    <dependencies/>
+  </dependencyManagement>
+</project>
+`,
+			wantDeps: 0,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			out := new(bytes.Buffer)
+			if err := write(tc.in, out, tc.patches); err != nil {
+				t.Fatalf("write() error = %v", err)
+			}
+			if diff := cmp.Diff(tc.want, out.String()); diff != "" {
+				t.Errorf("write() mismatch (-want +got):\n%s", diff)
+			}
+			var proj maven.Project
+			if err := xml.Unmarshal(out.Bytes(), &proj); err != nil {
+				t.Errorf("write() produced invalid XML: %v\n%s", err, out.String())
+			}
+			if got := len(proj.DependencyManagement.Dependencies); got != tc.wantDeps {
+				t.Errorf("parsed dependencyManagement dependencies = %d, want %d", got, tc.wantDeps)
+			}
+		})
+	}
 }
 
 func Test_buildPatches(t *testing.T) {

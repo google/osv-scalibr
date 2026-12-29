@@ -39,6 +39,7 @@ type fakeDetector struct {
 	DetName       string
 	DetVersion    int
 	ReqExtractors []string
+	OptExtractors []string
 	Findings      inventory.Finding
 	Err           error
 }
@@ -59,6 +60,9 @@ func (fd *fakeDetector) Requirements() *plugin.Capabilities { return &plugin.Cap
 
 // RequiredExtractors returns a list of Extractors that this Detector requires.
 func (fd *fakeDetector) RequiredExtractors() []string { return fd.ReqExtractors }
+
+// OptionalExtractors returns a list of Extractors that enhance this Detector when enabled.
+func (fd *fakeDetector) OptionalExtractors() []string { return fd.OptExtractors }
 
 // DetectedFinding returns generic vulnerability information about what is detected.
 func (fd *fakeDetector) DetectedFinding() inventory.Finding {
@@ -88,6 +92,13 @@ func (fd *fakeDetector) WithVersion(version int) *fakeDetector {
 func (fd *fakeDetector) WithRequiredExtractors(extractors ...string) *fakeDetector {
 	newDet := copier.Copy(fd).(*fakeDetector)
 	newDet.ReqExtractors = extractors
+	return newDet
+}
+
+// WithOptionalExtractors sets the fake detector's optional extractors.
+func (fd *fakeDetector) WithOptionalExtractors(extractors ...string) *fakeDetector {
+	newDet := copier.Copy(fd).(*fakeDetector)
+	newDet.OptExtractors = extractors
 	return newDet
 }
 

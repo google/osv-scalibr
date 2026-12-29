@@ -94,6 +94,11 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 
 	packages := make([]*extractor.Package, 0, len(parsedLockfile.Packages))
 	for i, lockPackage := range parsedLockfile.Packages {
+		// No source means a local crate (workspace member or path dependency).
+		if lockPackage.Source == "" {
+			continue
+		}
+
 		var loc extractor.PackageLocation
 		if line := lineNums[i]; line > 0 {
 			loc = extractor.LocationFromPathAndLine(input.Path, line)

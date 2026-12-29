@@ -19,6 +19,6 @@ package mockidgenerator
 type MockIDGenerator struct{}
 
 // GenerateID generates a dummy ID for the given package.
-func (g *MockIDGenerator) GenerateID(pkgName string) (string, error) {
-	return "dummy-id-" + pkgName, nil
+func (g *MockIDGenerator) GenerateID(name string) (string, error) {
+	return "dummy-id-" + name, nil
 }

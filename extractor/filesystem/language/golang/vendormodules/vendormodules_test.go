@@ -23,6 +23,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/extractor"
+	golangmeta "github.com/google/osv-scalibr/extractor/filesystem/language/golang/metadata"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/golang/vendormodules"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 	"github.com/google/osv-scalibr/inventory"
@@ -144,6 +145,14 @@ func TestExtractor_Extract(t *testing.T) {
 					PURLType: purl.TypeGolang,
 					Location: extractor.LocationFromPathAndLine(
 						"testdata/valid/vendor/modules.txt", 29),
+				},
+				{
+					Name:     "example.com/zero",
+					Version:  "0.0.0-00010101000000-000000000000",
+					PURLType: purl.TypeGolang,
+					Location: extractor.LocationFromPathAndLine(
+						"testdata/valid/vendor/modules.txt", 32),
+					Metadata: &golangmeta.Metadata{IsZeroPseudoVersion: true},
 				},
 				{
 					Name:     "github.com/example/incompatible",

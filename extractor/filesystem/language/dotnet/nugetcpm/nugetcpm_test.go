@@ -185,14 +185,28 @@ func TestExtract(t *testing.T) {
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/emptyversion",
 			},
-			WantPackages: nil,
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "LiteDB",
+					Version:  "",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("testdata/emptyversion"),
+				},
+			},
 		},
 		{
 			Name: "package without Version attribute",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/noversion",
 			},
-			WantPackages: nil,
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "LiteDB",
+					Version:  "",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("testdata/noversion"),
+				},
+			},
 		},
 	}
 

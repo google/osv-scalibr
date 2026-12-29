@@ -52,7 +52,7 @@ func TestMakePackageURL(t *testing.T) {
 			},
 			want: &purl.PackageURL{
 				Type:    purl.TypeMaven,
-				Name:    "name",
+				Name:    "Name",
 				Version: "1.0.0",
 			},
 		},
@@ -79,7 +79,7 @@ func TestMakePackageURL(t *testing.T) {
 			},
 			want: &purl.PackageURL{
 				Type:      purl.TypeMaven,
-				Namespace: "id",
+				Namespace: "Id",
 				Name:      "name",
 				Version:   "1.0.0",
 			},
