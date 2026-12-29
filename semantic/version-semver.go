@@ -58,8 +58,8 @@ func compareSemverBuildComponents(a, b []string) int {
 	var compare int
 
 	for i := range minComponentLength {
-		ai, aErr := convertToBigInt(a[i])
-		bi, bErr := convertToBigInt(b[i])
+		ai, aErr := convertToUnsignedBigInt(a[i])
+		bi, bErr := convertToUnsignedBigInt(b[i])
 
 		switch {
 		// 1. Identifiers consisting of only digits are compared numerically.

@@ -969,6 +969,66 @@ func TestEnableRequiredPlugins(t *testing.T) {
 			},
 			wantErr: cmpopts.AnyError,
 		},
+		{
+			name: "auto_loaded_optional_extractor",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("python/wheelegg"),
+				},
+			},
+			wantPlugins: []string{"foo", "python/wheelegg"},
+		},
+		{
+			name: "optional_extractor_already_enabled",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("bar/baz"),
+					fe.New("bar/baz", 0, nil, nil),
+				},
+				ExplicitPlugins: true,
+			},
+			wantPlugins: []string{"foo", "bar/baz"},
+		},
+		{
+			name: "explicit_plugins_skips_missing_optional_extractor",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("python/wheelegg"),
+				},
+				ExplicitPlugins: true,
+			},
+			wantPlugins: []string{"foo"},
+		},
+		{
+			name: "explicit_plugins_fails_when_required_and_optional",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("python/wheelegg"),
+					fd.New().WithName("bar").WithRequiredExtractors("python/wheelegg"),
+				},
+				ExplicitPlugins: true,
+			},
+			wantErr: cmpopts.AnyError,
+		},
+		{
+			name: "auto_loaded_dedupes_required_and_optional",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("python/wheelegg"),
+					fd.New().WithName("bar").WithRequiredExtractors("python/wheelegg"),
+				},
+			},
+			wantPlugins: []string{"bar", "foo", "python/wheelegg"},
+		},
+		{
+			name: "optional_extractor_does_not_exist",
+			cfg: scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					fd.New().WithName("foo").WithOptionalExtractors("bar/baz"),
+				},
+			},
+			wantErr: cmpopts.AnyError,
+		},
 	}
 
 	for _, tc := range cases {

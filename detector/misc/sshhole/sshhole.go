@@ -103,9 +103,17 @@ func (Detector) Requirements() *plugin.Capabilities {
 	return &plugin.Capabilities{}
 }
 
-// RequiredExtractors returns the Alpine APK extractor so PackageIndex contains
-// installed OpenSSH and musl packages when scanning Alpine hosts or containers.
+// RequiredExtractors returns an empty list because the detector falls back to
+// inspecting the sshd binary banner and live `sshd -V` when no package index
+// entries are available.
 func (Detector) RequiredExtractors() []string {
+	return []string{}
+}
+
+// OptionalExtractors returns the Alpine APK extractor so PackageIndex contains
+// installed OpenSSH and musl packages (including Alpine backport revisions)
+// when scanning Alpine hosts or containers.
+func (Detector) OptionalExtractors() []string {
 	return []string{apk.Name}
 }
 

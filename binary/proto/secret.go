@@ -38,6 +38,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/cloudflareapitoken"
 	"github.com/google/osv-scalibr/veles/secrets/cratesioapitoken"
 	velescursorapikey "github.com/google/osv-scalibr/veles/secrets/cursorapikey"
+	"github.com/google/osv-scalibr/veles/secrets/deepseekapikey"
 	"github.com/google/osv-scalibr/veles/secrets/denopat"
 	velesdigitalocean "github.com/google/osv-scalibr/veles/secrets/digitaloceanapikey"
 	velesdiscordbottoken "github.com/google/osv-scalibr/veles/secrets/discordbottoken"
@@ -52,6 +53,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gitbasicauth/codecatalyst"
 	"github.com/google/osv-scalibr/veles/secrets/gitbasicauth/codecommit"
 	velesgithub "github.com/google/osv-scalibr/veles/secrets/github"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	"github.com/google/osv-scalibr/veles/secrets/gitlabpat"
 	velesgrokxaiapikey "github.com/google/osv-scalibr/veles/secrets/grokxaiapikey"
 	veleshashicorpvault "github.com/google/osv-scalibr/veles/secrets/hashicorpvault"
@@ -183,6 +185,8 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return clojarsDeployTokenToProto(t), nil
 	case npmjsaccesstoken.NpmJsAccessToken:
 		return npmJSAccessTokenToProto(t), nil
+	case deepseekapikey.APIKey:
+		return deepseekAPIKeyToProto(t), nil
 	case velesslacktoken.SlackAppConfigAccessToken:
 		return slackAppConfigAccessTokenToProto(t), nil
 	case velesslacktoken.SlackAppConfigRefreshToken:
@@ -211,6 +215,10 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return githubAppUserToServerTokenToProto(t.Token), nil
 	case velesgithub.OAuthToken:
 		return githubOAuthTokenToProto(t.Token), nil
+	case gitlab.FeedToken:
+		return gitlabFeedTokenToProto(t), nil
+	case gitlab.OAuthCredentials:
+		return gitlabOAuthCredentialsToProto(t), nil
 	case gitlabpat.GitlabPAT:
 		return gitalbPatKeyToProto(t), nil
 	case velesazuretoken.AzureAccessToken:
@@ -361,6 +369,18 @@ func velesSecretToProto(s veles.Secret) (*spb.SecretData, error) {
 		return httpCookieToProto(t), nil
 	case qwenpat.QwenPAT:
 		return qwenPATToProto(t), nil
+	case sap.AccessToken:
+		return sapAccessTokenToProto(t), nil
+	case sap.SuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToProto(t), nil
+	case sap.AribaOAuth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToProto(t), nil
+	case sap.BTPOAuth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToProto(t), nil
+	case sap.ConcurAccessToken:
+		return sapConcurAccessTokenToProto(t), nil
+	case sap.ConcurRefreshToken:
+		return sapConcurRefreshTokenToProto(t), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s)
 	}
@@ -697,6 +717,16 @@ func cratesioAPITokenToProto(s cratesioapitoken.CratesIOAPItoken) *spb.SecretDat
 	}
 }
 
+func deepseekAPIKeyToProto(s deepseekapikey.APIKey) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_DeepseekApiKey{
+			DeepseekApiKey: &spb.SecretData_DeepSeekAPIKey{
+				Key: s.Key,
+			},
+		},
+	}
+}
+
 func gcpsakToProto(sak velesgcpsak.GCPSAK) *spb.SecretData {
 	sakPB := &spb.SecretData_GCPSAK{
 		PrivateKeyId: sak.PrivateKeyID,
@@ -845,11 +875,35 @@ func grokXAIManagementKeyToProto(s velesgrokxaiapikey.GrokXAIManagementKey) *spb
 		},
 	}
 }
+
+func gitlabOAuthCredentialsToProto(s gitlab.OAuthCredentials) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_GitlabOauth{
+			GitlabOauth: &spb.SecretData_GitlabOAuthCredentials{
+				ClientId:     s.ClientID,
+				ClientSecret: s.ClientSecret,
+				Hostname:     s.Hostname,
+			},
+		},
+	}
+}
+
 func gitalbPatKeyToProto(s gitlabpat.GitlabPAT) *spb.SecretData {
 	return &spb.SecretData{
 		Secret: &spb.SecretData_GitlabPat_{
 			GitlabPat: &spb.SecretData_GitlabPat{
 				Pat: s.Pat,
+			},
+		},
+	}
+}
+
+func gitlabFeedTokenToProto(s gitlab.FeedToken) *spb.SecretData {
+	return &spb.SecretData{
+		Secret: &spb.SecretData_GitlabFeedToken_{
+			GitlabFeedToken: &spb.SecretData_GitlabFeedToken{
+				Token:    s.Token,
+				Hostname: s.Hostname,
 			},
 		},
 	}
@@ -1465,8 +1519,12 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return cloudflareAPITokenToStruct(s.GetCloudflareApiToken()), nil
 	case *spb.SecretData_DenoPat_:
 		return denoPATToStruct(s.GetDenoPat()), nil
+	case *spb.SecretData_GitlabOauth:
+		return gitlabOAuthCredentialsToStruct(s.GetGitlabOauth()), nil
 	case *spb.SecretData_GitlabPat_:
 		return gitlabPATToStruct(s.GetGitlabPat()), nil
+	case *spb.SecretData_GitlabFeedToken_:
+		return gitlabFeedTokenToStruct(s.GetGitlabFeedToken()), nil
 	case *spb.SecretData_Digitalocean:
 		return digitalOceanAPITokenToStruct(s.GetDigitalocean()), nil
 	case *spb.SecretData_Pypi:
@@ -1477,6 +1535,8 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		return clojarsDeployTokenToStruct(s.GetClojarsDeployToken()), nil
 	case *spb.SecretData_NpmjsAccessToken:
 		return npmJSAccessTokenToStruct(s.GetNpmjsAccessToken()), nil
+	case *spb.SecretData_DeepseekApiKey:
+		return deepseekAPIKeyToStruct(s.GetDeepseekApiKey()), nil
 	case *spb.SecretData_SlackAppConfigRefreshToken_:
 		return slackAppConfigRefreshTokenToStruct(s.GetSlackAppConfigRefreshToken()), nil
 	case *spb.SecretData_SlackAppConfigAccessToken_:
@@ -1779,6 +1839,18 @@ func velesSecretToStruct(s *spb.SecretData) (veles.Secret, error) {
 		}, nil
 	case *spb.SecretData_QwenPat_:
 		return qwenPATToStruct(s.GetQwenPat()), nil
+	case *spb.SecretData_SapAccessToken:
+		return sapAccessTokenToStruct(s.GetSapAccessToken()), nil
+	case *spb.SecretData_SapSuccessFactorsAccessToken:
+		return sapSuccessFactorsAccessTokenToStruct(s.GetSapSuccessFactorsAccessToken()), nil
+	case *spb.SecretData_SapAribaOauth2ClientCredentials:
+		return sapAribaOAuth2ClientCredentialsToStruct(s.GetSapAribaOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapBtpOauth2ClientCredentials:
+		return sapBTPOAuth2ClientCredentialsToStruct(s.GetSapBtpOauth2ClientCredentials()), nil
+	case *spb.SecretData_SapConcurAccessToken:
+		return sapConcurAccessTokenToStruct(s.GetSapConcurAccessToken()), nil
+	case *spb.SecretData_SapConcurRefreshToken:
+		return sapConcurRefreshTokenToStruct(s.GetSapConcurRefreshToken()), nil
 	default:
 		return nil, fmt.Errorf("%w: %T", ErrUnsupportedSecretType, s.GetSecret())
 	}
@@ -1805,6 +1877,12 @@ func cratesioAPITokenToStruct(kPB *spb.SecretData_CratesIOAPIToken) cratesioapit
 func npmJSAccessTokenToStruct(kPB *spb.SecretData_NpmJsAccessToken) npmjsaccesstoken.NpmJsAccessToken {
 	return npmjsaccesstoken.NpmJsAccessToken{
 		Token: kPB.GetToken(),
+	}
+}
+
+func deepseekAPIKeyToStruct(kPB *spb.SecretData_DeepSeekAPIKey) deepseekapikey.APIKey {
+	return deepseekapikey.APIKey{
+		Key: kPB.GetKey(),
 	}
 }
 
@@ -1847,9 +1925,24 @@ func denoPATToStruct(kPB *spb.SecretData_DenoPat) veles.Secret {
 	return denopat.DenoOrgPAT{Pat: pat}
 }
 
+func gitlabOAuthCredentialsToStruct(kPB *spb.SecretData_GitlabOAuthCredentials) gitlab.OAuthCredentials {
+	return gitlab.OAuthCredentials{
+		ClientID:     kPB.GetClientId(),
+		ClientSecret: kPB.GetClientSecret(),
+		Hostname:     kPB.GetHostname(),
+	}
+}
+
 func gitlabPATToStruct(kPB *spb.SecretData_GitlabPat) gitlabpat.GitlabPAT {
 	return gitlabpat.GitlabPAT{
 		Pat: kPB.GetPat(),
+	}
+}
+
+func gitlabFeedTokenToStruct(kPB *spb.SecretData_GitlabFeedToken) gitlab.FeedToken {
+	return gitlab.FeedToken{
+		Token:    kPB.GetToken(),
+		Hostname: kPB.GetHostname(),
 	}
 }
 

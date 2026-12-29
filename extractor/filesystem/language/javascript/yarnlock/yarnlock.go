@@ -107,6 +107,11 @@ func groupYarnPackageDescriptions(ctx context.Context, scanner *bufio.Scanner) (
 			current.props = append(current.props, line)
 		}
 	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+
 	// Add trailing descriptor.
 	if current != nil {
 		result = append(result, current)

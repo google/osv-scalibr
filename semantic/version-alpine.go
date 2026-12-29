@@ -272,7 +272,7 @@ func parseAlpineNumberComponents(v *AlpineVersion, str string) (string, error) {
 			break
 		}
 
-		value, err := convertToBigInt(d)
+		value, err := convertToUnsignedBigInt(d)
 
 		if err != nil {
 			return "", err
@@ -315,7 +315,7 @@ func parseAlpineSuffixes(v *AlpineVersion, str string) (string, error) {
 			match[2] = "0"
 		}
 
-		number, err := convertToBigInt(match[2])
+		number, err := convertToUnsignedBigInt(match[2])
 
 		if err != nil {
 			return "", err
@@ -371,7 +371,7 @@ func parseAlpineBuildComponent(v *AlpineVersion, str string) (string, error) {
 		matches[1] = "0"
 	}
 
-	buildComponent, err := convertToBigInt(matches[1])
+	buildComponent, err := convertToUnsignedBigInt(matches[1])
 
 	if err != nil {
 		return "", err

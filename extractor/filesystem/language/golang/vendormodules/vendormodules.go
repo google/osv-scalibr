@@ -26,6 +26,7 @@ import (
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	gocommon "github.com/google/osv-scalibr/extractor/filesystem/language/golang/common"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
@@ -115,12 +116,14 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 }
 
 func packageFromModuleEntry(path string, entry *moduleEntry) *extractor.Package {
-	return &extractor.Package{
+	pkg := &extractor.Package{
 		Name:     entry.name,
 		Version:  entry.version,
 		PURLType: purl.TypeGolang,
 		Location: extractor.LocationFromPathAndLine(path, entry.lineNumber),
 	}
+	gocommon.SetVersionMetadata(pkg)
+	return pkg
 }
 
 func sortedPackages(packages map[pkgKey]*extractor.Package) []*extractor.Package {

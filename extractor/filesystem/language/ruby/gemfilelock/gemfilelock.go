@@ -117,6 +117,10 @@ func parseLockfileSections(input *filesystem.ScanInput) ([]*gemlockSection, erro
 		}
 		// We don't store info about any other entries at the moment.
 	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+
 	// Append the trailing section too.
 	if currentSection != nil {
 		sections = append(sections, currentSection)

@@ -51,7 +51,6 @@ import (
 	"github.com/google/osv-scalibr/result"
 	"github.com/google/osv-scalibr/stats"
 	"github.com/google/osv-scalibr/version"
-	"go.uber.org/multierr"
 )
 
 var (
@@ -116,14 +115,17 @@ type ScanConfig struct {
 	// extractor for this file. If it returns an extractor, only that extractor is used for the file.
 	ExtractorOverride func(filesystem.FileAPI) []filesystem.Extractor
 	// Optional: If set, SCALIBR returns an error when a plugin's required plugin
-	// isn't configured instead of enabling required plugins automatically.
+	// isn't configured instead of enabling required or optional plugins automatically.
 	ExplicitPlugins bool
-	// Optional: Configuration to apply to auto-enabled required plugins.
+	// Optional: Configuration to apply to auto-enabled required or optional plugins.
 	RequiredPluginConfig *config.PluginConfig
 }
 
-// EnableRequiredPlugins adds those plugins to the config that are required by enabled
+// EnableRequiredPlugins adds plugins to the config that are required (or
+// declared optional via detector.OptionalExtractorsProvider) by enabled
 // plugins (such as Detectors or Enrichers) but have not been explicitly enabled.
+// When ExplicitPlugins is true, missing required plugins return an error and
+// missing optional extractors are skipped.
 func (cfg *ScanConfig) EnableRequiredPlugins() error {
 	enabledPlugins := map[string]struct{}{}
 	for _, e := range cfg.Plugins {
@@ -131,10 +133,16 @@ func (cfg *ScanConfig) EnableRequiredPlugins() error {
 	}
 
 	requiredPlugins := map[string]struct{}{}
+	optionalPlugins := map[string]struct{}{}
 	for _, p := range cfg.Plugins {
 		if d, ok := p.(detector.Detector); ok {
 			for _, req := range d.RequiredExtractors() {
 				requiredPlugins[req] = struct{}{}
+			}
+			if od, ok := d.(detector.OptionalExtractorsProvider); ok {
+				for _, opt := range od.OptionalExtractors() {
+					optionalPlugins[opt] = struct{}{}
+				}
 			}
 		}
 		if e, ok := p.(enricher.Enricher); ok {
@@ -161,6 +169,22 @@ func (cfg *ScanConfig) EnableRequiredPlugins() error {
 		}
 		enabledPlugins[p] = struct{}{}
 		cfg.Plugins = append(cfg.Plugins, requiredPlugin)
+	}
+
+	if cfg.ExplicitPlugins {
+		return nil
+	}
+
+	for p := range optionalPlugins {
+		if _, enabled := enabledPlugins[p]; enabled {
+			continue
+		}
+		optionalPlugin, err := pl.FromName(p, cfg.RequiredPluginConfig)
+		if err != nil {
+			return fmt.Errorf("optional plugin %q not present in any list.go: %w", p, err)
+		}
+		enabledPlugins[p] = struct{}{}
+		cfg.Plugins = append(cfg.Plugins, optionalPlugin)
 	}
 	return nil
 }
@@ -242,7 +266,7 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	extractors := pl.FilesystemExtractors(cfg.Plugins)
 	extractors, err := cf.SetupVelesExtractors(extractors)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
@@ -324,18 +348,18 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	annotatorStatus, err := annotator.Run(ctx, annotatorCfg, &sro.Inventory)
 	sro.PluginStatus = append(sro.PluginStatus, annotatorStatus...)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 	}
 
 	enrichers := pl.Enrichers(cfg.Plugins)
 	enrichers, err = ce.SetupVelesEnrichers(enrichers)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
 	if err := validateEnricherRequirements(enrichers, cfg.Capabilities); err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 		sro.EndTime = time.Now()
 		return newScanResult(sro)
 	}
@@ -349,13 +373,13 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	enricherStatus, err := enricher.Run(ctx, enricherCfg, &sro.Inventory)
 	sro.PluginStatus = append(sro.PluginStatus, enricherStatus...)
 	if err != nil {
-		sro.Err = multierr.Append(sro.Err, err)
+		sro.Err = errors.Join(sro.Err, err)
 	}
 
 	if cfg.StoreAbsolutePath {
 		err := sro.Inventory.ExpandPathsToAbsolute()
 		if err != nil {
-			sro.Err = multierr.Append(sro.Err, err)
+			sro.Err = errors.Join(sro.Err, err)
 		}
 	}
 

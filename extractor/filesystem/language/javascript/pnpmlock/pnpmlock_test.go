@@ -89,6 +89,24 @@ func TestExtractor_FileRequired(t *testing.T) {
 func TestExtractor_Extract(t *testing.T) {
 	tests := []extracttest.TestTableEntry{
 		{
+			Name: "v5_workspace_with_string_dependency",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/workspace.v54.yaml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:       "is-number",
+					Version:    "7.0.0",
+					PURLType:   purl.TypeNPM,
+					Location:   extractor.LocationFromPathAndLine("testdata/workspace.v54.yaml", 11),
+					SourceCode: &extractor.SourceCodeIdentifier{},
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+			},
+		},
+		{
 			Name: "invalid yaml",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/not-yaml.txt",

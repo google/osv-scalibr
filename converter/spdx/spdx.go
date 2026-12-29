@@ -101,6 +101,7 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 	allOtherLicenses := stringset.Set{}
 	scalibrToSPDXID := make(map[string]string)
 	pkgToSPDXID := make(map[*extractor.Package]string)
+	seenSourceSPDXID := make(map[string]string)
 	var files []*v2_3.File
 
 	for _, pkg := range i.Packages {
@@ -128,6 +129,10 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 			scalibrToSPDXID[pkg.Name] = pID
 		}
 		pkgToSPDXID[pkg] = pID
+		purlStr := p.String()
+		if _, exists := seenSourceSPDXID[purlStr]; !exists {
+			seenSourceSPDXID[purlStr] = pID
+		}
 
 		pSourceInfo := getPackageSourceInfo(pkg)
 
@@ -151,13 +156,13 @@ func ToSPDX23(i inventory.Inventory, c Config) *v2_3.Document {
 				{
 					Category: "PACKAGE-MANAGER",
 					RefType:  "purl",
-					Locator:  p.String(),
+					Locator:  purlStr,
 				},
 			},
 		})
 	}
 
-	packages, files, relationships = addRelationshipsAndNodes(i.Packages, packages, files, relationships, mainPackageID, pkgToSPDXID, scalibrToSPDXID)
+	packages, files, relationships = addRelationshipsAndNodes(i.Packages, packages, files, relationships, mainPackageID, pkgToSPDXID, scalibrToSPDXID, seenSourceSPDXID)
 	name := c.DocumentName
 	if name == "" {
 		name = "SCALIBR-generated SPDX"
@@ -266,9 +271,9 @@ func addRelationshipsAndNodes(
 	mainPackageID string,
 	pkgToSPDXID map[*extractor.Package]string,
 	scalibrToSPDXID map[string]string,
+	seenSourceSPDXID map[string]string,
 ) ([]*v2_3.Package, []*v2_3.File, []*v2_3.Relationship) {
 	seenFileSPDXID := make(map[string]bool)
-	seenSourceSPDXID := make(map[string]string)
 
 	for _, pkg := range invPackages {
 		pID, ok := pkgToSPDXID[pkg]
@@ -369,6 +374,9 @@ func descendantOf(
 		return packages, relationships
 	}
 	key := p.String()
+	if pkgPURL := pkg.PURL(); pkgPURL != nil && pkgPURL.String() == key {
+		return packages, relationships
+	}
 	sourceID, exists := seenSourceSPDXID[key]
 	if !exists {
 		pName := p.Name
