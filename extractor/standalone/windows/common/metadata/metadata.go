@@ -30,13 +30,17 @@ type OSVersion struct {
 	Product string
 	// FullVersion is the full version of the OS version: Major.Minor.Build.Revision.
 	FullVersion string
+	// PendingVersion is the highest staged (InstallPending) OS build version
+	// awaiting a system reboot to take effect, if any.
+	PendingVersion string
 }
 
 // ToProto converts the OSVersion struct to a WindowsOSVersion proto.
 func ToProto(m *OSVersion) *pb.WindowsOSVersion {
 	return &pb.WindowsOSVersion{
-		Product:     m.Product,
-		FullVersion: m.FullVersion,
+		Product:        m.Product,
+		FullVersion:    m.FullVersion,
+		PendingVersion: m.PendingVersion,
 	}
 }
 
@@ -46,7 +50,8 @@ func (m *OSVersion) IsProtoable() {}
 // ToStruct converts the WindowsOSVersion proto to a Metadata struct.
 func ToStruct(m *pb.WindowsOSVersion) *OSVersion {
 	return &OSVersion{
-		Product:     m.GetProduct(),
-		FullVersion: m.GetFullVersion(),
+		Product:        m.GetProduct(),
+		FullVersion:    m.GetFullVersion(),
+		PendingVersion: m.GetPendingVersion(),
 	}
 }

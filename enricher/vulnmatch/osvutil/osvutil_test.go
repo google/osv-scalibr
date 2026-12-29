@@ -150,6 +150,97 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
+			name: "debian_source_version_used_with_source_name",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "libfoo1",
+				Version:  "1.2-3+b1",
+				Metadata: &dpkgmetadata.Metadata{
+					SourceName:    "foo",
+					SourceVersion: "1.2-3",
+					OSID:          "debian",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "foo",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemDebian),
+				Version:   "1.2-3",
+			},
+		},
+		{
+			name: "ubuntu_source_version_without_binary_epoch",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "bsdutils",
+				Version:  "1:2.39.3-9ubuntu6.5",
+				Metadata: &dpkgmetadata.Metadata{
+					SourceName:    "util-linux",
+					SourceVersion: "2.39.3-9ubuntu6.5",
+					OSID:          "ubuntu",
+					OSVersionID:   "24.04",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "util-linux",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemUbuntu, Suffix: "24.04"},
+				Version:   "2.39.3-9ubuntu6.5",
+			},
+		},
+		{
+			name: "ubuntu_source_version_keeps_source_epoch",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "telnet",
+				Version:  "0.17+2.5-3ubuntu4.2",
+				Metadata: &dpkgmetadata.Metadata{
+					SourceName:    "inetutils",
+					SourceVersion: "2:2.5-3ubuntu4.2",
+					OSID:          "ubuntu",
+					OSVersionID:   "24.04",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "inetutils",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemUbuntu, Suffix: "24.04"},
+				Version:   "2:2.5-3ubuntu4.2",
+			},
+		},
+		{
+			name: "ubuntu_no_source_version_keeps_binary_version",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "inetutils-telnet",
+				Version:  "2:2.5-3ubuntu4.2",
+				Metadata: &dpkgmetadata.Metadata{
+					SourceName:  "inetutils",
+					OSID:        "ubuntu",
+					OSVersionID: "24.04",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "inetutils",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemUbuntu, Suffix: "24.04"},
+				Version:   "2:2.5-3ubuntu4.2",
+			},
+		},
+		{
+			name: "debian_source_version_ignored_without_source_name",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "binary-name",
+				Version:  "1.0",
+				Metadata: &dpkgmetadata.Metadata{
+					SourceVersion: "2.0",
+					OSID:          "debian",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "binary-name",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemDebian),
+				Version:   "1.0",
+			},
+		},
+		{
 			name: "Apk origin name fallback",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeApk,

@@ -104,6 +104,86 @@ func TestAnnotate(t *testing.T) {
 			},
 		},
 		{
+			name: "null_buildpacks_label_is_ignored",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": "null"},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": "null"},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+		},
+		{
+			name: "empty_json_object_is_ignored",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": "{}"},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": "{}"},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+		},
+		{
+			name: "unrelated_json_object_is_ignored",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": `{"other": "value"}`},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{"io.buildpacks.lifecycle.metadata": `{"other": "value"}`},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+		},
+		{
+			name: "non_matching_shas_are_ignored",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{"launcher":{"sha":"sha256:stale-sha"}}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{"launcher":{"sha":"sha256:stale-sha"}}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: "sha256:diff-id-0"},
+					},
+				}},
+			},
+		},
+		{
 			name: "invalid_json_returns_error",
 			inv: &inventory.Inventory{
 				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
@@ -140,44 +220,91 @@ func TestAnnotate(t *testing.T) {
 						"io.buildpacks.lifecycle.metadata": lifecycleMetadataJSON,
 					},
 					LayerMetadata: []*extractor.LayerMetadata{{
-						Index:  0,
-						DiffID: "sha256:diff-id-0",
+						Index:      0,
+						DiffID:     "sha256:diff-id-0",
+						Attributes: createAttributes("buildpacks"),
 					}, {
 						Index:  3,
 						DiffID: "sha256:diff-id-3",
 						Attributes: createAttributes(
+							"buildpacks",
 							"buildpacks/buildpack/example.framework/framework",
 						),
 					}, {
-						Index:      4,
-						DiffID:     "sha256:diff-id-4",
-						Attributes: createAttributes("buildpacks/buildpack/example.build/bin"),
+						Index:  4,
+						DiffID: "sha256:diff-id-4",
+						Attributes: createAttributes(
+							"buildpacks",
+							"buildpacks/buildpack/example.build/bin",
+						),
 					}, {
 						Index:      5,
 						DiffID:     "sha256:diff-id-5",
-						Attributes: createAttributes("buildpacks/sbom"),
+						Attributes: createAttributes("buildpacks", "buildpacks/sbom"),
 					}, {
 						Index:      6,
 						DiffID:     "sha256:diff-id-6",
-						Attributes: createAttributes("existing", "buildpacks/app"),
+						Attributes: createAttributes("existing", "buildpacks", "buildpacks/app"),
 					}, {
 						Index:      7,
 						DiffID:     "sha256:diff-id-7",
-						Attributes: createAttributes("buildpacks/launcher"),
+						Attributes: createAttributes("buildpacks", "buildpacks/launcher"),
 					}, {
 						Index:      8,
 						DiffID:     "sha256:diff-id-8",
-						Attributes: createAttributes("buildpacks/config"),
+						Attributes: createAttributes("buildpacks", "buildpacks/config"),
 					}, {
-						Index:  9,
-						DiffID: "sha256:diff-id-9",
+						Index:      9,
+						DiffID:     "sha256:diff-id-9",
+						Attributes: createAttributes("buildpacks"),
 					}, {
 						Index:  10,
 						DiffID: "sha256:diff-id-shared",
 						Attributes: createAttributes(
+							"buildpacks",
 							"buildpacks/app",
 							"buildpacks/buildpack/example.build/shared",
 						),
+					}},
+				}},
+			},
+		},
+		{
+			name: "skips_empty_shas_and_deduplicates_tags",
+			inv: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{
+							"app": [
+								{"sha": "sha256:diff-id-1"},
+								{"sha": "sha256:diff-id-1"}
+							]
+						}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{
+						{Index: 0, DiffID: ""},
+						{Index: 1, DiffID: "sha256:diff-id-1"},
+					},
+				}},
+			},
+			want: &inventory.Inventory{
+				ContainerImageMetadata: []*extractor.ContainerImageMetadata{{
+					Labels: map[string]string{
+						"io.buildpacks.lifecycle.metadata": `{
+							"app": [
+								{"sha": "sha256:diff-id-1"},
+								{"sha": "sha256:diff-id-1"}
+							]
+						}`,
+					},
+					LayerMetadata: []*extractor.LayerMetadata{{
+						Index:      0,
+						DiffID:     "",
+						Attributes: createAttributes("buildpacks"),
+					}, {
+						Index:      1,
+						DiffID:     "sha256:diff-id-1",
+						Attributes: createAttributes("buildpacks", "buildpacks/app"),
 					}},
 				}},
 			},

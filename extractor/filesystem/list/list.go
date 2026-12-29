@@ -66,6 +66,7 @@ import (
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denojson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denotssource"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/electronasar"
+	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/htmlcdn"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagelockjson"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock"
@@ -159,6 +160,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/clojarsdeploytoken"
 	"github.com/google/osv-scalibr/veles/secrets/cratesioapitoken"
 	"github.com/google/osv-scalibr/veles/secrets/cursorapikey"
+	"github.com/google/osv-scalibr/veles/secrets/deepseekapikey"
 	"github.com/google/osv-scalibr/veles/secrets/denopat"
 	"github.com/google/osv-scalibr/veles/secrets/digitaloceanapikey"
 	"github.com/google/osv-scalibr/veles/secrets/discordbottoken"
@@ -171,6 +173,7 @@ import (
 	"github.com/google/osv-scalibr/veles/secrets/gcpsak"
 	"github.com/google/osv-scalibr/veles/secrets/gcshmackey"
 	"github.com/google/osv-scalibr/veles/secrets/github"
+	"github.com/google/osv-scalibr/veles/secrets/gitlab"
 	"github.com/google/osv-scalibr/veles/secrets/gitlabpat"
 	"github.com/google/osv-scalibr/veles/secrets/grokxaiapikey"
 	"github.com/google/osv-scalibr/veles/secrets/hashicorpvault"
@@ -273,6 +276,10 @@ var (
 		pnpmlock.Name:        {protoCfg(pnpmlock.New)},
 		yarnlock.Name:        {protoCfg(yarnlock.New)},
 		bunlock.Name:         {protoCfg(bunlock.New)},
+	}
+	// JavascriptExperimental defines experimental opt-in extractors for Javascript.
+	JavascriptExperimental = InitMap{
+		htmlcdn.Name: {protoCfg(htmlcdn.New)},
 	}
 	// JavascriptArtifact extractors for Javascript.
 	JavascriptArtifact = InitMap{
@@ -476,6 +483,7 @@ var (
 		{circleci.NewProjectTokenDetector(), "secrets/circleciproject", 0},
 		{clojarsdeploytoken.NewDetector(), "secrets/clojarsdeploytoken", 0},
 		{cursorapikey.NewDetector(), "secrets/cursorapikey", 0},
+		{deepseekapikey.NewDetector(), "secrets/deepseekapikey", 0},
 		{digitaloceanapikey.NewDetector(), "secrets/digitaloceanapikey", 0},
 		{pypiapitoken.NewDetector(), "secrets/pypiapitoken", 0},
 		{cratesioapitoken.NewDetector(), "secrets/cratesioapitoken", 0},
@@ -490,6 +498,8 @@ var (
 		{gcpapikey.NewDetector(), "secrets/gcpapikey", 0},
 		{gcpexpressmode.NewDetector(), "secrets/gcpexpressmode", 0},
 		{gcpsak.NewDetector(), "secrets/gcpsak", 0},
+		{gitlab.NewFeedTokenDetector(), "secrets/gitlab/feedtoken", 0},
+		{gitlab.NewOAuthCredentialsDetector(), "secrets/gitlaboauth", 0},
 		{gitlabpat.NewDetector(), "secrets/gitlabpat", 0},
 		{grokxaiapikey.NewAPIKeyDetector(), "secrets/grokxaiapikey", 0},
 		{grokxaiapikey.NewManagementKeyDetector(), "secrets/grokxaimanagementkey", 0},
@@ -624,6 +634,7 @@ var (
 		JavaSource,
 		ScalaSource,
 		JavascriptSource,
+		JavascriptExperimental,
 		PythonSource,
 		GoSource,
 		DartSource,

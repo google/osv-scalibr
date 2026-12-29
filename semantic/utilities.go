@@ -19,11 +19,20 @@ import (
 	"math/big"
 )
 
-// convertToBigInt attempts to convert the given str to a big.Int,
-// returning an error if the conversion fails
-func convertToBigInt(str string) (*big.Int, error) {
-	i, ok := new(big.Int).SetString(str, 10)
+// convertToUnsignedBigInt converts a non-empty string of ASCII digits (0-9) to
+// a big.Int, returning an error if str contains any non-digit characters
+// (including leading signs).
+func convertToUnsignedBigInt(str string) (*big.Int, error) {
+	if str == "" {
+		return nil, fmt.Errorf("%w: failed to convert %s to a number", ErrInvalidVersion, str)
+	}
+	for _, c := range str {
+		if !isASCIIDigit(c) {
+			return nil, fmt.Errorf("%w: failed to convert %s to a number", ErrInvalidVersion, str)
+		}
+	}
 
+	i, ok := new(big.Int).SetString(str, 10)
 	if !ok {
 		return nil, fmt.Errorf("%w: failed to convert %s to a number", ErrInvalidVersion, str)
 	}

@@ -29,6 +29,9 @@ type Metadata struct {
 	// LocalReplacePath is a local filesystem path from a go.mod replace directive.
 	// Remote replacements are applied directly to the package name and version.
 	LocalReplacePath string
+	// IsZeroPseudoVersion reports whether the recorded version is the Go module
+	// zero pseudo-version placeholder (e.g. v0.0.0-00010101000000-000000000000).
+	IsZeroPseudoVersion bool
 }
 
 // IsProtoable marks the struct as a metadata type.
@@ -37,13 +40,15 @@ func (m *Metadata) IsProtoable() {}
 // ToProto converts the Metadata struct to a GoMetadata proto.
 func ToProto(m *Metadata) *pb.GoMetadata {
 	return &pb.GoMetadata{
-		LocalReplacePath: m.LocalReplacePath,
+		LocalReplacePath:    m.LocalReplacePath,
+		IsZeroPseudoVersion: m.IsZeroPseudoVersion,
 	}
 }
 
 // ToStruct converts the GoMetadata proto to a Metadata struct.
 func ToStruct(m *pb.GoMetadata) *Metadata {
 	return &Metadata{
-		LocalReplacePath: m.GetLocalReplacePath(),
+		LocalReplacePath:    m.GetLocalReplacePath(),
+		IsZeroPseudoVersion: m.GetIsZeroPseudoVersion(),
 	}
 }

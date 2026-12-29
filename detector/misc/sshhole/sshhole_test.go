@@ -23,6 +23,7 @@ import (
 	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/osv-scalibr/detector"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/apk"
 	scalibrfs "github.com/google/osv-scalibr/fs"
@@ -134,8 +135,15 @@ func TestDetectorMetadata(t *testing.T) {
 	if diff := cmp.Diff(&plugin.Capabilities{}, det.Requirements()); diff != "" {
 		t.Errorf("Requirements() unexpected diff (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff([]string{apk.Name}, det.RequiredExtractors()); diff != "" {
+	if diff := cmp.Diff([]string{}, det.RequiredExtractors()); diff != "" {
 		t.Errorf("RequiredExtractors() unexpected diff (-want +got):\n%s", diff)
+	}
+	optDet, ok := det.(detector.OptionalExtractorsProvider)
+	if !ok {
+		t.Fatalf("det (%T) does not implement detector.OptionalExtractorsProvider", det)
+	}
+	if diff := cmp.Diff([]string{apk.Name}, optDet.OptionalExtractors()); diff != "" {
+		t.Errorf("OptionalExtractors() unexpected diff (-want +got):\n%s", diff)
 	}
 	genericFindings := det.DetectedFinding().GenericFindings
 	if len(genericFindings) != 1 || genericFindings[0].Adv == nil {

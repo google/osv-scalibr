@@ -132,8 +132,15 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
     <PackageReference Include="LiteDB" Version="" />
   </ItemGroup>
 </Project>`,
-			filePath:     "project.csproj",
-			wantPackages: nil,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "LiteDB",
+					Version:  "",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
 		},
 		{
 			name: "missing version attribute",
@@ -142,8 +149,15 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
     <PackageReference Include="LiteDB" />
   </ItemGroup>
 </Project>`,
-			filePath:     "project.csproj",
-			wantPackages: nil,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "LiteDB",
+					Version:  "",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
 		},
 		{
 			name: "no package references",
@@ -180,8 +194,35 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
 					Location: extractor.LocationFromPath("project.csproj"),
 				},
 				{
+					Name:     "MissingVersion",
+					Version:  "",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+				{
 					Name:     "Newtonsoft.Json",
 					Version:  "13.0.1",
+					PURLType: purl.TypeNuget,
+					Location: extractor.LocationFromPath("project.csproj"),
+				},
+			},
+		},
+		{
+			name: "skips_unresolved_msbuild_expression_in_include",
+			xml: `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="$(PkgName)" Version="1.0.0" />
+    <PackageReference Include="Prefix.@(ItemPkg)" Version="1.0.0" />
+    <PackageReference Include="%(MetaPkg)" Version="1.0.0" />
+    <PackageReference Include="   " Version="1.0.0" />
+    <PackageReference Include="LiteDB" Version="5.0.12" />
+  </ItemGroup>
+</Project>`,
+			filePath: "project.csproj",
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "LiteDB",
+					Version:  "5.0.12",
 					PURLType: purl.TypeNuget,
 					Location: extractor.LocationFromPath("project.csproj"),
 				},
@@ -226,5 +267,63 @@ func TestExtractPackagesFromMSBuildXML(t *testing.T) {
 				t.Errorf("ExtractPackagesFromMSBuildXML() diff (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestExtractPackagesFromMSBuildXML_Versions(t *testing.T) {
+	tests := []struct {
+		version string
+		want    string
+	}{
+		{"[18.1.0]", "18.1.0"},
+		{" [ 1.2.3-rc.1+sha.abc ] ", "1.2.3-rc.1+sha.abc"},
+		{" 1.2.3.4 ", "1.2.3.4"},
+		{"2", "2"},
+		{"1.0.0-preview.1.24080.9", "1.0.0-preview.1.24080.9"},
+		{"$(RefitPackageVersion)", ""},
+		{"1.0.$(Patch)", ""},
+		{"[$(RefitPackageVersion)]", ""},
+		{"@(SomeVersion)", ""},
+		{"%(SomeVersion)", ""},
+		{"$(Unclosed", ""},
+		{"*", ""},
+		{"*-*", ""},
+		{"3.6.*", ""},
+		{"1.0.0-beta.*", ""},
+		{"[1.0.*]", ""},
+		{"[1.0.0, 2.0.0)", ""},
+		{"[1.0.0,2.0.0]", ""},
+		{"(1.0.0,2.0.0)", ""},
+		{"(,1.0.0]", ""},
+		{"[1.0.0,)", ""},
+		{"[]", ""},
+		{"[[1.0.0]]", ""},
+		{"(1.0.0)", ""},
+		{"   ", ""},
+		{"1.0.0-", ""},
+		{"1.0.0+", ""},
+		{"1.2.3.4.5", ""},
+		{"v1.0.0", ""},
+		{"not-a-version", ""},
+	}
+
+	for _, tt := range tests {
+		xml := `<Project><ItemGroup>
+  <PackageReference Include=" Refit " Version="` + tt.version + `" />
+</ItemGroup></Project>`
+		got, err := common.ExtractPackagesFromMSBuildXML(strings.NewReader(xml), "project.csproj")
+		if err != nil {
+			t.Errorf("Version %q: unexpected error: %v", tt.version, err)
+			continue
+		}
+		want := []*extractor.Package{{
+			Name:     "Refit",
+			Version:  tt.want,
+			PURLType: purl.TypeNuget,
+			Location: extractor.LocationFromPath("project.csproj"),
+		}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("Version %q: diff (-want +got):\n%s", tt.version, diff)
+		}
 	}
 }

@@ -15,11 +15,15 @@
 package gemfilelock_test
 
 import (
+	"bufio"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/extractor"
+	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/language/ruby/gemfilelock"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 	"github.com/google/osv-scalibr/inventory"
@@ -817,5 +821,21 @@ func TestExtractor_Extract(t *testing.T) {
 				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.InputConfig.Path, diff)
 			}
 		})
+	}
+}
+
+func TestExtractor_Extract_LargeFile(t *testing.T) {
+	input := "GEM\n  remote: https://rubygems.org/\n  specs:\n    ast (2.4.2)\n\n" +
+		"PLATFORMS\n  " + strings.Repeat("a", bufio.MaxScanTokenSize) + "\n"
+
+	extr := gemfilelock.Extractor{}
+
+	_, err := extr.Extract(t.Context(), &filesystem.ScanInput{
+		Path:   "Gemfile.lock",
+		Reader: strings.NewReader(input),
+	})
+
+	if !errors.Is(err, bufio.ErrTooLong) {
+		t.Errorf("got %v, want %v", err, bufio.ErrTooLong)
 	}
 }

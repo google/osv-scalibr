@@ -38,7 +38,6 @@ import (
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/stats"
-	"go.uber.org/multierr"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
@@ -240,6 +239,10 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 	// Unzip Jar
 	zipReader, err := zip.NewReader(r, l)
 	if err != nil {
+		if errors.Is(err, zip.ErrFormat) && strings.EqualFold(filepath.Ext(input.Path), ".par") {
+			log.Infof("%s ignoring non-zip .par file %q: %v", e.Name(), input.Path, err)
+			return nil, openedBytes, nil
+		}
 		return nil, openedBytes, fmt.Errorf("%s invalid archive: %w", e.Name(), err)
 	}
 
@@ -458,7 +461,7 @@ func (e Extractor) extractWithMax(ctx context.Context, input *filesystem.ScanInp
 	}
 
 	// Aggregate errors.
-	err = multierr.Combine(errs...)
+	err = errors.Join(errs...)
 	if err != nil {
 		return pkgs, openedBytes, fmt.Errorf("error(s) in extractor %s: %w", e.Name(), err)
 	}
