@@ -125,9 +125,13 @@ var _ Version = RubyGemsVersion{}
 
 // ParseRubyGemsVersion parses the given string as a RubyGems version.
 func ParseRubyGemsVersion(str string) RubyGemsVersion {
+	// Like Gem::Version, treat "-" as a pre-release marker, so that
+	// "1.0.0-rc1" is the same as "1.0.0.pre.rc1".
+	canonical := canonicalizeRubyGemVersion(strings.ReplaceAll(str, "-", ".pre."))
+
 	return RubyGemsVersion{
 		str,
-		canonicalSegments(strings.Split(canonicalizeRubyGemVersion(str), ".")),
+		canonicalSegments(strings.Split(canonical, ".")),
 	}
 }
 
