@@ -1450,6 +1450,12 @@ func TestGetFileSHA256(t *testing.T) {
 
 	wantSHA256 := "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
 
+	outsideDir := t.TempDir()
+	outsideFile := filepath.Join(outsideDir, "outside.txt")
+	if err := os.WriteFile(outsideFile, []byte("outside content"), 0644); err != nil {
+		t.Fatalf("os.WriteFile(%q) failed: %v", outsideFile, err)
+	}
+
 	tests := []struct {
 		name     string
 		path     string
@@ -1475,10 +1481,34 @@ func TestGetFileSHA256(t *testing.T) {
 			want:     spdx.EmptyFileDigest,
 		},
 		{
-			name:     "absolute_path_with_rootPath_ignores_rootPath",
+			name:     "absolute_path_with_rootPath_inside_rootPath",
 			path:     testFile,
 			rootPath: tempDir,
 			want:     wantSHA256,
+		},
+		{
+			name:     "traversal_relative_escapes_rootPath_rejected",
+			path:     "../outside.txt",
+			rootPath: tempDir,
+			want:     spdx.EmptyFileDigest,
+		},
+		{
+			name:     "traversal_nested_escapes_rootPath_rejected",
+			path:     "sub/../../outside.txt",
+			rootPath: tempDir,
+			want:     spdx.EmptyFileDigest,
+		},
+		{
+			name:     "absolute_path_outside_rootPath_rejected",
+			path:     outsideFile,
+			rootPath: tempDir,
+			want:     spdx.EmptyFileDigest,
+		},
+		{
+			name:     "directory_path_rejected",
+			path:     tempDir,
+			rootPath: "",
+			want:     spdx.EmptyFileDigest,
 		},
 	}
 
