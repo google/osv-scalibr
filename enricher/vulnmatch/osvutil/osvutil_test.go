@@ -492,6 +492,54 @@ func TestParsePackage(t *testing.T) {
 			},
 		},
 		{
+			name: "Debian SBOM PURL source qualifier",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "libc6",
+				Version:  "2.41-12+deb13u4",
+				Metadata: &cdxmeta.Metadata{
+					PURL: purlFromString(t, "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13&source=glibc"),
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "glibc",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemDebian, Suffix: "13"},
+				Version:   "2.41-12+deb13u4",
+			},
+		},
+		{
+			name: "Debian SBOM PURL Syft upstream qualifier with version",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "libssl3",
+				Version:  "3.0.15-1~deb12u1",
+				Metadata: &cdxmeta.Metadata{
+					PURL: purlFromString(t, "pkg:deb/debian/libssl3@3.0.15-1~deb12u1?arch=amd64&distro=debian-12&upstream=openssl%403.0.15-1~deb12u1"),
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "openssl",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemDebian, Suffix: "12"},
+				Version:   "3.0.15-1~deb12u1",
+			},
+		},
+		{
+			name: "Debian SBOM PURL Syft upstream qualifier without version",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeDebian,
+				Name:     "libc6",
+				Version:  "2.41-12+deb13u4",
+				Metadata: &cdxmeta.Metadata{
+					PURL: purlFromString(t, "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?distro=debian-13&upstream=glibc"),
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "glibc",
+				Ecosystem: osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemDebian, Suffix: "13"},
+				Version:   "2.41-12+deb13u4",
+			},
+		},
+		{
 			name: "Already-namespaced npm package (no duplicate prefix)",
 			pkg: &extractor.Package{
 				PURLType: purl.TypeNPM,
