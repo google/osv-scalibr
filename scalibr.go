@@ -334,8 +334,8 @@ func (Scanner) Scan(ctx context.Context, cfg *ScanConfig) (sr *ScanResult) {
 	findings, detectorStatus, err := detectorrunner.Run(
 		ctx, cfg.Stats, pl.Detectors(cfg.Plugins), &scalibrfs.ScanRoot{FS: sysroot.FS, Path: sysroot.Path}, px,
 	)
-	sro.Inventory.PackageVulns = findings.PackageVulns
-	sro.Inventory.GenericFindings = findings.GenericFindings
+	sro.Inventory.PackageVulns = append(sro.Inventory.PackageVulns, findings.PackageVulns...)
+	sro.Inventory.GenericFindings = append(sro.Inventory.GenericFindings, findings.GenericFindings...)
 	sro.PluginStatus = append(sro.PluginStatus, detectorStatus...)
 	if err != nil {
 		sro.Err = err
@@ -610,14 +610,39 @@ func cmpStatus(a, b *plugin.Status) int {
 }
 
 func cmpPackageVulns(a, b *inventory.PackageVuln) int {
-	return cmpString(a.Vulnerability.Id, b.Vulnerability.Id)
+	var aID, bID string
+	if a != nil {
+		aID = a.Vulnerability.GetId()
+	}
+	if b != nil {
+		bID = b.Vulnerability.GetId()
+	}
+	return cmpString(aID, bID)
 }
 
 func cmpGenericFindings(a, b *inventory.GenericFinding) int {
-	if a.Adv.ID.Reference != b.Adv.ID.Reference {
-		return cmpString(a.Adv.ID.Reference, b.Adv.ID.Reference)
+	aRef, aPub, aExtra, aPlugins := genericFindingSortKey(a)
+	bRef, bPub, bExtra, bPlugins := genericFindingSortKey(b)
+	return cmp.Or(
+		cmpString(aRef, bRef),
+		cmpString(aPub, bPub),
+		cmpString(aExtra, bExtra),
+		slices.Compare(aPlugins, bPlugins),
+	)
+}
+
+func genericFindingSortKey(f *inventory.GenericFinding) (ref, pub, extra string, plugins []string) {
+	if f == nil {
+		return "", "", "", nil
 	}
-	return cmpString(a.Target.Extra, b.Target.Extra)
+	if f.Adv != nil && f.Adv.ID != nil {
+		ref = f.Adv.ID.Reference
+		pub = f.Adv.ID.Publisher
+	}
+	if f.Target != nil {
+		extra = f.Target.Extra
+	}
+	return ref, pub, extra, f.Plugins
 }
 
 func cmpLocation(a, b extractor.PackageLocation) int {

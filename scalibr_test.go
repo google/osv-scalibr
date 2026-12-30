@@ -53,6 +53,8 @@ import (
 	"github.com/google/osv-scalibr/version"
 	"github.com/mohae/deepcopy"
 	"github.com/opencontainers/go-digest"
+	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
+	"google.golang.org/protobuf/testing/protocmp"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
@@ -223,26 +225,100 @@ func TestScan(t *testing.T) {
 			},
 		},
 		{
-			desc: "Global_error",
+			desc: "Conflicting_detector_advisories_isolated",
 			cfg: &scalibr.ScanConfig{
 				Plugins: []plugin.Plugin{
-					// Will error due to duplicate non-identical Advisories.
+					// Conflicting advisories fail only the colliding detectors,
+					// preserving healthy detector findings and setting PARTIALLY_SUCCEEDED.
 					fd.New().WithName("detector").WithVersion(2).WithGenericFinding(finding),
 					fd.New().WithName("detector").WithVersion(3).WithGenericFinding(&inventory.GenericFinding{
 						Adv: &inventory.GenericFindingAdvisory{ID: finding.Adv.ID, Title: "different title"},
+					}),
+					fd.New().WithName("healthy_detector").WithVersion(1).WithGenericFinding(&inventory.GenericFinding{
+						Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Reference: "CVE-9999"}},
 					}),
 				},
 				ScanRoots: tmpRoot,
 			},
 			want: &scalibr.ScanResult{
 				Version: version.ScannerVersion,
-				Status: &plugin.ScanStatus{
-					Status:        plugin.ScanStatusFailed,
-					FailureReason: "multiple non-identical advisories with ID &{ CVE-1234}",
-				},
+				Status:  partialSuccess,
 				PluginStatus: []*plugin.Status{
-					{Name: "detector", Version: 2, Status: success},
-					{Name: "detector", Version: 3, Status: success},
+					{Name: "detector", Version: 2, Status: &plugin.ScanStatus{
+						Status:        plugin.ScanStatusFailed,
+						FailureReason: "multiple non-identical advisories with ID &{ CVE-1234} (conflicts with detector)",
+					}},
+					{Name: "detector", Version: 3, Status: &plugin.ScanStatus{
+						Status:        plugin.ScanStatusFailed,
+						FailureReason: "multiple non-identical advisories with ID &{ CVE-1234} (conflicts with detector)",
+					}},
+					{Name: "healthy_detector", Version: 1, Status: success},
+				},
+				Inventory: inventory.Inventory{
+					GenericFindings: []*inventory.GenericFinding{
+						withDetectorName(&inventory.GenericFinding{
+							Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Reference: "CVE-9999"}},
+						}, "healthy_detector"),
+					},
+				},
+			},
+		},
+		{
+			desc: "Identical_findings_with_nil_target_sort_safely",
+			cfg: &scalibr.ScanConfig{
+				Plugins: []plugin.Plugin{
+					// Supply publishers, non-nil Target.Extra, and detector names out of sorted
+					// order to verify cmpGenericFindings sorts by Publisher, Target.Extra, and
+					// Plugins safely when Target is nil or populated.
+					fd.New().WithName("detector_pub_b").WithVersion(1).WithGenericFinding(&inventory.GenericFinding{
+						Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Publisher: "PUB-B", Reference: "CVE-1234"}},
+					}),
+					fd.New().WithName("detector_target_1").WithVersion(1).WithGenericFinding(&inventory.GenericFinding{
+						Adv:    finding.Adv,
+						Target: &inventory.GenericFindingTargetDetails{Extra: "target-b"},
+					}),
+					fd.New().WithName("detector2").WithVersion(1).WithGenericFinding(finding),
+					fd.New().WithName("detector_pub_a").WithVersion(1).WithGenericFinding(&inventory.GenericFinding{
+						Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Publisher: "PUB-A", Reference: "CVE-1234"}},
+					}),
+					fd.New().WithName("detector_target_2").WithVersion(1).WithGenericFinding(&inventory.GenericFinding{
+						Adv:    finding.Adv,
+						Target: &inventory.GenericFindingTargetDetails{Extra: "target-a"},
+					}),
+					fd.New().WithName("detector1").WithVersion(1).WithGenericFinding(finding),
+				},
+				ScanRoots: tmpRoot,
+			},
+			want: &scalibr.ScanResult{
+				Version: version.ScannerVersion,
+				Status:  success,
+				PluginStatus: []*plugin.Status{
+					{Name: "detector1", Version: 1, Status: success},
+					{Name: "detector2", Version: 1, Status: success},
+					{Name: "detector_pub_a", Version: 1, Status: success},
+					{Name: "detector_pub_b", Version: 1, Status: success},
+					{Name: "detector_target_1", Version: 1, Status: success},
+					{Name: "detector_target_2", Version: 1, Status: success},
+				},
+				Inventory: inventory.Inventory{
+					GenericFindings: []*inventory.GenericFinding{
+						withDetectorName(finding, "detector1"),
+						withDetectorName(finding, "detector2"),
+						withDetectorName(&inventory.GenericFinding{
+							Adv:    finding.Adv,
+							Target: &inventory.GenericFindingTargetDetails{Extra: "target-a"},
+						}, "detector_target_2"),
+						withDetectorName(&inventory.GenericFinding{
+							Adv:    finding.Adv,
+							Target: &inventory.GenericFindingTargetDetails{Extra: "target-b"},
+						}, "detector_target_1"),
+						withDetectorName(&inventory.GenericFinding{
+							Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Publisher: "PUB-A", Reference: "CVE-1234"}},
+						}, "detector_pub_a"),
+						withDetectorName(&inventory.GenericFinding{
+							Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Publisher: "PUB-B", Reference: "CVE-1234"}},
+						}, "detector_pub_b"),
+					},
 				},
 			},
 		},
@@ -1458,4 +1534,144 @@ func TestScan_ClosesScanRoots(t *testing.T) {
 			t.Fatalf("os.RemoveAll(%q) after Scan(): %v", dir, err)
 		}
 	})
+}
+
+type cancelingDetector struct {
+	name   string
+	cancel context.CancelFunc
+}
+
+func (c *cancelingDetector) Name() string                       { return c.name }
+func (c *cancelingDetector) Version() int                       { return 1 }
+func (c *cancelingDetector) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (c *cancelingDetector) RequiredExtractors() []string       { return nil }
+func (c *cancelingDetector) DetectedFinding() inventory.Finding {
+	return inventory.Finding{}
+}
+func (c *cancelingDetector) Scan(_ context.Context, _ *scalibrfs.ScanRoot, _ *packageindex.PackageIndex) (inventory.Finding, error) {
+	c.cancel()
+	return inventory.Finding{}, nil
+}
+
+func TestScan_GlobalErrorAfterPluginsRan(t *testing.T) {
+	tmp := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmp, "file.txt"), []byte("Content"), 0644); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+	tmpRoot := []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(tmp), Path: tmp}}
+
+	fakeExtractor := fe.New(
+		"python/wheelegg", 1, []string{"file.txt"},
+		map[string]fe.NamesErr{"file.txt": {Names: []string{"software"}, Err: nil}},
+	)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	cfg := &scalibr.ScanConfig{
+		Plugins: []plugin.Plugin{
+			fakeExtractor,
+			&cancelingDetector{name: "detector1", cancel: cancel},
+			fd.New().WithName("detector2").WithVersion(1),
+		},
+		ScanRoots: tmpRoot,
+	}
+
+	got := scalibr.New().Scan(ctx, cfg)
+	want := &scalibr.ScanResult{
+		Version: version.ScannerVersion,
+		Status: &plugin.ScanStatus{
+			Status:        plugin.ScanStatusFailed,
+			FailureReason: context.Canceled.Error(),
+		},
+		PluginStatus: []*plugin.Status{
+			{Name: "python/wheelegg", Version: 1, Status: &plugin.ScanStatus{Status: plugin.ScanStatusSucceeded}},
+		},
+		Inventory: inventory.Inventory{
+			Packages: []*extractor.Package{{
+				Name:     "software",
+				Location: extractor.LocationFromPath("file.txt"),
+				ScanRoot: tmp,
+				Plugins:  []string{"python/wheelegg"},
+			}},
+		},
+	}
+	want.StartTime = got.StartTime
+	want.EndTime = got.EndTime
+
+	if diff := cmp.Diff(want, got, fe.AllowUnexported); diff != "" {
+		t.Errorf("scalibr.New().Scan() unexpected diff (-want +got):\n%s", diff)
+	}
+}
+
+type findingInjectingEnricher struct {
+	vulns           []*inventory.PackageVuln
+	genericFindings []*inventory.GenericFinding
+}
+
+func (e *findingInjectingEnricher) Name() string                       { return "fake/findinginjector" }
+func (e *findingInjectingEnricher) Version() int                       { return 1 }
+func (e *findingInjectingEnricher) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *findingInjectingEnricher) RequiredPlugins() []string          { return nil }
+func (e *findingInjectingEnricher) Enrich(_ context.Context, _ *enricher.ScanInput, inv *inventory.Inventory) error {
+	inv.PackageVulns = append(inv.PackageVulns, e.vulns...)
+	inv.GenericFindings = append(inv.GenericFindings, e.genericFindings...)
+	return nil
+}
+
+func TestScan_FindingsSortSafely(t *testing.T) {
+	tmp := t.TempDir()
+	vuln1 := &inventory.PackageVuln{Vulnerability: &osvpb.Vulnerability{Id: "CVE-2026-1"}}
+	vuln2 := &inventory.PackageVuln{Vulnerability: &osvpb.Vulnerability{Id: "CVE-2026-2"}}
+	vulnNilProto := &inventory.PackageVuln{}
+	generic1 := &inventory.GenericFinding{Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Reference: "CVE-2026-1"}}}
+	generic2 := &inventory.GenericFinding{Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Reference: "CVE-2026-2"}}}
+	genericNilAdv := &inventory.GenericFinding{}
+
+	cfg := &scalibr.ScanConfig{
+		Plugins: []plugin.Plugin{
+			&findingInjectingEnricher{
+				vulns:           []*inventory.PackageVuln{vuln2, nil, vuln1, vulnNilProto},
+				genericFindings: []*inventory.GenericFinding{generic2, nil, generic1, genericNilAdv},
+			},
+		},
+		ScanRoots: []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(tmp), Path: tmp}},
+	}
+
+	got := scalibr.New().Scan(t.Context(), cfg)
+	if got.Status.Status != plugin.ScanStatusSucceeded {
+		t.Fatalf("scalibr.New().Scan() status = %v, want %v", got.Status, plugin.ScanStatusSucceeded)
+	}
+	if len(got.Inventory.PackageVulns) != 4 {
+		t.Fatalf("scalibr.New().Scan() len(PackageVulns) = %d, want 4", len(got.Inventory.PackageVulns))
+	}
+	// The two empty-ID entries (nil and nil-Vulnerability) sort first in either relative order,
+	// followed by CVE-2026-1 and CVE-2026-2.
+	wantEmptyVulns := []*inventory.PackageVuln{nil, vulnNilProto}
+	sortNilVulnFirst := cmpopts.SortSlices(func(a, b *inventory.PackageVuln) bool {
+		return a == nil && b != nil
+	})
+	if diff := cmp.Diff(wantEmptyVulns, got.Inventory.PackageVulns[:2], protocmp.Transform(), sortNilVulnFirst); diff != "" {
+		t.Errorf("scalibr.New().Scan() PackageVulns[:2] diff (-want +got):\n%s", diff)
+	}
+	wantPopulatedVulns := []*inventory.PackageVuln{vuln1, vuln2}
+	if diff := cmp.Diff(wantPopulatedVulns, got.Inventory.PackageVulns[2:], protocmp.Transform()); diff != "" {
+		t.Errorf("scalibr.New().Scan() PackageVulns[2:] diff (-want +got):\n%s", diff)
+	}
+
+	if len(got.Inventory.GenericFindings) != 4 {
+		t.Fatalf("scalibr.New().Scan() len(GenericFindings) = %d, want 4", len(got.Inventory.GenericFindings))
+	}
+	// The two empty-key entries (nil and nil-Adv) sort first in either relative order,
+	// followed by CVE-2026-1 and CVE-2026-2.
+	wantEmptyGeneric := []*inventory.GenericFinding{nil, genericNilAdv}
+	sortNilGenericFirst := cmpopts.SortSlices(func(a, b *inventory.GenericFinding) bool {
+		return a == nil && b != nil
+	})
+	if diff := cmp.Diff(wantEmptyGeneric, got.Inventory.GenericFindings[:2], sortNilGenericFirst); diff != "" {
+		t.Errorf("scalibr.New().Scan() GenericFindings[:2] diff (-want +got):\n%s", diff)
+	}
+	wantPopulatedGeneric := []*inventory.GenericFinding{generic1, generic2}
+	if diff := cmp.Diff(wantPopulatedGeneric, got.Inventory.GenericFindings[2:]); diff != "" {
+		t.Errorf("scalibr.New().Scan() GenericFindings[2:] diff (-want +got):\n%s", diff)
+	}
 }
