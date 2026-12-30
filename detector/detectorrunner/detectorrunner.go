@@ -48,12 +48,12 @@ import (
 func Run(ctx context.Context, c stats.Collector, detectors []detector.Detector, scanRoot *scalibrfs.ScanRoot, index *packageindex.PackageIndex) (inventory.Finding, []*plugin.Status, error) {
 	outcomes := make([]outcome, 0, len(detectors))
 	for _, d := range detectors {
-		if d == nil {
+		if isNilDetector(d) {
 			continue
 		}
 		if ctx.Err() != nil {
 			for _, o := range outcomes {
-				c.AfterDetectorRun(o.det.Name(), o.duration, o.finalErr())
+				c.AfterDetectorRun(o.name, o.duration, o.finalErr())
 			}
 			return inventory.Finding{}, nil, ctx.Err()
 		}
@@ -79,6 +79,7 @@ func Run(ctx context.Context, c stats.Collector, detectors []detector.Detector, 
 
 type outcome struct {
 	det             detector.Detector
+	name            string
 	duration        time.Duration
 	errs            []error
 	packageVulns    []*inventory.PackageVuln
@@ -100,9 +101,9 @@ func (o outcome) finalErr() error {
 func scan(ctx context.Context, d detector.Detector, scanRoot *scalibrfs.ScanRoot, index *packageindex.PackageIndex) (res inventory.Finding, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Errorf("detector %q panicked: %v\n%s", d.Name(), r, debug.Stack())
+			log.Errorf("detector %q panicked: %v\n%s", safeName(d), r, debug.Stack())
 			res = inventory.Finding{}
-			err = fmt.Errorf("detector %q panicked: %v", d.Name(), r)
+			err = fmt.Errorf("detector %q panicked: %v", safeName(d), r)
 		}
 	}()
 	return d.Scan(ctx, scanRoot, index)
@@ -128,7 +129,7 @@ func buildOutcome(d detector.Detector, duration time.Duration, result inventory.
 			continue
 		}
 		copyV := *v
-		copyV.Plugins = []string{d.Name()}
+		copyV.Plugins = []string{safeName(d)}
 		validPkgVulns = append(validPkgVulns, &copyV)
 	}
 
@@ -185,12 +186,13 @@ func buildOutcome(d detector.Detector, duration time.Duration, result inventory.
 		copyF := *f
 		advCopy := cloneAdvisory(f.Adv)
 		copyF.Adv = &advCopy
-		copyF.Plugins = []string{d.Name()}
+		copyF.Plugins = []string{safeName(d)}
 		validGeneric = append(validGeneric, &copyF)
 	}
 
 	return outcome{
 		det:             d,
+		name:            safeName(d),
 		duration:        duration,
 		errs:            errs,
 		packageVulns:    validPkgVulns,
@@ -265,7 +267,7 @@ func crossConflictError(id inventory.AdvisoryID, outcomes []outcome, emitters []
 			continue
 		}
 		if !reflect.DeepEqual(selfAdv, outcomes[idx].advisories[id]) {
-			peerSet[outcomes[idx].det.Name()] = true
+			peerSet[outcomes[idx].name] = true
 		}
 	}
 	peers := slices.Sorted(maps.Keys(peerSet))
@@ -288,4 +290,25 @@ func sortedAdvisoryIDs(set map[inventory.AdvisoryID]bool) []inventory.AdvisoryID
 			cmp.Compare(a.Reference, b.Reference),
 		)
 	})
+}
+
+// safeName returns d.Name(), recovering if it panics, so a faulty detector
+// cannot bypass per-detector panic isolation.
+func safeName(d detector.Detector) (name string) {
+	defer func() {
+		if recover() != nil {
+			name = "<unknown detector>"
+		}
+	}()
+	return d.Name()
+}
+
+// isNilDetector reports whether d is nil, including a typed-nil pointer
+// wrapped in the interface.
+func isNilDetector(d detector.Detector) bool {
+	if d == nil {
+		return true
+	}
+	v := reflect.ValueOf(d)
+	return v.Kind() == reflect.Pointer && v.IsNil()
 }

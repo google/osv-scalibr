@@ -212,8 +212,8 @@ func StatusFromErr(p Plugin, partial bool, overallErr error, fileErrors []*FileE
 		status.FailureReason = overallErr.Error()
 	}
 	return &Status{
-		Name:    p.Name(),
-		Version: p.Version(),
+		Name:    safePluginString(p.Name),
+		Version: safePluginVersion(p.Version),
 		Status:  status,
 	}
 }
@@ -302,4 +302,24 @@ func (s *ScanStatus) String() string {
 	default:
 		return "UNSPECIFIED"
 	}
+}
+
+// safePluginString calls f, recovering if it panics, so a faulty plugin
+// cannot crash status reporting.
+func safePluginString(f func() string) (s string) {
+	defer func() {
+		if recover() != nil {
+			s = "<unknown>"
+		}
+	}()
+	return f()
+}
+
+func safePluginVersion(f func() int) (v int) {
+	defer func() {
+		if recover() != nil {
+			v = 0
+		}
+	}()
+	return f()
 }
