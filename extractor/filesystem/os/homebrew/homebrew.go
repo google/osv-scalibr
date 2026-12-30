@@ -58,6 +58,8 @@ type BrewPackage struct {
 // Extractor extracts software details from a OSX Homebrew package path.
 type Extractor struct{}
 
+var _ filesystem.PathOnlyExtractor = Extractor{}
+
 // New returns a new instance of the extractor.
 func New(_ *cpb.PluginConfig) (filesystem.Extractor, error) { return &Extractor{}, nil }
 
@@ -81,7 +83,15 @@ func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
 	// /usr/local/Cellar/... ; /opt/homebrew/Caskroom/... ; /usr/local/Caskroom/...;
 	// /Users/emat/homebrew/Caskroom/... etc.
 	// Ensure correct Homebrew path and file-name relationships are met for both Cellar and Caskroom.
-	return isCellar(filePath) || isCaskroom(filePath)
+	return isCellar(filePath) || isCaskroom(api.Path())
+}
+
+// PathOnlyRequired reports whether path is a Caskroom .app bundle directory or
+// symlink. Homebrew leaves that bundle in the version directory as a real
+// directory or as a symlink to the installed app. The bundle is identified
+// from its path, so the walker does not need to open or follow it.
+func (e Extractor) PathOnlyRequired(api filesystem.FileAPI) bool {
+	return isCaskApp(api.Path())
 }
 
 // isCellar verifies Path to filename relationship.
@@ -90,22 +100,41 @@ func isCellar(filePath string) bool {
 	return strings.HasSuffix(filePath, cellarFileName) && strings.Contains(filePath, cellarPath)
 }
 
-// isCaskroom verifiesPath to filename relationships.
+// isCaskroom reports whether filePath is a Homebrew cask marker.
+// The path must contain a "caskroom" component, then a token, version, and
+// marker (.wrapper.sh, source.properties, or an .app artifact). Markers nested
+// inside an .app bundle are not casks of their own.
 func isCaskroom(filePath string) bool {
-	// ../Caskroom/${appName}/${version}/${appName}.wrapper.sh
-	// or ../Caskroom/${appName}/${version}/${folder/source.properties|source.properties}
-	// or ../Caskroom/${appName}/${version}/${appName}.app
-	if !(strings.HasSuffix(filePath, caskFileName1) || strings.HasSuffix(filePath, caskFileName2) || strings.HasSuffix(filePath, caskFileName3)) {
+	_, rel, ok := caskSplit(filePath)
+	if !ok || insideAppBundle(rel) {
 		return false
 	}
+	base := strings.ToLower(rel[len(rel)-1])
+	switch {
+	case strings.HasSuffix(base, caskFileName1):
+		return true
+	case strings.HasSuffix(base, caskFileName2):
+		return true
+	default:
+		return path.Ext(base) == caskFileName3
+	}
+}
 
-	return strings.Contains(filePath, caskPath)
+// isCaskApp reports whether filePath is a Caskroom .app artifact rather than
+// another cask marker. The .app component may live in a subdirectory of the
+// version directory (app "subdir/Foo.app") but not inside another .app bundle.
+func isCaskApp(filePath string) bool {
+	_, rel, ok := caskSplit(filePath)
+	if !ok || insideAppBundle(rel) {
+		return false
+	}
+	return path.Ext(strings.ToLower(rel[len(rel)-1])) == caskFileName3
 }
 
 // Extract parses the recognised Homebrew file path and returns information about the installed package.
 func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (inventory.Inventory, error) {
 	p := SplitPath(input.Path)
-	if p == nil {
+	if p == nil || !keepCaskMarker(input.FS, input.Path) {
 		return inventory.Inventory{}, nil
 	}
 	pkg := &extractor.Package{
@@ -121,6 +150,123 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 	}
 
 	return inventory.Inventory{Packages: []*extractor.Package{pkg}}, nil
+}
+
+// keepCaskMarker reports whether this cask path should produce a package.
+// Cellar receipts and non-cask paths are unchanged. A version directory that
+// contains an .app artifact is represented by exactly one of those artifacts,
+// so sibling apps, nested bundles, and other marker files are not emitted again.
+func keepCaskMarker(fsys fs.FS, origPath string) bool {
+	if fsys == nil {
+		return true
+	}
+	_, rel, ok := caskSplit(origPath)
+	if !ok {
+		return true
+	}
+	// A file inside an app bundle is not a second cask, even if Extract is
+	// called on it directly.
+	if insideAppBundle(rel) {
+		return false
+	}
+	if !isCaskroom(origPath) {
+		return true
+	}
+	return emitCaskMarker(fsys, origPath)
+}
+
+// emitCaskMarker chooses the single .app that represents a cask version when
+// one is present. ReadDir lists symlink entries and does not follow them.
+func emitCaskMarker(fsys fs.FS, origPath string) bool {
+	versionDir, rel, ok := caskSplit(origPath)
+	if !ok {
+		return true
+	}
+	if insideAppBundle(rel) {
+		return false
+	}
+	direct, found, err := canonicalDirectApp(fsys, versionDir)
+	if err != nil {
+		return true
+	}
+	if found {
+		return len(rel) == 1 && rel[0] == direct
+	}
+	base := rel[len(rel)-1]
+	if path.Ext(strings.ToLower(base)) != caskFileName3 {
+		return true
+	}
+	best, okBest, err := canonicalDirectApp(fsys, parentDir(versionDir, rel))
+	if err != nil || !okBest {
+		return true
+	}
+	return base == best
+}
+
+// canonicalDirectApp returns the deterministic .app entry directly inside dir.
+// Names are ordered case-insensitively, with a byte-order tie break.
+func canonicalDirectApp(fsys fs.FS, dir string) (string, bool, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return "", false, err
+	}
+	best := ""
+	found := false
+	for _, ent := range entries {
+		name := ent.Name()
+		if path.Ext(strings.ToLower(name)) != caskFileName3 {
+			continue
+		}
+		if !found || appNameLess(name, best) {
+			best = name
+			found = true
+		}
+	}
+	return best, found, nil
+}
+
+func appNameLess(a, b string) bool {
+	la := strings.ToLower(a)
+	lb := strings.ToLower(b)
+	if la != lb {
+		return la < lb
+	}
+	return a < b
+}
+
+// caskSplit splits a Homebrew cask path into the version directory
+// (caskroom/<token>/<version>) and the artifact path relative to it.
+func caskSplit(origPath string) (string, []string, bool) {
+	parts := strings.Split(origPath, "/")
+	for i, part := range parts {
+		if strings.ToLower(part) != caskPath || len(parts) < i+4 {
+			continue
+		}
+		return strings.Join(parts[:i+3], "/"), parts[i+3:], true
+	}
+	return "", nil, false
+}
+
+// insideAppBundle reports whether rel, relative to a cask version directory,
+// names something stored inside an .app bundle.
+func insideAppBundle(rel []string) bool {
+	if len(rel) < 2 {
+		return false
+	}
+	for _, c := range rel[:len(rel)-1] {
+		if path.Ext(strings.ToLower(c)) == caskFileName3 {
+			return true
+		}
+	}
+	return false
+}
+
+func parentDir(versionDir string, rel []string) string {
+	if len(rel) <= 1 {
+		return versionDir
+	}
+	parts := strings.Split(versionDir, "/")
+	return strings.Join(append(parts, rel[:len(rel)-1]...), "/")
 }
 
 // SplitPath takes the package path and splits it into its recognised struct components

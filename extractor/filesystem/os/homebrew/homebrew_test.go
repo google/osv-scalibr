@@ -78,6 +78,41 @@ func TestFileRequired(t *testing.T) {
 			wantIsRequired: true,
 		},
 		{
+			name:           "caskroom.app.renamed",
+			path:           "somefolder/Caskroom/firefox/130.0.1/Example Browser.app",
+			wantIsRequired: true,
+		},
+		{
+			name:           "caskroom.app.nested.artifact",
+			path:           "somefolder/Caskroom/firefox/130.0.1/payload/Nested.app",
+			wantIsRequired: true,
+		},
+		{
+			name:           "caskroom.app.inside.bundle",
+			path:           "somefolder/Caskroom/firefox/130.0.1/firefox.app/Contents/Helper.app",
+			wantIsRequired: false,
+		},
+		{
+			name:           "caskroom.marker.inside.bundle",
+			path:           "somefolder/Caskroom/firefox/130.0.1/firefox.app/Contents/source.properties",
+			wantIsRequired: false,
+		},
+		{
+			name:           "caskroom.app.not.a.path.segment",
+			path:           "somefolder/notcaskroom/firefox/130.0.1/firefox.app",
+			wantIsRequired: false,
+		},
+		{
+			name:           "caskroom.app.wrong.extension",
+			path:           "somefolder/Caskroom/firefox/130.0.1/firefox.application",
+			wantIsRequired: false,
+		},
+		{
+			name:           "caskroom.app.backup.suffix",
+			path:           "somefolder/Caskroom/firefox/130.0.1/firefox.app.bak",
+			wantIsRequired: false,
+		},
+		{
 			name:           "caskroom.missing.folder.failure",
 			path:           "somefolder/Caskroom/somefolder/2.3",
 			wantIsRequired: false,
@@ -152,16 +187,26 @@ func TestExtract(t *testing.T) {
 			},
 		},
 		{
-			name: "caskroom.valid.json",
-			path: "testdata/Caskroom/testapp/1.1.1/testapp.wrapper.sh",
+			name: "caskroom.app.bundle",
+			path: "testdata/Caskroom/testapp/1.1.1/testapp.app",
 			wantPackages: []*extractor.Package{
 				{
 					Name:     "testapp",
 					Version:  "1.1.1",
 					PURLType: purl.TypeBrew,
-					Location: extractor.LocationFromPath("testdata/Caskroom/testapp/1.1.1/testapp.wrapper.sh"),
+					Location: extractor.LocationFromPath("testdata/Caskroom/testapp/1.1.1/testapp.app"),
 				},
 			},
+		},
+		{
+			name:         "caskroom.wrapper.suppressed.by.app",
+			path:         "testdata/Caskroom/testapp/1.1.1/testapp.wrapper.sh",
+			wantPackages: nil,
+		},
+		{
+			name:         "caskroom.inside.bundle",
+			path:         "testdata/Caskroom/testapp/1.1.1/testapp.app/Contents/PkgInfo",
+			wantPackages: nil,
 		},
 		{
 			name:         "caskroom.null.variation",

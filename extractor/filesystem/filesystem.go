@@ -62,6 +62,17 @@ type Extractor interface {
 	Extract(ctx context.Context, input *ScanInput) (inventory.Inventory, error)
 }
 
+// PathOnlyExtractor is an optional extension of Extractor. The walker calls
+// PathOnlyRequired for directories and for symlinks while symlink reading is
+// disabled. A true result inventories that entry from its path alone: the
+// walker does not open it and does not follow a symlink target. Regular-file
+// extraction is unchanged, and this interface does not require ExtractFromDirs.
+type PathOnlyExtractor interface {
+	// PathOnlyRequired reports whether the directory or unfollowed symlink
+	// described by api should be extracted without opening it.
+	PathOnlyRequired(api FileAPI) bool
+}
+
 // FileAPI is the interface for accessing file information and path.
 type FileAPI interface {
 	// Stat returns the file info for the file.
@@ -469,21 +480,15 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 			wc.gitignores = append(wc.gitignores, gitignores)
 		}
 
-		exts := wc.extractors
-		ignoreFileRequired := false
-		// Pass the path to the extractors that extract from directories.
-		if wc.extractorOverride != nil {
-			if overrideExts := wc.extractorOverride(wc.fileAPI); len(overrideExts) > 0 {
-				exts = overrideExts
-				ignoreFileRequired = true
-			}
-		}
-
+		exts, ignoreFileRequired := wc.extractorsForPath()
 		for _, ex := range exts {
 			if ex.Requirements().ExtractFromDirs &&
 				(ignoreFileRequired || ex.FileRequired(wc.fileAPI)) {
 				wc.runExtractor(ex, path, true)
+				continue
 			}
+			// Opt-in extractors can inventory a directory from its path.
+			wc.runPathOnlyExtractor(ex, path, ignoreFileRequired)
 		}
 
 		if wc.shouldSkipDir(path) { // Skip everything inside this dir.
@@ -492,14 +497,23 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 		return nil
 	}
 
-	// Ignore non regular files except symlinks.
+	// Ignore non-regular files. Symlinks are followed only when that is enabled.
+	// Otherwise an extractor may inventory the symlink path without opening it,
+	// which keeps the scan inside the filesystem boundary.
 	if !d.Type().IsRegular() {
-		// Ignore the file because symlink reading is disabled.
-		if !wc.readSymlinks {
+		isSymlink := d.Type()&fs.ModeType == fs.ModeSymlink
+		if isSymlink && !wc.readSymlinks {
+			if wc.useGitignore &&
+				internal.GitignoreMatch(wc.gitignores, strings.Split(path, "/"), false) {
+				return nil
+			}
+			exts, ignoreFileRequired := wc.extractorsForPath()
+			for _, ex := range exts {
+				wc.runPathOnlyExtractor(ex, path, ignoreFileRequired)
+			}
 			return nil
 		}
-		// Ignore non-symlinks.
-		if (d.Type() & fs.ModeType) != fs.ModeSymlink {
+		if !wc.readSymlinks || !isSymlink {
 			return nil
 		}
 	}
@@ -510,15 +524,7 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 		}
 	}
 
-	exts := wc.extractors
-	ignoreFileRequired := false
-	// Pass the path to the extractors that extract from directories.
-	if wc.extractorOverride != nil {
-		if overrideExts := wc.extractorOverride(wc.fileAPI); len(overrideExts) > 0 {
-			exts = overrideExts
-			ignoreFileRequired = true
-		}
-	}
+	exts, ignoreFileRequired := wc.extractorsForPath()
 
 	fSize := int64(-1) // -1 means we haven't checked the file size yet.
 	for _, ex := range exts {
@@ -593,6 +599,30 @@ func (wc *walkContext) shouldSkipDir(path string) bool {
 		return wc.skipDirGlob.Match(path)
 	}
 	return false
+}
+
+// extractorsForPath returns the extractors for the current path and whether
+// their FileRequired / PathOnlyRequired checks should be skipped.
+func (wc *walkContext) extractorsForPath() ([]Extractor, bool) {
+	if wc.extractorOverride == nil {
+		return wc.extractors, false
+	}
+	if overrideExts := wc.extractorOverride(wc.fileAPI); len(overrideExts) > 0 {
+		return overrideExts, true
+	}
+	return wc.extractors, false
+}
+
+// runPathOnlyExtractor inventories one directory or unfollowed symlink when ex
+// implements PathOnlyExtractor. The entry is not opened.
+func (wc *walkContext) runPathOnlyExtractor(ex Extractor, path string, ignoreFileRequired bool) {
+	p, ok := ex.(PathOnlyExtractor)
+	if !ok {
+		return
+	}
+	if ignoreFileRequired || p.PathOnlyRequired(wc.fileAPI) {
+		wc.runExtractor(ex, path, true)
+	}
 }
 
 func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
