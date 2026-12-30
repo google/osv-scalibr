@@ -140,34 +140,38 @@ func ValidateRequirements(p Plugin, capabs *Capabilities) error {
 	if capabs == nil {
 		return nil
 	}
+	req, err := SafeRequirements(p)
+	if err != nil {
+		return err
+	}
 	errs := []string{}
-	if p.Requirements().OS == OSUnix {
+	if req.OS == OSUnix {
 		if capabs.OS != OSLinux && capabs.OS != OSMac {
 			errs = append(errs, "needs to run on Unix system but scan environment is non-Unix")
 		}
-	} else if p.Requirements().OS != OSAny && p.Requirements().OS != capabs.OS {
+	} else if req.OS != OSAny && req.OS != capabs.OS {
 		errs = append(errs, "needs to run on a different OS than that of the scan environment")
 	}
-	if p.Requirements().Network != NetworkAny && p.Requirements().Network != capabs.Network {
+	if req.Network != NetworkAny && req.Network != capabs.Network {
 		if capabs.Network == NetworkOffline {
 			errs = append(errs, "needs network access but scan environment doesn't provide it")
 		} else {
 			errs = append(errs, "should only run offline but the scan environment provides network access")
 		}
 	}
-	if p.Requirements().DirectFS && !capabs.DirectFS {
+	if req.DirectFS && !capabs.DirectFS {
 		errs = append(errs, "needs direct filesystem access but scan environment doesn't provide it")
 	}
-	if p.Requirements().RunningSystem && !capabs.RunningSystem {
+	if req.RunningSystem && !capabs.RunningSystem {
 		errs = append(errs, "scanner isn't scanning the host it's run from directly")
 	}
-	if p.Requirements().AllowUnsafePlugins && !capabs.AllowUnsafePlugins {
+	if req.AllowUnsafePlugins && !capabs.AllowUnsafePlugins {
 		errs = append(errs, "plugin requires --allow-unsafe-plugins to be enabled. Make sure you're scanning a trusted artifact before enabling this setting.")
 	}
 	if len(errs) == 0 {
 		return nil
 	}
-	return fmt.Errorf("plugin %s can't be enabled: %s", p.Name(), strings.Join(errs, ", "))
+	return fmt.Errorf("plugin %s can't be enabled: %s", SafeName(p), strings.Join(errs, ", "))
 }
 
 // FilterByCapabilities returns all plugins from the given list that can run
@@ -179,7 +183,7 @@ func FilterByCapabilities(pls []Plugin, capabs *Capabilities) []Plugin {
 		if err := ValidateRequirements(pl, capabs); err == nil {
 			result = append(result, pl)
 		} else {
-			log.Warnf("Disabling plugin %q: %v", pl.Name(), err)
+			log.Warnf("Disabling plugin %q: %v", SafeName(pl), err)
 		}
 	}
 	return result
@@ -212,8 +216,8 @@ func StatusFromErr(p Plugin, partial bool, overallErr error, fileErrors []*FileE
 		status.FailureReason = overallErr.Error()
 	}
 	return &Status{
-		Name:    p.Name(),
-		Version: p.Version(),
+		Name:    safePluginString(p.Name),
+		Version: safePluginVersion(p.Version),
 		Status:  status,
 	}
 }
@@ -302,4 +306,49 @@ func (s *ScanStatus) String() string {
 	default:
 		return "UNSPECIFIED"
 	}
+}
+
+// safePluginString calls f, recovering if it panics, so a faulty plugin
+// cannot crash status reporting.
+func safePluginString(f func() string) (s string) {
+	defer func() {
+		if recover() != nil {
+			s = "<unknown>"
+		}
+	}()
+	return f()
+}
+
+func safePluginVersion(f func() int) (v int) {
+	defer func() {
+		if recover() != nil {
+			v = 0
+		}
+	}()
+	return f()
+}
+
+// SafeName returns p.Name(), recovering if it panics, so a faulty plugin
+// cannot crash plugin runners or status reporting.
+func SafeName(p Plugin) string {
+	if p == nil {
+		return "<unknown>"
+	}
+	return safePluginString(p.Name)
+}
+
+// SafeRequirements returns p.Requirements(), recovering if it panics and
+// treating a nil return as no requirements.
+func SafeRequirements(p Plugin) (req *Capabilities, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			req = nil
+			err = fmt.Errorf("plugin %q panicked in Requirements(): %v", SafeName(p), r)
+		}
+	}()
+	req = p.Requirements()
+	if req == nil {
+		req = &Capabilities{}
+	}
+	return req, nil
 }

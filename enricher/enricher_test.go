@@ -248,3 +248,40 @@ func TestRunEnricherOrdering(t *testing.T) {
 		t.Errorf("Run(%+v) returned an unexpected diff of mutated inventory (-want +got): %v", cfg, diff)
 	}
 }
+
+type panicEnricher struct {
+	name                   string
+	panicEnrich, panicName bool
+}
+
+func (e *panicEnricher) Name() string {
+	if e.panicName {
+		panic("name boom")
+	}
+	return e.name
+}
+func (e *panicEnricher) Version() int                       { return 1 }
+func (e *panicEnricher) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (e *panicEnricher) RequiredPlugins() []string          { return nil }
+func (e *panicEnricher) Enrich(context.Context, *enricher.ScanInput, *inventory.Inventory) error {
+	if e.panicEnrich {
+		panic("enrich boom")
+	}
+	return nil
+}
+
+func TestRunEnricherPanicIsolated(t *testing.T) {
+	s, err := enricher.Run(context.Background(), &enricher.Config{Enrichers: []enricher.Enricher{
+		&panicEnricher{name: "bad", panicEnrich: true}, &panicEnricher{name: "good"}}}, &inventory.Inventory{})
+	if err != nil || len(s) != 2 || s[0].Status.Status != plugin.ScanStatusFailed || s[1].Status.Status != plugin.ScanStatusSucceeded {
+		t.Fatalf("err=%v statuses=%+v", err, s)
+	}
+}
+func TestRunEnricherNamePanic(t *testing.T) {
+	s, err := enricher.Run(context.Background(), &enricher.Config{Enrichers: []enricher.Enricher{
+		&panicEnricher{panicName: true}, &panicEnricher{name: "good"}}}, &inventory.Inventory{})
+	t.Logf("err=%v n=%d", err, len(s))
+	if err != nil || len(s) != 2 {
+		t.Fatalf("err=%v n=%d", err, len(s))
+	}
+}

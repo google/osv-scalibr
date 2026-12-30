@@ -26,6 +26,8 @@ import (
 	"github.com/google/osv-scalibr/extractor"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
+	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/packageindex"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/stats"
@@ -41,10 +43,16 @@ type customDetector struct {
 	scanFinding inventory.Finding
 	scanErr     error
 	panicMsg    string
+	panicName   bool
 	onScan      func()
 }
 
-func (c *customDetector) Name() string                       { return c.name }
+func (c *customDetector) Name() string {
+	if c.panicName {
+		panic("name boom")
+	}
+	return c.name
+}
 func (c *customDetector) Version() int                       { return c.version }
 func (c *customDetector) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
 func (c *customDetector) RequiredExtractors() []string       { return nil }
@@ -563,4 +571,129 @@ func pkgVulnWithDetectorName(v *inventory.PackageVuln, det string) *inventory.Pa
 	c := *v
 	c.Plugins = []string{det}
 	return &c
+}
+
+func TestRunNamePanicIsolated(t *testing.T) {
+	for _, tc := range []struct {
+		desc     string
+		det      *customDetector
+		wantFail bool
+	}{
+		{desc: "name_panics_scan_ok", det: &customDetector{panicName: true, version: 1}},
+		{desc: "name_panics_scan_panics", det: &customDetector{panicName: true, version: 1, panicMsg: "scan boom"}, wantFail: true},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			px, _ := packageindex.New(nil)
+			_, statuses, err := detectorrunner.Run(t.Context(), &recordingStats{},
+				[]detector.Detector{tc.det}, fakefs.RealFSScanRoot(t, t.TempDir()), px)
+			if err != nil {
+				t.Fatalf("Run() err = %v, want nil", err)
+			}
+			if len(statuses) != 1 || statuses[0].Name != "<unknown>" {
+				t.Fatalf("statuses = %+v, want one <unknown>", statuses)
+			}
+			if tc.wantFail && statuses[0].Status.Status != plugin.ScanStatusFailed {
+				t.Errorf("status = %v, want FAILED", statuses[0].Status)
+			}
+		})
+	}
+}
+
+func TestRunTypedNilDetectorSkipped(t *testing.T) {
+	var det *customDetector
+	px, _ := packageindex.New(nil)
+	_, statuses, err := detectorrunner.Run(t.Context(), &recordingStats{},
+		[]detector.Detector{det}, fakefs.RealFSScanRoot(t, t.TempDir()), px)
+	if err != nil || len(statuses) != 0 {
+		t.Fatalf("Run() = statuses %v, err %v; want none, nil", statuses, err)
+	}
+}
+
+type testMetadata struct{ Values []string }
+
+func (*testMetadata) IsProtoable() {}
+
+func TestRunDeepCopiesFindings(t *testing.T) {
+	vuln := &osvpb.Vulnerability{Id: "CVE-1", Aliases: []string{"orig"}}
+	meta := &testMetadata{Values: []string{"orig"}}
+	pkg := &extractor.Package{
+		Name: "orig", ParentIDs: map[string]bool{"p": true},
+		SourceCode: &extractor.SourceCodeIdentifier{Repo: "orig"},
+		Location: extractor.PackageLocation{
+			Descriptor: &location.Location{File: &location.File{Path: "orig"}},
+			Related:    []location.Location{{File: &location.File{Path: "orig"}}},
+		},
+		Plugins: []string{"orig"}, Licenses: []string{"orig"}, Metadata: meta,
+		ExploitabilitySignals: []*vex.PackageExploitabilitySignal{{Plugin: "orig", VulnIdentifiers: []string{"orig"}}},
+		LayerMetadata:         &extractor.LayerMetadata{Command: "orig", Attributes: []*extractor.LayerAttribute{{Value: "orig"}}},
+	}
+	sig := &vex.FindingExploitabilitySignal{Plugin: "orig"}
+	target := &inventory.GenericFindingTargetDetails{Extra: "orig"}
+	det := &customDetector{name: "det", version: 1, scanFinding: inventory.Finding{
+		PackageVulns: []*inventory.PackageVuln{{Vulnerability: vuln, Package: pkg,
+			ExploitabilitySignals: []*vex.FindingExploitabilitySignal{sig}}},
+		GenericFindings: []*inventory.GenericFinding{{
+			Adv:    &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{Publisher: "P", Reference: "R"}},
+			Target: target, ExploitabilitySignals: []*vex.FindingExploitabilitySignal{sig}}},
+	}}
+	px, _ := packageindex.New(nil)
+	findings, _, err := detectorrunner.Run(t.Context(), &recordingStats{},
+		[]detector.Detector{det}, fakefs.RealFSScanRoot(t, t.TempDir()), px)
+	if err != nil {
+		t.Fatalf("Run() err = %v", err)
+	}
+	// Detector retains and mutates every pointer after Run returns.
+	vuln.Id, vuln.Aliases[0] = "MUT", "MUT"
+	pkg.Name, pkg.ParentIDs["p"], pkg.SourceCode.Repo = "MUT", false, "MUT"
+	pkg.Location.Descriptor.File.Path, pkg.Location.Related[0].File.Path = "MUT", "MUT"
+	pkg.Plugins[0], pkg.Licenses[0], meta.Values[0] = "MUT", "MUT", "MUT"
+	pkg.ExploitabilitySignals[0].Plugin, pkg.ExploitabilitySignals[0].VulnIdentifiers[0] = "MUT", "MUT"
+	pkg.LayerMetadata.Command, pkg.LayerMetadata.Attributes[0].Value = "MUT", "MUT"
+	sig.Plugin, target.Extra = "MUT", "MUT"
+
+	got := findings.PackageVulns[0]
+	checks := map[string]bool{
+		"vuln id": got.Vulnerability.Id == "CVE-1", "alias": got.Vulnerability.Aliases[0] == "orig",
+		"pkg name": got.Package.Name == "orig", "parent": got.Package.ParentIDs["p"],
+		"source":         got.Package.SourceCode.Repo == "orig",
+		"loc":            got.Package.Location.Descriptor.File.Path == "orig",
+		"related":        got.Package.Location.Related[0].File.Path == "orig",
+		"licenses":       got.Package.Licenses[0] == "orig",
+		"metadata":       got.Package.Metadata.(*testMetadata).Values[0] == "orig",
+		"pkg signal":     got.Package.ExploitabilitySignals[0].Plugin == "orig",
+		"pkg signal ids": got.Package.ExploitabilitySignals[0].VulnIdentifiers[0] == "orig",
+		"layer":          got.Package.LayerMetadata.Command == "orig",
+		"layer attr":     got.Package.LayerMetadata.Attributes[0].Value == "orig",
+		"finding signal": got.ExploitabilitySignals[0].Plugin == "orig",
+		"target":         findings.GenericFindings[0].Target.Extra == "orig",
+	}
+	for name, ok := range checks {
+		if !ok {
+			t.Errorf("%s mutated via retained detector pointer", name)
+		}
+	}
+}
+
+func TestRunEmptyAdvisoryIDTreatedAsMissing(t *testing.T) {
+	mk := func(name, title string) *customDetector {
+		return &customDetector{name: name, version: 1, scanFinding: inventory.Finding{
+			GenericFindings: []*inventory.GenericFinding{
+				{Adv: &inventory.GenericFindingAdvisory{ID: &inventory.AdvisoryID{}, Title: title}}}}}
+	}
+	px, _ := packageindex.New(nil)
+	findings, statuses, err := detectorrunner.Run(t.Context(), &recordingStats{},
+		[]detector.Detector{mk("a", "title-a"), mk("b", "title-b")},
+		fakefs.RealFSScanRoot(t, t.TempDir()), px)
+	if err != nil {
+		t.Fatalf("Run() err = %v", err)
+	}
+	if len(findings.GenericFindings) != 0 {
+		t.Errorf("findings = %v, want none", findings.GenericFindings)
+	}
+	for _, st := range statuses {
+		if st.Status.Status != plugin.ScanStatusFailed ||
+			st.Status.FailureReason != "finding has no advisory ID set" {
+			t.Errorf("status = %v, want FAILED missing-ID (not cross-conflict)", st.Status)
+		}
+	}
 }

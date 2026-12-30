@@ -17,11 +17,14 @@ package annotator
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"strings"
 
 	"github.com/google/osv-scalibr/extractor"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 )
 
@@ -51,7 +54,7 @@ type ScanInput struct {
 // Run runs the specified annotators on the scan results and returns their statuses.
 func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([]*plugin.Status, error) {
 	var statuses []*plugin.Status
-	if len(config.Annotators) == 0 {
+	if config == nil || len(config.Annotators) == 0 {
 		return statuses, nil
 	}
 
@@ -64,14 +67,7 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	filteredInventory := filterOutEmbeddedPackages(inventory)
 
 	for _, a := range config.Annotators {
-		var err error
-
-		capabilities := a.Requirements()
-		if capabilities == nil || !capabilities.RunningSystem {
-			err = a.Annotate(ctx, input, inventory)
-		} else {
-			err = a.Annotate(ctx, input, filteredInventory)
-		}
+		err := annotate(ctx, a, input, inventory, filteredInventory)
 
 		statuses = append(statuses, plugin.StatusFromErr(a, false, err, nil))
 	}
@@ -106,4 +102,23 @@ func isPackageFromEmbeddedFS(pkg *extractor.Package) bool {
 
 	// Embedded FS typically has at least one ":" separator.
 	return len(parts) >= 2
+}
+
+// annotate runs one annotator, isolating panics (including in Requirements)
+// to a returned error, matching detectorrunner's per-plugin isolation.
+func annotate(ctx context.Context, a Annotator, input *ScanInput, inv, filtered *inventory.Inventory) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("annotator %q panicked: %v\n%s", plugin.SafeName(a), r, debug.Stack())
+			err = fmt.Errorf("annotator %q panicked: %v", plugin.SafeName(a), r)
+		}
+	}()
+	capabilities, err := plugin.SafeRequirements(a)
+	if err != nil {
+		return err
+	}
+	if !capabilities.RunningSystem {
+		return a.Annotate(ctx, input, inv)
+	}
+	return a.Annotate(ctx, input, filtered)
 }

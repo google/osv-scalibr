@@ -1747,3 +1747,82 @@ func TestRun_LazyFileAPIStatSymlinkUsesFSStat(t *testing.T) {
 		})
 	}
 }
+
+type panicFSEx struct {
+	name          string
+	panicExtract  bool
+	panicRequired bool
+	nilReq        bool
+}
+
+func (e *panicFSEx) Name() string { return e.name }
+func (e *panicFSEx) Version() int { return 1 }
+func (e *panicFSEx) Requirements() *plugin.Capabilities {
+	if e.nilReq {
+		return nil
+	}
+	return &plugin.Capabilities{}
+}
+func (e *panicFSEx) FileRequired(api filesystem.FileAPI) bool {
+	if e.panicRequired {
+		panic("filerequired boom")
+	}
+	return filepath.Base(api.Path()) == "file1.txt"
+}
+func (e *panicFSEx) Extract(context.Context, *filesystem.ScanInput) (inventory.Inventory, error) {
+	if e.panicExtract {
+		panic("extract boom")
+	}
+	return inventory.Inventory{Packages: []*extractor.Package{{Name: "goodpkg"}}}, nil
+}
+
+func runPanicFS(t *testing.T, exs ...filesystem.Extractor) ([]*plugin.Status, inventory.Inventory) {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "file1.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	inv, s, err := filesystem.Run(context.Background(), &filesystem.Config{
+		Extractors: exs,
+		ScanRoots:  []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(root), Path: root}},
+		Stats:      stats.NoopCollector{},
+	})
+	if err != nil {
+		t.Fatalf("Run err: %v", err)
+	}
+	return s, inv
+}
+
+func TestRunExtractorPanicExtract(t *testing.T) {
+	s, inv := runPanicFS(t, &panicFSEx{name: "bad", panicExtract: true}, &panicFSEx{name: "good"})
+	t.Logf("statuses=%v/%v pkgs=%d", s[0].Status, s[1].Status, len(inv.Packages))
+	if s[0].Status.Status != plugin.ScanStatusFailed || s[1].Status.Status != plugin.ScanStatusSucceeded || len(inv.Packages) != 1 {
+		t.Fatalf("not isolated: %+v pkgs=%d", s, len(inv.Packages))
+	}
+}
+func TestRunExtractorPanicFileRequired(t *testing.T) {
+	s, inv := runPanicFS(t, &panicFSEx{name: "bad", panicRequired: true}, &panicFSEx{name: "good"})
+	t.Logf("statuses=%v/%v pkgs=%d", s[0].Status, s[1].Status, len(inv.Packages))
+	if s[0].Status.Status != plugin.ScanStatusFailed || len(inv.Packages) != 1 {
+		t.Fatalf("not isolated: %+v pkgs=%d", s, len(inv.Packages))
+	}
+}
+func TestRunExtractorNilRequirements(t *testing.T) {
+	s, _ := runPanicFS(t, &panicFSEx{name: "bad", nilReq: true}, &panicFSEx{name: "good"})
+	t.Logf("statuses=%v/%v", s[0].Status, s[1].Status)
+}
+
+func TestRunNilStats(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "file1.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Config.Stats documented optional / nil allowed.
+	_, s, err := filesystem.Run(context.Background(), &filesystem.Config{
+		Extractors: []filesystem.Extractor{&panicFSEx{name: "good"}},
+		ScanRoots:  []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(root), Path: root}},
+	})
+	if err != nil || len(s) != 1 || s[0].Status.Status != plugin.ScanStatusSucceeded {
+		t.Fatalf("err=%v s=%+v", err, s)
+	}
+}

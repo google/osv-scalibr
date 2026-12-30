@@ -126,10 +126,17 @@ type ScanConfig struct {
 // plugins (such as Detectors or Enrichers) but have not been explicitly enabled.
 // When ExplicitPlugins is true, missing required plugins return an error and
 // missing optional extractors are skipped.
-func (cfg *ScanConfig) EnableRequiredPlugins() error {
+func (cfg *ScanConfig) EnableRequiredPlugins() (err error) {
+	// A faulty custom plugin panicking in Name/RequiredExtractors/
+	// RequiredPlugins must not crash scan setup.
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("plugin panicked during required-plugin resolution: %v", r)
+		}
+	}()
 	enabledPlugins := map[string]struct{}{}
 	for _, e := range cfg.Plugins {
-		enabledPlugins[e.Name()] = struct{}{}
+		enabledPlugins[plugin.SafeName(e)] = struct{}{}
 	}
 
 	requiredPlugins := map[string]struct{}{}
@@ -554,7 +561,7 @@ func newScanResult(o *newScanResultOptions) *ScanResult {
 		status.Status = plugin.ScanStatusSucceeded
 		// If any plugin failed, set the overall scan status to partially succeeded.
 		for _, pluginStatus := range o.PluginStatus {
-			if pluginStatus.Status.Status == plugin.ScanStatusFailed {
+			if pluginStatus.Status.Status != plugin.ScanStatusSucceeded {
 				status.Status = plugin.ScanStatusPartiallySucceeded
 				status.FailureReason = "not all plugins succeeded, see the plugin statuses"
 				break
