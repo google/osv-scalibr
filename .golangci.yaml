@@ -5,46 +5,82 @@
 version: "2"
 
 linters:
-  default: all
-  disable:
-    - cyclop           #
-    - depguard         #
-    - dupl             # Some interfaces end up having several lines of similar code as others
-    - err113           #
-    - exhaustruct      #
-    - exhaustruct_v5   #
-    - forcetypeassert  #
-    - funcorder        #
-    - funlen           #
-    - gochecknoglobals #
-    - gochecknoinits   # We are now using inits for metadata
-    - gocognit         #
-    - goconst          #
-    - gocyclo          #
-    - godot            #
-    - godox            #
-    - gomodguard       #
-    - gosec            # TODO(#274): work on enabling this
-    - ireturn          #
-    - lll              #
-    - maintidx         #
-    - mnd              # Not every number is magic
-    - modernize        #
-    - nestif           #
-    - nilnil           # We consider this a valid pattern to use sometimes
-    - nlreturn         # Not feasible until it's supported by the internal linter
-    - noinlineerr      #
-    - nonamedreturns   #
-    - paralleltest     # Parallel tests mixes up log lines of multiple tests in the internal test runner
-    - prealloc         # We don't want to preallocate all the time
-    - protogetter      # TODO(#274): work on enabling this
-    - tagliatelle      #
-    - testpackage      #
-    - tparallel        # Parallel tests mixes up log lines of multiple tests in the internal test runner
-    - varnamelen       #
-    - wrapcheck        #
-    - wsl              #
-    - wsl_v5           #
+  default: standard
+  # Explicit opt-in list (replacing `default: all`) so golangci-lint upgrades do
+  # not silently enable new stylistic/whitespace linters such as
+  # `embeddedstructfieldcheck` (not enforced by gofmt or the internal linter).
+  enable:
+    - arangolint
+    - asasalint
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - clickhouselint
+    - containedctx
+    - contextcheck
+    - copyloopvar
+    - decorder
+    - dogsled
+    - dupword
+    - durationcheck
+    - errchkjson
+    - errname
+    - errorlint
+    - exhaustive
+    - exptostd
+    - fatcontext
+    - forbidigo
+    - ginkgolinter
+    - gocheckcompilerdirectives
+    - gochecksumtype
+    - gocritic
+    - godoclint
+    - goheader
+    - gomoddirectives
+    - gomodguard_v2
+    - goprintffuncname
+    - gosmopolitan
+    - grouper
+    - iface
+    - importas
+    - inamedparam
+    - interfacebloat
+    - intrange
+    - iotamixing
+    - loggercheck
+    - makezero
+    - mirror
+    - misspell
+    - musttag
+    - nakedret
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - nosprintfhostport
+    - perfsprint
+    - predeclared
+    - promlinter
+    - reassign
+    - recvcheck
+    - revive
+    - rowserrcheck
+    - sloglint
+    - spancheck
+    - sqlclosecheck
+    - tagalign
+    - testableexamples
+    - testifylint
+    - thelper
+    - unconvert
+    - unparam
+    - unqueryvet
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+    - zerologlint
   settings:
     forbidigo:
       forbid:
