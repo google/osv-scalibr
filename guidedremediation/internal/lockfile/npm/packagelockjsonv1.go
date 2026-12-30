@@ -166,8 +166,9 @@ func writeDependenciesRecursive(lockf []byte, patchMap map[string]map[string]str
 				lockf, _ = sjson.SetBytes(lockf, pkgPath+".version", newVersion)
 				lockf, _ = sjson.SetBytes(lockf, pkgPath+".resolved", npmData.Get("dist.tarball").String())
 				lockf, _ = sjson.SetBytes(lockf, pkgPath+".integrity", npmData.Get("dist.integrity").String())
-				// formatting & padding to output for the correct level at this depth
-				pretty := fmt.Sprintf("|@pretty:{\"prefix\": %q}", strings.Repeat(" ", 4*depth+2))
+				// formatting & padding to output for the correct level at this depth.
+				// width 0 keeps every object and array multi-line, matching npm.
+				pretty := fmt.Sprintf("|@pretty:{\"prefix\": %q, \"width\": 0}", strings.Repeat(" ", 4*depth+2))
 				reqs := npmData.Get("dependencies" + pretty)
 				if !reqs.Exists() {
 					lockf, _ = sjson.DeleteBytes(lockf, pkgPath+".requires")
