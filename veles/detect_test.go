@@ -15,11 +15,14 @@
 package veles_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -318,6 +321,165 @@ func TestDetectionEngine_respectsContext(t *testing.T) {
 	}
 }
 
+// TestDetectionEngine_firstReadBoundaries checks inputs around the size of the
+// first small read and of the full readLen+retainLen buffer, with readers that
+// return short reads or return io.EOF together with the last bytes.
+func TestDetectionEngine_firstReadBoundaries(t *testing.T) {
+	fakeSecrets := velestest.FakeSecretsT(t)
+	pad := func(n int) string { return strings.Repeat("a", n) }
+	cases := []struct {
+		name      string
+		readLen   uint32
+		retainLen uint32
+		subs      []testDetectionEngineSubCase
+	}{
+		{
+			// The whole buffer (12 bytes) is smaller than the first read.
+			name:      "small_buffer",
+			readLen:   5,
+			retainLen: 7,
+			subs: []testDetectionEngineSubCase{
+				{name: "one_byte_short", input: "FOO" + pad(5) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "exact", input: "FOO" + pad(6) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "one_byte_over", input: "FOO" + pad(7) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "straddles_buffer_end", input: pad(8) + "FRIENDS" + pad(2), want: fakeSecrets("FRIENDS")},
+				{name: "ends_at_buffer_end", input: pad(5) + "FRIENDS" + pad(4), want: fakeSecrets("FRIENDS")},
+				{name: "longer_than_first_read", input: "FOO" + pad(64*veles.KiB-6) + "FRIENDS" + pad(64*veles.KiB) + "FOO", want: fakeSecrets("FOO", "FRIENDS", "FOO")},
+			},
+		},
+		{
+			// Just over the first read (64 KiB), so it is read in one step, as
+			// before.
+			name:      "buffer_just_over_first_read",
+			readLen:   64*veles.KiB - 6,
+			retainLen: 7,
+			subs: []testDetectionEngineSubCase{
+				{name: "exact_first_read", input: "FOO" + pad(64*veles.KiB-6) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "exact_buffer", input: "FOO" + pad(64*veles.KiB-5) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "straddles_first_read", input: pad(64*veles.KiB-3) + "FRIENDS" + pad(10), want: fakeSecrets("FRIENDS")},
+			},
+		},
+		{
+			// The first read (64 KiB, MinReadLen) is half of the whole buffer.
+			name:      "large_buffer",
+			readLen:   64 * veles.KiB,
+			retainLen: 64 * veles.KiB,
+			subs: []testDetectionEngineSubCase{
+				{name: "one_byte_short_of_first_read", input: "FOO" + pad(64*veles.KiB-7) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "exact_first_read", input: "FOO" + pad(64*veles.KiB-6) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "one_byte_over_first_read", input: "FOO" + pad(64*veles.KiB-5) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "straddles_first_read", input: pad(64*veles.KiB-3) + "FRIENDS" + pad(10), want: fakeSecrets("FRIENDS")},
+				{name: "ends_at_first_read", input: pad(64*veles.KiB-7) + "FRIENDS" + pad(10), want: fakeSecrets("FRIENDS")},
+				{name: "one_byte_short_of_buffer", input: "FOO" + pad(128*veles.KiB-7) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "exact_buffer", input: "FOO" + pad(128*veles.KiB-6) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "one_byte_over_buffer", input: "FOO" + pad(128*veles.KiB-5) + "FOO", want: fakeSecrets("FOO", "FOO")},
+				{name: "straddles_buffer_end", input: pad(128*veles.KiB-3) + "FRIENDS" + pad(10), want: fakeSecrets("FRIENDS")},
+			},
+		},
+	}
+	readers := map[string]func(string) io.Reader{
+		"plain":    func(s string) io.Reader { return strings.NewReader(s) },
+		"one_byte": func(s string) io.Reader { return iotest.OneByteReader(strings.NewReader(s)) },
+		"data_EOF": func(s string) io.Reader { return iotest.DataErrReader(strings.NewReader(s)) },
+	}
+	for _, tc := range cases {
+		engine, err := veles.NewDetectionEngine(
+			velestest.FakeDetectors("FOO", "FRIENDS"),
+			veles.WithReadLen(tc.readLen),
+			veles.WithRetainLen(tc.retainLen),
+		)
+		if err != nil {
+			t.Fatalf("NewDetectionEngine() error: %v, want nil", err)
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			for _, sc := range tc.subs {
+				t.Run(sc.name, func(t *testing.T) {
+					for rname, newReader := range readers {
+						t.Run(rname, func(t *testing.T) {
+							got, err := engine.Detect(t.Context(), newReader(sc.input))
+							if err != nil {
+								t.Fatalf("Detect() error: %v, want nil", err)
+							}
+							if diff := cmp.Diff(sc.want, got, cmpopts.EquateEmpty(), cmpopts.SortSlices(velestest.LessFakeSecretT(t))); diff != "" {
+								t.Errorf("Detect() diff (-want +got):\n%s", diff)
+							}
+						})
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestDetectionEngine_readError checks that a read error is returned, whether
+// it happens during the first small read, the rest of the first buffer or a
+// later read.
+func TestDetectionEngine_readError(t *testing.T) {
+	cases := []struct {
+		name      string
+		readLen   uint32
+		retainLen uint32
+		sizes     []int
+	}{
+		{name: "small_buffer", readLen: 5, retainLen: 3, sizes: []int{0, 4, 8, 9, 20}},
+		{
+			name:      "large_buffer",
+			readLen:   64 * veles.KiB,
+			retainLen: 64 * veles.KiB,
+			sizes:     []int{0, 64*veles.KiB - 1, 64 * veles.KiB, 64*veles.KiB + 1, 128 * veles.KiB, 128*veles.KiB + 1, 300 * veles.KiB},
+		},
+	}
+	errRead := errors.New("read error")
+	for _, tc := range cases {
+		engine, err := veles.NewDetectionEngine(
+			velestest.FakeDetectors("FOO"),
+			veles.WithReadLen(tc.readLen),
+			veles.WithRetainLen(tc.retainLen),
+		)
+		if err != nil {
+			t.Fatalf("NewDetectionEngine() error: %v, want nil", err)
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			for _, n := range tc.sizes {
+				r := io.MultiReader(strings.NewReader(strings.Repeat("a", n)), iotest.ErrReader(errRead))
+				if _, err := engine.Detect(t.Context(), r); !errors.Is(err, errRead) {
+					t.Errorf("Detect() after %d bytes: error %v, want %v", n, err, errRead)
+				}
+			}
+		})
+	}
+}
+
+// TestDetectionEngine_noScanPastInput checks that only the bytes read are
+// scanned, not the unused rest of the buffer, which holds zeros.
+func TestDetectionEngine_noScanPastInput(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		readLen   uint32
+		retainLen uint32
+	}{
+		{name: "small_buffer", readLen: 5, retainLen: 7},
+		{name: "large_buffer", readLen: 64 * veles.KiB, retainLen: 64 * veles.KiB},
+	} {
+		engine, err := veles.NewDetectionEngine(
+			velestest.FakeDetectors("\x00"),
+			veles.WithReadLen(tc.readLen),
+			veles.WithRetainLen(tc.retainLen),
+		)
+		if err != nil {
+			t.Fatalf("NewDetectionEngine() error: %v, want nil", err)
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			for _, size := range []int{0, 1, 11, 64*veles.KiB - 1, 64 * veles.KiB, 64*veles.KiB + 1, 128*veles.KiB - 1} {
+				got, err := engine.Detect(t.Context(), strings.NewReader(strings.Repeat("a", size)))
+				if err != nil || len(got) != 0 {
+					t.Errorf("Detect() of %d bytes = %d secrets, error %v; want 0, nil", size, len(got), err)
+				}
+			}
+		})
+	}
+}
+
 func TestNewDetectionEngine_errors(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -408,4 +570,34 @@ func (r *fakeReader) Read(b []byte) (int, error) {
 		r.written++
 	}
 	return n, nil
+}
+
+// BenchmarkDetectionEngine_inputSizes measures scanning inputs of various
+// sizes with the smallest buffer (64 KiB + 1 KiB) and with a buffer as large
+// as the default secret detectors need (readLen = retainLen = 4 MiB because
+// of detectors with MaxSecretLen ~3.9 MB).
+func BenchmarkDetectionEngine_inputSizes(b *testing.B) {
+	for _, ec := range []struct {
+		name string
+		opts []veles.DetectionEngineOption
+	}{
+		{name: "min_buffer"},
+		{name: "4MiB_buffers", opts: []veles.DetectionEngineOption{veles.WithReadLen(4 * veles.MiB), veles.WithRetainLen(4 * veles.MiB)}},
+	} {
+		engine, err := veles.NewDetectionEngine(velestest.FakeDetectors("BEGIN", "END"), ec.opts...)
+		if err != nil {
+			b.Fatalf("NewDetectionEngine() error: %v, want nil", err)
+		}
+		for _, size := range []int{1 * veles.KiB, 60 * veles.KiB, 64 * veles.KiB, 1 * veles.MiB, 4 * veles.MiB, 8 * veles.MiB, 16 * veles.MiB} {
+			input := bytes.Repeat([]byte("a"), size)
+			b.Run(fmt.Sprintf("%s/%dKiB", ec.name, size/veles.KiB), func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					if _, err := engine.Detect(b.Context(), bytes.NewReader(input)); err != nil {
+						b.Fatalf("Detect() error: %v, want nil", err)
+					}
+				}
+			})
+		}
+	}
 }
