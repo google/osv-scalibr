@@ -12,16 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package extensions_test
+package extensions
 
 import (
+	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/osv-scalibr/extractor"
-	"github.com/google/osv-scalibr/extractor/filesystem/misc/browser/extensions"
+	"github.com/google/osv-scalibr/extractor/filesystem"
 	"github.com/google/osv-scalibr/extractor/filesystem/simplefileapi"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/testing/extracttest"
@@ -78,6 +80,41 @@ func TestExtractor_FileRequired(t *testing.T) {
 		{GOOS: "darwin", inputPath: `~/Library/Application Support/Microsoft Edge Canary/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/version/manifest.json`, want: true},
 		{GOOS: "darwin", inputPath: `~/Library/Application Support/Microsoft Edge/Default/Extensions/invalid-id/version/manifest.json`, want: false},
 		{GOOS: "darwin", inputPath: `~/Library/Application Support/Microsoft Edge/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bad/path/manifest.json`, want: false},
+		// Edge already accepts any profile directory, including non-Default.
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Microsoft Edge/Profile 1/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/version/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `/Users/username/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Profile 1/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/invalid-id/1.0/manifest.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bad/path/manifest.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/messages.json`, want: false},
+
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `~/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/version/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `/Users/username/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Thorium/Profile 1/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Thorium/Default/Extensions/invalid-id/1.0/manifest.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bad/path/manifest.json`, want: false},
+
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Google/Chrome/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Chromium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Microsoft Edge/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: true},
+		// Chrome and Chromium stay on the Default profile only.
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Google/Chrome/Profile 1/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/Chromium/Profile 1/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+
+		{GOOS: "darwin", inputPath: `fixture/unrelated.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/manifest.json`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Bookmarks`, want: false},
+		{GOOS: "darwin", inputPath: `fixture/Library/Application Support/NotABrowser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+
+		// Brave and Thorium discovery is macOS-only.
+		{GOOS: "linux", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+		{GOOS: "linux", inputPath: `fixture/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+		{GOOS: "windows", inputPath: `fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
+		{GOOS: "windows", inputPath: `fixture/Library/Application Support/Thorium/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1.0/manifest.json`, want: false},
 
 		{GOOS: "linux", inputPath: `~/.config/google-chrome/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/version/manifest.json`, want: true},
 		{GOOS: "linux", inputPath: `~/.config/google-chrome-beta/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/version/manifest.json`, want: true},
@@ -105,17 +142,23 @@ func TestExtractor_FileRequired(t *testing.T) {
 		{GOOS: "linux", inputPath: `~/.config/microsoft-edge/Default/Extensions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bad/path/manifest.json`, want: false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.inputPath, func(t *testing.T) {
-			if tt.GOOS != "" && tt.GOOS != runtime.GOOS {
-				t.Skipf("Skipping test for unsupported OS %q", runtime.GOOS)
+		t.Run(tt.GOOS+" "+tt.inputPath, func(t *testing.T) {
+			goos := tt.GOOS
+			if goos == "" {
+				goos = runtime.GOOS
 			}
-			e, err := extensions.New(&cpb.PluginConfig{})
-			if err != nil {
-				t.Fatalf("extensions.New failed: %v", err)
+			got := fileRequired(tt.inputPath, goos)
+			if goos == runtime.GOOS {
+				e, err := New(&cpb.PluginConfig{})
+				if err != nil {
+					t.Fatalf("New failed: %v", err)
+				}
+				if public := e.FileRequired(simplefileapi.New(tt.inputPath, nil)); public != got {
+					t.Errorf("FileRequired(%s) = %v, fileRequired = %v", tt.inputPath, public, got)
+				}
 			}
-			got := e.FileRequired(simplefileapi.New(tt.inputPath, nil))
 			if got != tt.want {
-				t.Errorf("FileRequired(%s) got = %v, want %v", tt.inputPath, got, tt.want)
+				t.Errorf("FileRequired(%s) on %s got = %v, want %v", tt.inputPath, goos, got, tt.want)
 			}
 		})
 	}
@@ -154,7 +197,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "caaadbdomjkkjkaonfhkkikfgjllcleb",
 					Version:  "1.2.85",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						Description:     "A decentralized wallet for blockchain transactions.",
 						HostPermissions: []string{"file://*/*", "http://*/*", "https://*/*"},
 						ManifestVersion: 3,
@@ -175,7 +218,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "cnlefmmeadmemmdciolhbnfeacpdfbkd",
 					Version:  "14.1138.0",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						Description:          "Grammarly for Edge helps you write with confidence. Get AI support for grammar, clarity, and tone, from first draft to final edit.",
 						ManifestVersion:      3,
 						MinimumChromeVersion: "88",
@@ -197,7 +240,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "newtab@mozilla.org",
 					Version:  "149.2.20260220.204414",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						Description:          "",
 						ManifestVersion:      2,
 						MinimumChromeVersion: "",
@@ -231,7 +274,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "ghbmnnjooekpmoecnnnilnnbdlolhkhi",
 					Version:  "1.89.1",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						AuthorEmail:          "docs-hosted-app-own@google.com",
 						Description:          "Edit, create, and view your documents, spreadsheets, and presentations — all without internet access.",
 						HostPermissions:      []string{"https://docs.google.com/*", "https://drive.google.com/*"},
@@ -254,7 +297,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "dhoenijjpgpeimemopealfcbiecgceod",
 					Version:  "5.25.4",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						Description:     "ChatGPT, DeepSeek, Gemini, Claude, Grok all in one AI sidebar, for AI search, read, and write.",
 						HostPermissions: []string{"https://*.openai.com/", "<all_urls>"},
 						ManifestVersion: 3,
@@ -275,7 +318,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Name:     "foxyproxy@eric.h.jung",
 					Version:  "9.2",
 					PURLType: purl.TypeGeneric,
-					Metadata: &extensions.Metadata{
+					Metadata: &Metadata{
 						Description:          "Easy to use advanced Proxy Management tool for everyone",
 						HostPermissions:      []string{"<all_urls>"},
 						ManifestVersion:      3,
@@ -291,9 +334,9 @@ func TestExtractor_Extract(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.Name, func(t *testing.T) {
-			extr, err := extensions.New(&cpb.PluginConfig{})
+			extr, err := New(&cpb.PluginConfig{})
 			if err != nil {
-				t.Fatalf("extensions.New failed: %v", err)
+				t.Fatalf("New failed: %v", err)
 			}
 
 			scanInput := extracttest.GenerateScanInputMock(t, tt.InputConfig)
@@ -308,6 +351,61 @@ func TestExtractor_Extract(t *testing.T) {
 
 			if diff := cmp.Diff(tt.WantPackages, got.Packages, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
 				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.InputConfig.Path, diff)
+			}
+		})
+	}
+}
+
+func TestExtractor_ExtractMacOSBrowserFixtures(t *testing.T) {
+	// Synthetic manifest shared by the Brave, Thorium, Chrome, Chromium and Edge
+	// scan paths. Those paths contain spaces, so the bytes live in testdata and
+	// the scan path is supplied separately.
+	manifest, err := os.ReadFile("testdata/fixture-manifest.json")
+	if err != nil {
+		t.Fatalf("read fixture manifest: %v", err)
+	}
+
+	const fixtureID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	paths := []string{
+		"fixture/Library/Application Support/BraveSoftware/Brave-Browser/Default/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Thorium/Default/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/BraveSoftware/Brave-Browser/Profile 1/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Thorium/Profile 1/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Google/Chrome/Default/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Chromium/Default/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Microsoft Edge/Default/Extensions/" + fixtureID + "/1.0/manifest.json",
+		"fixture/Library/Application Support/Microsoft Edge/Profile 1/Extensions/" + fixtureID + "/1.0/manifest.json",
+	}
+
+	extr, err := New(&cpb.PluginConfig{})
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+
+	want := []*extractor.Package{{
+		Name:     fixtureID,
+		Version:  "1.0",
+		PURLType: purl.TypeGeneric,
+		Metadata: &Metadata{
+			Name:            "Fixture",
+			ManifestVersion: 3,
+		},
+	}}
+
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			if !fileRequired(path, "darwin") {
+				t.Fatalf("FileRequired(%s) = false, want true", path)
+			}
+			got, err := extr.Extract(t.Context(), &filesystem.ScanInput{
+				Path:   path,
+				Reader: strings.NewReader(string(manifest)),
+			})
+			if err != nil {
+				t.Fatalf("Extract(%s) unexpected error: %v", path, err)
+			}
+			if diff := cmp.Diff(want, got.Packages, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+				t.Errorf("Extract(%s) diff (-want +got):\n%s", path, diff)
 			}
 		})
 	}

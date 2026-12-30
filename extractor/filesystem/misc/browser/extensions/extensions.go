@@ -13,6 +13,7 @@
 // limitations under the License.
 
 // Package extensions extracts Chrome, Chromium, Firefox and Edge extensions.
+// On macOS it also extracts Brave and Thorium extensions.
 package extensions
 
 import (
@@ -49,7 +50,11 @@ var (
 	macosChromeExtensionsPattern   = regexp.MustCompile(`(?m)\/Google\/Chrome(?: Beta| SxS| for Testing| Canary|)\/Default\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
 	macosChromiumExtensionsPattern = regexp.MustCompile(`(?m)\/Chromium\/Default\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
 	macosFirefoxExtensionsPattern  = regexp.MustCompile(`(?m)\/Library\/Application Support\/Firefox\/Profiles\/[^\/]+\/extensions\/[^\/]+\.xpi$`)
-	macosEdgeExtensionsPattern     = regexp.MustCompile(`(?m)\/Library\/Application Support\/Microsoft Edge(?: Beta| Dev| Canary|)\/[^\/]+\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
+	// Edge, Brave and Thorium keep any profile directory (Default, Profile 1, ...).
+	// Chrome and Chromium on macOS stay limited to the Default profile.
+	macosEdgeExtensionsPattern    = regexp.MustCompile(`(?m)\/Library\/Application Support\/Microsoft Edge(?: Beta| Dev| Canary|)\/[^\/]+\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
+	macosBraveExtensionsPattern   = regexp.MustCompile(`(?m)\/Library\/Application Support\/BraveSoftware\/Brave-Browser\/[^\/]+\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
+	macosThoriumExtensionsPattern = regexp.MustCompile(`(?m)\/Library\/Application Support\/Thorium\/[^\/]+\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
 
 	linuxChromeExtensionsPattern   = regexp.MustCompile(`(?m)\/google-chrome(?:-beta|-unstable|-for-testing|)\/Default\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
 	linuxChromiumExtensionsPattern = regexp.MustCompile(`(?m)\/chromium\/Default\/Extensions\/[a-p]{32}\/[^\/]+\/manifest\.json$`)
@@ -134,21 +139,32 @@ func (e Extractor) Requirements() *plugin.Capabilities {
 
 // FileRequired returns true if the file is one of the supported browser extension files
 func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
-	path := api.Path()
-	path = filepath.ToSlash(path)
+	return fileRequired(api.Path(), runtime.GOOS)
+}
+
+// fileRequired reports whether path is a supported extension manifest for goos.
+// goos is separate from runtime.GOOS so every platform's path rules can be tested.
+func fileRequired(path, goos string) bool {
+	// filepath.ToSlash follows the host OS, so a Windows path checked on
+	// another OS would keep its backslashes and miss every pattern.
+	if goos == "windows" {
+		path = strings.ReplaceAll(path, `\`, `/`)
+	} else {
+		path = filepath.ToSlash(path)
+	}
 
 	// pre-check to improve performances
 	if !(strings.HasSuffix(path, "manifest.json") || strings.HasSuffix(path, ".xpi")) {
 		return false
 	}
 
-	switch runtime.GOOS {
+	switch goos {
 	case "windows":
 		return windowsChromeExtensionsPattern.MatchString(path) || windowsChromiumExtensionsPattern.MatchString(path) || windowsFirefoxExtensionsPattern.MatchString(path) || windowsEdgeExtensionsPattern.MatchString(path)
 	case "linux":
 		return linuxChromeExtensionsPattern.MatchString(path) || linuxChromiumExtensionsPattern.MatchString(path) || linuxFirefoxExtensionsPattern.MatchString(path) || linuxEdgeExtensionsPattern.MatchString(path)
 	case "darwin":
-		return macosChromeExtensionsPattern.MatchString(path) || macosChromiumExtensionsPattern.MatchString(path) || macosFirefoxExtensionsPattern.MatchString(path) || macosEdgeExtensionsPattern.MatchString(path)
+		return macosChromeExtensionsPattern.MatchString(path) || macosChromiumExtensionsPattern.MatchString(path) || macosFirefoxExtensionsPattern.MatchString(path) || macosEdgeExtensionsPattern.MatchString(path) || macosBraveExtensionsPattern.MatchString(path) || macosThoriumExtensionsPattern.MatchString(path)
 	default:
 		return false
 	}
@@ -222,7 +238,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 //
 // expected path is:
 //
-//	/extensionID/version/manifest.json for Chrome, Chromium and Edge
+//	/extensionID/version/manifest.json for Chrome, Chromium, Edge, Brave and Thorium
 //
 // For Firefox, it is the name of .xpi file, sometimes it is a email-style ID, and sometimes it is UUID-style ID
 func extractExtensionsIDFromPath(input *filesystem.ScanInput) (string, error) {
