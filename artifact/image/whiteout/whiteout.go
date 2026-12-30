@@ -29,8 +29,15 @@ import (
 const (
 	// WhiteoutPrefix is the prefix found on whiteout files.
 	WhiteoutPrefix = ".wh."
-	// WhiteoutDirPrefix is the prefix found on whiteout directories. This means the directory cannot
-	// hold any more files in the current layer, as well as future layers.
+	// OpaqueWhiteout is the basename of an OCI opaque whiteout file.
+	// A file with this name hides every child of its directory that comes
+	// from a lower layer. The marker itself is not visible in the merged
+	// filesystem.
+	// https://github.com/opencontainers/image-spec/blob/v1.1.1/layer.md
+	OpaqueWhiteout = ".wh..wh..opq"
+	// WhiteoutDirPrefix is the historical prefix checked against directory
+	// names. OCI opaque whiteouts are regular files named OpaqueWhiteout, not
+	// directories. Prefer IsOpaqueWhiteout.
 	WhiteoutDirPrefix = ".wh..wh..opq."
 )
 
@@ -64,9 +71,18 @@ func Files(scalibrfs scalibrfs.FS) (map[string]struct{}, error) {
 }
 
 // IsWhiteout returns true if a path is a whiteout path.
+// Opaque whiteout markers also return true. Callers that turn a whiteout into
+// the deleted path via ToPath must handle IsOpaqueWhiteout first: stripping one
+// WhiteoutPrefix from an opaque marker does not name the hidden directory.
 func IsWhiteout(p string) bool {
 	_, file := path.Split(p)
 	return strings.HasPrefix(file, WhiteoutPrefix)
+}
+
+// IsOpaqueWhiteout reports whether p refers to an OCI opaque whiteout marker.
+// p is a slash-separated path. Only the base name is compared to OpaqueWhiteout.
+func IsOpaqueWhiteout(p string) bool {
+	return path.Base(p) == OpaqueWhiteout
 }
 
 // ToWhiteout returns the whiteout version of a path.
