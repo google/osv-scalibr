@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strings"
-	"unicode"
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
@@ -43,6 +43,12 @@ const (
 	// noLimitMaxFileSizeBytes is a sentinel value that indicates no limit.
 	noLimitMaxFileSizeBytes = int64(0)
 )
+
+// pfRe splits a PF value into the package name and the version. The version
+// syntax is defined in section 3.2 of the Package Manager Specification:
+// https://projects.gentoo.org/pms/8/pms.html
+var pfRe = regexp.MustCompile(
+	`^(.+)-(\d+(?:\.\d+)*[a-z]?(?:_(?:alpha|beta|pre|rc|p)\d*)*(?:-r\d+)?)$`)
 
 // Extractor extracts packages from Portage files.
 type Extractor struct {
@@ -176,23 +182,10 @@ func (e Extractor) extractFromInput(input *filesystem.ScanInput) ([]*extractor.P
 	return []*extractor.Package{p}, nil
 }
 
-func splitPackageAndVersion(path string) (string, string) {
-	parts := strings.Split(path, "-") // Split the path by '-'
-	var nameParts []string
-	var versionParts []string
-
-	for i, part := range parts {
-		// Check if the part starts with a digit to identify version components
-		if len(part) > 0 && unicode.IsDigit(rune(part[0])) {
-			versionParts = parts[i:]
-			nameParts = parts[:i]
-			break
-		}
+func splitPackageAndVersion(pf string) (string, string) {
+	match := pfRe.FindStringSubmatch(pf)
+	if match == nil {
+		return "", ""
 	}
-
-	// Reassemble the name and version parts
-	packageName := strings.Join(nameParts, "-")
-	packageVersion := strings.Join(versionParts, "-")
-
-	return packageName, packageVersion
+	return match[1], match[2]
 }
