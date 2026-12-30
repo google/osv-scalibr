@@ -162,9 +162,7 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 			if pkg.Name == "" {
 				pkg.Name = packageURL.Name
 			}
-			if pkg.Version == "" {
-				pkg.Version = packageURL.Version
-			}
+			pkg.Version = versionFromComponent(pkg.Version, packageURL.Version)
 			if packageURL.Type == purl.TypeGem {
 				pkg.Version = stripGemPlatform(pkg.Version)
 			}
@@ -184,6 +182,28 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 	}
 
 	return pkg
+}
+
+// unknownVersionPlaceholder is Syft's CycloneDX stub for a missing
+// version. It is not an installed release.
+const unknownVersionPlaceholder = "UNKNOWN"
+
+// versionFromComponent chooses the installed version from a CycloneDX
+// component. A concrete component version wins. Otherwise a concrete
+// purl version is used. The placeholder "UNKNOWN" is kept when neither
+// field has a real version, so matching does not treat it as a release.
+func versionFromComponent(componentVersion, purlVersion string) string {
+	if componentVersion != "" && componentVersion != unknownVersionPlaceholder {
+		return componentVersion
+	}
+	if purlVersion != "" && purlVersion != unknownVersionPlaceholder {
+		return purlVersion
+	}
+	if componentVersion == unknownVersionPlaceholder ||
+		purlVersion == unknownVersionPlaceholder {
+		return unknownVersionPlaceholder
+	}
+	return ""
 }
 
 func stripGemPlatform(version string) string {
