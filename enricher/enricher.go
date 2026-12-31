@@ -21,11 +21,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 )
 
@@ -81,16 +83,19 @@ type ScanInput struct {
 // Run runs the specified enrichers and returns their statuses.
 func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([]*plugin.Status, error) {
 	var statuses []*plugin.Status
-	if len(config.Enrichers) == 0 {
+	if config == nil || len(config.Enrichers) == 0 {
 		return statuses, nil
 	}
 
 	orderEnrichers(config.Enrichers)
 
 	for _, e := range config.Enrichers {
-		capabilities := e.Requirements()
-		if capabilities != nil && capabilities.DirectFS && config.ScanRoot == nil {
-			return nil, fmt.Errorf("%w: for enricher %v", ErrNoDirectFS, e.Name())
+		capabilities, err := plugin.SafeRequirements(e)
+		if err != nil {
+			continue // Surfaced as FAILED status in the run loop below.
+		}
+		if capabilities.DirectFS && config.ScanRoot == nil {
+			return nil, fmt.Errorf("%w: for enricher %v", ErrNoDirectFS, plugin.SafeName(e))
 		}
 	}
 
@@ -109,7 +114,7 @@ func Run(ctx context.Context, config *Config, inventory *inventory.Inventory) ([
 	}
 
 	for _, e := range config.Enrichers {
-		err := e.Enrich(ctx, input, inventory)
+		err := enrich(ctx, e, input, inventory)
 		// TODO - b/410630503: Support partial success.
 		statuses = append(statuses, plugin.StatusFromErr(e, false, err, nil))
 	}
@@ -132,9 +137,24 @@ func orderEnrichers(enrichers []Enricher) {
 
 	slices.SortFunc(enrichers, func(a Enricher, b Enricher) int {
 		return cmp.Or(
-			cmp.Compare(getPlace(a.Name()), getPlace(b.Name())),
+			cmp.Compare(getPlace(plugin.SafeName(a)), getPlace(plugin.SafeName(b))),
 			// Use the name as a tie-breaker to keep ordering deterministic.
-			strings.Compare(a.Name(), b.Name()),
+			strings.Compare(plugin.SafeName(a), plugin.SafeName(b)),
 		)
 	})
+}
+
+// enrich runs one enricher, isolating panics (including in Requirements)
+// to a returned error, matching detectorrunner's per-plugin isolation.
+func enrich(ctx context.Context, e Enricher, input *ScanInput, inv *inventory.Inventory) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("enricher %q panicked: %v\n%s", plugin.SafeName(e), r, debug.Stack())
+			err = fmt.Errorf("enricher %q panicked: %v", plugin.SafeName(e), r)
+		}
+	}()
+	if _, err := plugin.SafeRequirements(e); err != nil {
+		return err
+	}
+	return e.Enrich(ctx, input, inv)
 }

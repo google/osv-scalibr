@@ -17,11 +17,15 @@ package standalone
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
+	"runtime/debug"
 
 	"github.com/google/osv-scalibr/extractor"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/plugin"
 )
 
@@ -48,6 +52,9 @@ type ScanInput struct {
 // Run the extractors that are specified in the config.
 func Run(ctx context.Context, config *Config) (inventory.Inventory, []*plugin.Status, error) {
 	var statuses []*plugin.Status
+	if config == nil || config.ScanRoot == nil {
+		return inventory.Inventory{}, nil, errors.New("standalone extractor config and scan root must not be nil")
+	}
 
 	if !config.ScanRoot.IsVirtual() {
 		p, err := filepath.Abs(config.ScanRoot.Path)
@@ -67,13 +74,13 @@ func Run(ctx context.Context, config *Config) (inventory.Inventory, []*plugin.St
 			return inventory.Inventory{}, nil, ctx.Err()
 		}
 
-		exInv, err := extractor.Extract(ctx, scanInput)
+		exInv, err := extract(ctx, extractor, scanInput)
 		if err != nil {
 			statuses = append(statuses, plugin.StatusFromErr(extractor, false, err, nil))
 			continue
 		}
 		for _, p := range exInv.Packages {
-			p.Plugins = append(p.Plugins, extractor.Name())
+			p.Plugins = append(p.Plugins, plugin.SafeName(extractor))
 		}
 
 		inv.Append(exInv)
@@ -85,4 +92,17 @@ func Run(ctx context.Context, config *Config) (inventory.Inventory, []*plugin.St
 	}
 
 	return inv, statuses, nil
+}
+
+// extract runs one standalone extractor, isolating panics to a returned
+// error, matching detectorrunner's per-plugin isolation.
+func extract(ctx context.Context, e Extractor, input *ScanInput) (inv inventory.Inventory, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("standalone extractor %q panicked: %v\n%s", plugin.SafeName(e), r, debug.Stack())
+			inv = inventory.Inventory{}
+			err = fmt.Errorf("standalone extractor %q panicked: %v", plugin.SafeName(e), r)
+		}
+	}()
+	return e.Extract(ctx, input)
 }

@@ -27,13 +27,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/osv-scalibr/binary/proto/metadata"
 	"github.com/google/osv-scalibr/detector"
+	"github.com/google/osv-scalibr/extractor"
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/inventory"
+	"github.com/google/osv-scalibr/inventory/location"
+	"github.com/google/osv-scalibr/inventory/vex"
 	"github.com/google/osv-scalibr/log"
 	"github.com/google/osv-scalibr/packageindex"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/stats"
+	osvpb "github.com/ossf/osv-schema/bindings/go/osvschema"
+	"google.golang.org/protobuf/proto"
 )
 
 // Run runs the specified detectors and returns their findings,
@@ -48,12 +54,12 @@ import (
 func Run(ctx context.Context, c stats.Collector, detectors []detector.Detector, scanRoot *scalibrfs.ScanRoot, index *packageindex.PackageIndex) (inventory.Finding, []*plugin.Status, error) {
 	outcomes := make([]outcome, 0, len(detectors))
 	for _, d := range detectors {
-		if d == nil {
+		if isNilDetector(d) {
 			continue
 		}
 		if ctx.Err() != nil {
 			for _, o := range outcomes {
-				c.AfterDetectorRun(o.det.Name(), o.duration, o.finalErr())
+				c.AfterDetectorRun(o.name, o.duration, o.finalErr())
 			}
 			return inventory.Finding{}, nil, ctx.Err()
 		}
@@ -69,7 +75,7 @@ func Run(ctx context.Context, c stats.Collector, detectors []detector.Detector, 
 	statuses := make([]*plugin.Status, 0, len(outcomes))
 	for _, o := range outcomes {
 		err := o.finalErr()
-		c.AfterDetectorRun(o.det.Name(), o.duration, err)
+		c.AfterDetectorRun(o.name, o.duration, err)
 		findings.PackageVulns = append(findings.PackageVulns, o.packageVulns...)
 		findings.GenericFindings = append(findings.GenericFindings, o.genericFindings...)
 		statuses = append(statuses, plugin.StatusFromErr(o.det, false, err, nil))
@@ -79,6 +85,7 @@ func Run(ctx context.Context, c stats.Collector, detectors []detector.Detector, 
 
 type outcome struct {
 	det             detector.Detector
+	name            string
 	duration        time.Duration
 	errs            []error
 	packageVulns    []*inventory.PackageVuln
@@ -100,9 +107,9 @@ func (o outcome) finalErr() error {
 func scan(ctx context.Context, d detector.Detector, scanRoot *scalibrfs.ScanRoot, index *packageindex.PackageIndex) (res inventory.Finding, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Errorf("detector %q panicked: %v\n%s", d.Name(), r, debug.Stack())
+			log.Errorf("detector %q panicked: %v\n%s", safeName(d), r, debug.Stack())
 			res = inventory.Finding{}
-			err = fmt.Errorf("detector %q panicked: %v", d.Name(), r)
+			err = fmt.Errorf("detector %q panicked: %v", safeName(d), r)
 		}
 	}()
 	return d.Scan(ctx, scanRoot, index)
@@ -127,9 +134,7 @@ func buildOutcome(d detector.Detector, duration time.Duration, result inventory.
 			missingVulnCount++
 			continue
 		}
-		copyV := *v
-		copyV.Plugins = []string{d.Name()}
-		validPkgVulns = append(validPkgVulns, &copyV)
+		validPkgVulns = append(validPkgVulns, clonePackageVuln(v, safeName(d)))
 	}
 
 	advisories := make(map[inventory.AdvisoryID]inventory.GenericFindingAdvisory)
@@ -144,7 +149,7 @@ func buildOutcome(d detector.Detector, duration time.Duration, result inventory.
 			missingAdvCount++
 			continue
 		}
-		if f.Adv.ID == nil {
+		if f.Adv.ID == nil || *f.Adv.ID == (inventory.AdvisoryID{}) {
 			missingIDCount++
 			continue
 		}
@@ -182,15 +187,12 @@ func buildOutcome(d detector.Detector, duration time.Duration, result inventory.
 		if selfConflicts[*f.Adv.ID] {
 			continue
 		}
-		copyF := *f
-		advCopy := cloneAdvisory(f.Adv)
-		copyF.Adv = &advCopy
-		copyF.Plugins = []string{d.Name()}
-		validGeneric = append(validGeneric, &copyF)
+		validGeneric = append(validGeneric, cloneGenericFinding(f, safeName(d)))
 	}
 
 	return outcome{
 		det:             d,
+		name:            safeName(d),
 		duration:        duration,
 		errs:            errs,
 		packageVulns:    validPkgVulns,
@@ -265,7 +267,7 @@ func crossConflictError(id inventory.AdvisoryID, outcomes []outcome, emitters []
 			continue
 		}
 		if !reflect.DeepEqual(selfAdv, outcomes[idx].advisories[id]) {
-			peerSet[outcomes[idx].det.Name()] = true
+			peerSet[outcomes[idx].name] = true
 		}
 	}
 	peers := slices.Sorted(maps.Keys(peerSet))
@@ -288,4 +290,202 @@ func sortedAdvisoryIDs(set map[inventory.AdvisoryID]bool) []inventory.AdvisoryID
 			cmp.Compare(a.Reference, b.Reference),
 		)
 	})
+}
+
+// safeName returns d.Name(), recovering if it panics, so a faulty detector
+// cannot bypass per-detector panic isolation.
+func safeName(d detector.Detector) (name string) {
+	defer func() {
+		if recover() != nil {
+			name = "<unknown>"
+		}
+	}()
+	return d.Name()
+}
+
+// isNilDetector reports whether d is nil, including a typed-nil pointer
+// wrapped in the interface.
+func isNilDetector(d detector.Detector) bool {
+	if d == nil {
+		return true
+	}
+	v := reflect.ValueOf(d)
+	return v.Kind() == reflect.Pointer && v.IsNil()
+}
+
+// clonePackageVuln deep-copies a detector-emitted PackageVuln so a detector
+// retaining pointers cannot mutate (or race with readers of) the returned
+// findings after Scan returns. LayerMetadata.ParentContainer is deliberately
+// shared: it is a cyclic container-level graph owned by the inventory, not
+// by the detector. Package identity is therefore NOT preserved; see PR notes.
+func clonePackageVuln(v *inventory.PackageVuln, pluginName string) *inventory.PackageVuln {
+	c := *v
+	if v.Vulnerability != nil {
+		c.Vulnerability = proto.Clone(v.Vulnerability).(*osvpb.Vulnerability)
+	}
+	c.Package = clonePackage(v.Package)
+	c.Plugins = []string{pluginName}
+	c.ExploitabilitySignals = cloneFindingSignals(v.ExploitabilitySignals)
+	return &c
+}
+
+func cloneGenericFinding(f *inventory.GenericFinding, pluginName string) *inventory.GenericFinding {
+	c := *f
+	adv := cloneAdvisory(f.Adv)
+	c.Adv = &adv
+	if f.Target != nil {
+		target := *f.Target
+		c.Target = &target
+	}
+	c.Plugins = []string{pluginName}
+	c.ExploitabilitySignals = cloneFindingSignals(f.ExploitabilitySignals)
+	return &c
+}
+
+func cloneFindingSignals(in []*vex.FindingExploitabilitySignal) []*vex.FindingExploitabilitySignal {
+	if in == nil {
+		return nil
+	}
+	out := make([]*vex.FindingExploitabilitySignal, len(in))
+	for i, s := range in {
+		if s != nil {
+			c := *s
+			out[i] = &c
+		}
+	}
+	return out
+}
+
+func clonePackage(p *extractor.Package) *extractor.Package {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	c.ParentIDs = maps.Clone(p.ParentIDs)
+	if p.SourceCode != nil {
+		sc := *p.SourceCode
+		c.SourceCode = &sc
+	}
+	c.Location.Descriptor = cloneLocation(p.Location.Descriptor)
+	if p.Location.Related != nil {
+		c.Location.Related = make([]location.Location, len(p.Location.Related))
+		for i := range p.Location.Related {
+			if cl := cloneLocation(&p.Location.Related[i]); cl != nil {
+				c.Location.Related[i] = *cl
+			}
+		}
+	}
+	c.Plugins = slices.Clone(p.Plugins)
+	if p.ExploitabilitySignals != nil {
+		c.ExploitabilitySignals = make([]*vex.PackageExploitabilitySignal, len(p.ExploitabilitySignals))
+		for i, s := range p.ExploitabilitySignals {
+			if s != nil {
+				sc := *s
+				sc.VulnIdentifiers = slices.Clone(s.VulnIdentifiers)
+				c.ExploitabilitySignals[i] = &sc
+			}
+		}
+	}
+	if p.LayerMetadata != nil {
+		lm := *p.LayerMetadata // ParentContainer shared, see clonePackageVuln.
+		if p.LayerMetadata.Attributes != nil {
+			lm.Attributes = make([]*extractor.LayerAttribute, len(p.LayerMetadata.Attributes))
+			for i, a := range p.LayerMetadata.Attributes {
+				if a != nil {
+					ac := *a
+					lm.Attributes[i] = &ac
+				}
+			}
+		}
+		c.LayerMetadata = &lm
+	}
+	c.Licenses = slices.Clone(p.Licenses)
+	c.Metadata = cloneMetadata(p.Metadata)
+	return &c
+}
+
+func cloneLocation(l *location.Location) *location.Location {
+	if l == nil {
+		return nil
+	}
+	c := *l
+	if l.File != nil {
+		f := *l.File
+		c.File = &f
+	}
+	return &c
+}
+
+// cloneMetadata deep-copies exported fields of a Protoable metadata value
+// via reflection. Unexported fields are copied shallowly as part of the
+// struct copy; metadata types are plain data structs by convention.
+func cloneMetadata(m metadata.Protoable) metadata.Protoable {
+	if m == nil {
+		return nil
+	}
+	v := reflect.ValueOf(m)
+	if v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return m
+		}
+		c := reflect.New(v.Type().Elem())
+		c.Elem().Set(v.Elem())
+		deepCopyValue(c.Elem())
+		if out, ok := c.Interface().(metadata.Protoable); ok {
+			return out
+		}
+		return m
+	}
+	c := reflect.New(v.Type())
+	c.Elem().Set(v)
+	deepCopyValue(c.Elem())
+	if out, ok := c.Elem().Interface().(metadata.Protoable); ok {
+		return out
+	}
+	return m
+}
+
+func deepCopyValue(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() && v.CanSet() {
+			c := reflect.New(v.Type().Elem())
+			c.Elem().Set(v.Elem())
+			deepCopyValue(c.Elem())
+			v.Set(c)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Field(i).CanSet() {
+				deepCopyValue(v.Field(i))
+			}
+		}
+	case reflect.Slice:
+		if !v.IsNil() && v.CanSet() {
+			c := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+			reflect.Copy(c, v)
+			for i := range c.Len() {
+				deepCopyValue(c.Index(i))
+			}
+			v.Set(c)
+		}
+	case reflect.Map:
+		if !v.IsNil() && v.CanSet() {
+			c := reflect.MakeMapWithSize(v.Type(), v.Len())
+			for _, k := range v.MapKeys() {
+				val := reflect.New(v.Type().Elem()).Elem()
+				val.Set(v.MapIndex(k))
+				deepCopyValue(val)
+				c.SetMapIndex(k, val)
+			}
+			v.Set(c)
+		}
+	case reflect.Interface:
+		if !v.IsNil() && v.CanSet() {
+			c := reflect.New(v.Elem().Type()).Elem()
+			c.Set(v.Elem())
+			deepCopyValue(c)
+			v.Set(c)
+		}
+	}
 }

@@ -1675,3 +1675,24 @@ func TestScan_FindingsSortSafely(t *testing.T) {
 		t.Errorf("scalibr.New().Scan() GenericFindings[2:] diff (-want +got):\n%s", diff)
 	}
 }
+
+func TestScanPartialOnlyPluginRollsUp(t *testing.T) {
+	tmp := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmp, "file.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Extractor finds a package AND errors on same file -> PARTIALLY_SUCCEEDED plugin.
+	ex := fe.New("ex1", 1, []string{"file.txt"}, map[string]fe.NamesErr{
+		"file.txt": {Names: []string{"software"}, Err: errors.New("extraction failed")}})
+	res := scalibr.New().Scan(context.Background(), &scalibr.ScanConfig{
+		Plugins:   []plugin.Plugin{ex},
+		ScanRoots: []*scalibrfs.ScanRoot{{FS: scalibrfs.DirFS(tmp), Path: tmp}},
+	})
+	t.Logf("overall=%v plugin=%v pkgs=%d", res.Status, res.PluginStatus[0].Status, len(res.Inventory.Packages))
+	if res.PluginStatus[0].Status.Status != plugin.ScanStatusPartiallySucceeded {
+		t.Fatalf("precondition: plugin want PARTIALLY_SUCCEEDED got %v", res.PluginStatus[0].Status)
+	}
+	if res.Status.Status != plugin.ScanStatusPartiallySucceeded {
+		t.Fatalf("overall want PARTIALLY_SUCCEEDED got %v", res.Status)
+	}
+}

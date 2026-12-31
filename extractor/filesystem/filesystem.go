@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -214,7 +215,7 @@ func runOnScanRoot(ctx context.Context, config *Config, scanRoot *scalibrfs.Scan
 		// Note: If users explicitly specify extractors for a given path through ExtractorOverride we leave that unmodified.
 		var filteredExtractors []Extractor
 		for _, ex := range config.Extractors {
-			if !ex.Requirements().RunningSystem {
+			if req, err := plugin.SafeRequirements(ex); err != nil || !req.RunningSystem {
 				filteredExtractors = append(filteredExtractors, ex)
 			}
 		}
@@ -277,9 +278,13 @@ func InitWalkContext(ctx context.Context, config *Config, absScanRoots []*scalib
 	}
 	dirsToSkip = toSlashPaths(dirsToSkip)
 
+	collector := config.Stats
+	if collector == nil {
+		collector = stats.NoopCollector{}
+	}
 	return &walkContext{
 		ctx:               ctx,
-		stats:             config.Stats,
+		stats:             collector,
 		extractors:        config.Extractors,
 		pathsToExtract:    pathsToExtract,
 		ignoreSubDirs:     config.IgnoreSubDirs,
@@ -480,8 +485,8 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 		}
 
 		for _, ex := range exts {
-			if ex.Requirements().ExtractFromDirs &&
-				(ignoreFileRequired || ex.FileRequired(wc.fileAPI)) {
+			if fromDirs, ok := wc.extractFromDirs(ex, path); ok && fromDirs &&
+				(ignoreFileRequired || wc.fileRequired(ex, path)) {
 				wc.runExtractor(ex, path, true)
 			}
 		}
@@ -522,8 +527,8 @@ func (wc *walkContext) handleFile(path string, d fs.DirEntry, fserr error) error
 
 	fSize := int64(-1) // -1 means we haven't checked the file size yet.
 	for _, ex := range exts {
-		if !ex.Requirements().ExtractFromDirs &&
-			(ignoreFileRequired || ex.FileRequired(wc.fileAPI)) {
+		if fromDirs, ok := wc.extractFromDirs(ex, path); ok && !fromDirs &&
+			(ignoreFileRequired || wc.fileRequired(ex, path)) {
 			if wc.maxFileSize > 0 && fSize == -1 {
 				var err error
 				fSize, err = fileSize(wc.fileAPI)
@@ -602,14 +607,23 @@ func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
 	if !isDir {
 		rc, err = wc.fs.Open(path)
 		if err != nil {
-			addErrToMap(wc.errors, ex.Name(), path, fmt.Errorf("Open(%s): %w", path, err))
+			// A confined scan root refusing an escaping or cyclic
+			// symlink is the confinement working as intended, not an
+			// extractor failure, so it must not downgrade the plugin
+			// (and, via rollup, the whole scan) to partial success.
+			if strings.Contains(err.Error(), "path escapes from parent") ||
+				strings.Contains(err.Error(), "too many levels of symbolic links") {
+				log.Debugf("Open(%s) blocked by confinement: %v", path, err)
+				return
+			}
+			addErrToMap(wc.errors, plugin.SafeName(ex), path, fmt.Errorf("Open(%s): %w", path, err))
 			return
 		}
 		defer rc.Close()
 
 		info, err = rc.Stat()
 		if err != nil {
-			addErrToMap(wc.errors, ex.Name(), path, fmt.Errorf("stat(%s): %w", path, err))
+			addErrToMap(wc.errors, plugin.SafeName(ex), path, fmt.Errorf("stat(%s): %w", path, err))
 			return
 		}
 	}
@@ -617,14 +631,14 @@ func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
 	wc.extractCalls++
 
 	start := time.Now()
-	results, err := ex.Extract(wc.ctx, &ScanInput{
+	results, err := extract(wc.ctx, ex, &ScanInput{
 		FS:     wc.fs,
 		Path:   path,
 		Root:   wc.scanRoot,
 		Info:   info,
 		Reader: rc,
 	})
-	wc.stats.AfterExtractorRun(ex.Name(), &stats.AfterExtractorStats{
+	wc.stats.AfterExtractorRun(plugin.SafeName(ex), &stats.AfterExtractorStats{
 		Path:      path,
 		Root:      wc.scanRoot,
 		Runtime:   time.Since(start),
@@ -633,13 +647,13 @@ func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
 	})
 
 	if err != nil {
-		addErrToMap(wc.errors, ex.Name(), path, err)
+		addErrToMap(wc.errors, plugin.SafeName(ex), path, err)
 	}
 
 	if !results.IsEmpty() {
-		wc.foundInv[ex.Name()] = true
+		wc.foundInv[plugin.SafeName(ex)] = true
 		for _, r := range results.Packages {
-			r.Plugins = append(r.Plugins, ex.Name())
+			r.Plugins = append(r.Plugins, plugin.SafeName(ex))
 		}
 		wc.inventory.Append(results)
 	}
@@ -741,8 +755,8 @@ func addErrToMap(errors map[string]map[string]error, extractor string, path stri
 func errToExtractorStatus(extractors []Extractor, foundInv map[string]bool, errs map[string]map[string]error) []*plugin.Status {
 	result := make([]*plugin.Status, 0, len(extractors))
 	for _, ex := range extractors {
-		fileErrs := createFileErrorsForPlugin(errs[ex.Name()])
-		result = append(result, plugin.StatusFromErr(ex, foundInv[ex.Name()], plugin.OverallErrFromFileErrs(fileErrs), fileErrs))
+		fileErrs := createFileErrorsForPlugin(errs[plugin.SafeName(ex)])
+		result = append(result, plugin.StatusFromErr(ex, foundInv[plugin.SafeName(ex)], plugin.OverallErrFromFileErrs(fileErrs), fileErrs))
 	}
 	return result
 }
@@ -902,4 +916,42 @@ func prependEmbeddedFSPath(l *location.Location, embeddedFS *inventory.EmbeddedF
 	if l != nil && l.File != nil {
 		l.File.Path = fmt.Sprintf("%s:%s", embeddedFS.Path, l.File.Path)
 	}
+}
+
+// extractFromDirs reports the extractor's ExtractFromDirs requirement,
+// isolating Requirements panics/nil to a recorded per-file error.
+func (wc *walkContext) extractFromDirs(ex Extractor, path string) (bool, bool) {
+	req, err := plugin.SafeRequirements(ex)
+	if err != nil {
+		addErrToMap(wc.errors, plugin.SafeName(ex), path, err)
+		return false, false
+	}
+	return req.ExtractFromDirs, true
+}
+
+// fileRequired calls ex.FileRequired, isolating panics to a recorded
+// per-file error (extractor status FAILED/PARTIALLY_SUCCEEDED).
+func (wc *walkContext) fileRequired(ex Extractor, path string) (required bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("filesystem extractor %q panicked in FileRequired: %v\n%s", plugin.SafeName(ex), r, debug.Stack())
+			addErrToMap(wc.errors, plugin.SafeName(ex), path,
+				fmt.Errorf("filesystem extractor %q panicked in FileRequired: %v", plugin.SafeName(ex), r))
+			required = false
+		}
+	}()
+	return ex.FileRequired(wc.fileAPI)
+}
+
+// extract runs one filesystem extractor, isolating panics to a returned
+// error, matching detectorrunner's per-plugin isolation.
+func extract(ctx context.Context, ex Extractor, input *ScanInput) (inv inventory.Inventory, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("filesystem extractor %q panicked: %v\n%s", plugin.SafeName(ex), r, debug.Stack())
+			inv = inventory.Inventory{}
+			err = fmt.Errorf("filesystem extractor %q panicked: %v", plugin.SafeName(ex), r)
+		}
+	}()
+	return ex.Extract(ctx, input)
 }

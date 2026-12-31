@@ -221,3 +221,26 @@ func TestRun(t *testing.T) {
 		})
 	}
 }
+
+type panicAnnotator struct {
+	name          string
+	panicAnnotate bool
+}
+
+func (a *panicAnnotator) Name() string                       { return a.name }
+func (a *panicAnnotator) Version() int                       { return 1 }
+func (a *panicAnnotator) Requirements() *plugin.Capabilities { return &plugin.Capabilities{} }
+func (a *panicAnnotator) Annotate(context.Context, *annotator.ScanInput, *inventory.Inventory) error {
+	if a.panicAnnotate {
+		panic("annotate boom")
+	}
+	return nil
+}
+
+func TestRunAnnotatorPanicIsolated(t *testing.T) {
+	s, err := annotator.Run(context.Background(), &annotator.Config{Annotators: []annotator.Annotator{
+		&panicAnnotator{name: "bad", panicAnnotate: true}, &panicAnnotator{name: "good"}}}, &inventory.Inventory{})
+	if err != nil || len(s) != 2 || s[0].Status.Status != plugin.ScanStatusFailed || s[1].Status.Status != plugin.ScanStatusSucceeded {
+		t.Fatalf("err=%v statuses=%+v", err, s)
+	}
+}
