@@ -78,23 +78,9 @@ func (e Extractor) Requirements() *plugin.Capabilities { return &plugin.Capabili
 
 // FileRequired checks if the file is a valid Conda metadata JSON file.
 func (e Extractor) FileRequired(api filesystem.FileAPI) bool {
-	path := api.Path()
+	path := filepath.ToSlash(api.Path())
 
-	// Normalize the path to use forward slashes, making it platform-independent
-	path = filepath.ToSlash(path)
-
-	// Verify the path contains the `envs/` directory
-	if !(strings.HasPrefix(path, "envs/") || strings.Contains(path, "/envs/")) {
-		return false
-	}
-
-	// Verify extension
-	if !strings.HasSuffix(path, ".json") {
-		return false
-	}
-
-	// Ensure the last directory is `conda-meta`.
-	if !strings.HasSuffix(filepath.Dir(path), "conda-meta") {
+	if !strings.HasSuffix(path, ".json") || filepath.Base(filepath.Dir(path)) != "conda-meta" {
 		return false
 	}
 

@@ -56,9 +56,29 @@ func TestFileRequired(t *testing.T) {
 			wantRequired: true,
 		},
 		{
-			name:         "invalid envs dir",
-			path:         "/path/to/fooenvs/conda-meta/numpy-1.21.2-py39h123abcde.json",
-			wantRequired: false,
+			name:             "base_prefix_at_scan_root",
+			path:             "conda-meta/python-3.14.10-h123_0.json",
+			wantRequired:     true,
+			wantResultMetric: stats.FileRequiredResultOK,
+		},
+		{
+			name:         "base_prefix_below_scan_root",
+			path:         "opt/miniconda/conda-meta/libsqlite-3.51.0-h123_0.json",
+			wantRequired: true,
+		},
+		{
+			name:             "base_prefix_exceeds_default_limit",
+			path:             "conda-meta/large-1.0-h123_0.json",
+			fileSizeBytes:    10*units.MiB + 1,
+			wantResultMetric: stats.FileRequiredResultSizeLimitExceeded,
+		},
+		{
+			name: "lookalike_metadata_directory",
+			path: "envs/data_analysis/not-conda-meta/numpy-1.21.2-py39h123abcde.json",
+		},
+		{
+			name: "nested_below_metadata_directory",
+			path: "conda-meta/backup/package.json",
 		},
 		{
 			name:         "invalid path conda json file",
