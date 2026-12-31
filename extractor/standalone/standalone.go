@@ -17,6 +17,7 @@ package standalone
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"runtime/debug"
@@ -52,7 +53,7 @@ type ScanInput struct {
 func Run(ctx context.Context, config *Config) (inventory.Inventory, []*plugin.Status, error) {
 	var statuses []*plugin.Status
 	if config == nil || config.ScanRoot == nil {
-		return inventory.Inventory{}, nil, fmt.Errorf("standalone extractor config and scan root must not be nil")
+		return inventory.Inventory{}, nil, errors.New("standalone extractor config and scan root must not be nil")
 	}
 
 	if !config.ScanRoot.IsVirtual() {

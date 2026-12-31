@@ -607,6 +607,15 @@ func (wc *walkContext) runExtractor(ex Extractor, path string, isDir bool) {
 	if !isDir {
 		rc, err = wc.fs.Open(path)
 		if err != nil {
+			// A confined scan root refusing an escaping or cyclic
+			// symlink is the confinement working as intended, not an
+			// extractor failure, so it must not downgrade the plugin
+			// (and, via rollup, the whole scan) to partial success.
+			if strings.Contains(err.Error(), "path escapes from parent") ||
+				strings.Contains(err.Error(), "too many levels of symbolic links") {
+				log.Debugf("Open(%s) blocked by confinement: %v", path, err)
+				return
+			}
 			addErrToMap(wc.errors, plugin.SafeName(ex), path, fmt.Errorf("Open(%s): %w", path, err))
 			return
 		}
