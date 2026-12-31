@@ -16,6 +16,8 @@ package osrelease_test
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/osv-scalibr/extractor/filesystem/os/osrelease"
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/testing/fakefs"
 )
 
@@ -131,5 +134,79 @@ func TestNotAnOS(t *testing.T) {
 	}
 	if got != nil {
 		t.Fatalf("Got OS data on empty FS: %+v", got)
+	}
+}
+
+// wrappingFS wraps errors with fmt.Errorf, like the container image layer FS does.
+type wrappingFS struct {
+	scalibrfs.FS
+}
+
+func (w wrappingFS) Open(name string) (fs.File, error) {
+	f, err := w.FS.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open %s: %w", name, err)
+	}
+	return f, nil
+}
+
+func (w wrappingFS) Stat(name string) (fs.FileInfo, error) {
+	fi, err := w.FS.Stat(name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to stat %s: %w", name, err)
+	}
+	return fi, nil
+}
+
+func TestGetOSRelease_WrappedNotExistErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		files   map[string]string
+		want    map[string]string
+		wantErr error
+	}{
+		{
+			name:  "falls_back_to_usr_lib_os-release",
+			files: map[string]string{"etc/hostname": "host", "usr/lib/os-release": "ID=debian"},
+			want:  map[string]string{"ID": "debian"},
+		},
+		{
+			name:  "prefers_etc_os-release",
+			files: map[string]string{"etc/os-release": "ID=alpine", "usr/lib/os-release": "ID=debian"},
+			want:  map[string]string{"ID": "alpine"},
+		},
+		{
+			name:    "no_os-release",
+			files:   map[string]string{"etc/hostname": "host"},
+			wantErr: os.ErrNotExist,
+		},
+		{
+			name:    "no_etc_directory",
+			files:   map[string]string{"usr/lib/os-release": "ID=debian"},
+			wantErr: osrelease.ErrNotADistro,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := t.TempDir()
+			for p, content := range tt.files {
+				p = filepath.Join(d, filepath.FromSlash(p))
+				if err := os.MkdirAll(filepath.Dir(p), 0744); err != nil {
+					t.Fatalf("MkdirAll(%s): %v", filepath.Dir(p), err)
+				}
+				if err := os.WriteFile(p, []byte(content), 0666); err != nil {
+					t.Fatalf("WriteFile(%s): %v", p, err)
+				}
+			}
+
+			got, err := osrelease.GetOSRelease(wrappingFS{fakefs.DirFS(t, d)})
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("GetOSRelease() error: got %v, want %v", err, tt.wantErr)
+			}
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Fatalf("GetOSRelease() returned unexpected diff (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

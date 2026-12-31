@@ -33,7 +33,7 @@ var ErrNotADistro = errors.New("does not have expected distro os-release file")
 func GetOSRelease(fs scalibrfs.FS) (map[string]string, error) {
 	paths := []string{"etc/os-release", "usr/lib/os-release"}
 
-	if _, err := fs.Stat("etc"); os.IsNotExist(err) {
+	if _, err := fs.Stat("etc"); errors.Is(err, os.ErrNotExist) {
 		// Probably not a linux filesystem
 		return nil, ErrNotADistro
 	}
@@ -41,7 +41,7 @@ func GetOSRelease(fs scalibrfs.FS) (map[string]string, error) {
 	for _, p := range paths {
 		f, err := fs.Open(p)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
 			return nil, err
