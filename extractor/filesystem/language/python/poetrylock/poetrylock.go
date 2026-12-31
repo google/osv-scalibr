@@ -174,17 +174,18 @@ func findPackageLineNumbers(content []byte, packageNames []string) []int {
 	for scanner.Scan() {
 		lineNum++
 		line := strings.TrimSpace(scanner.Text())
+		header := stripTOMLComment(line)
 
-		if line == "[[package]]" {
+		if isPackageHeader(header) {
 			inPackageBlock = true
 			continue
 		}
 
-		if line == "[metadata]" {
+		if isMetadataHeader(header) {
 			break
 		}
 
-		if inPackageBlock && strings.HasPrefix(line, "[") && !strings.HasPrefix(line, "[[package]]") {
+		if inPackageBlock && strings.HasPrefix(header, "[") {
 			inPackageBlock = false
 			continue
 		}
@@ -207,6 +208,47 @@ func findPackageLineNumbers(content []byte, packageNames []string) []int {
 		}
 	}
 	return lineNums
+}
+
+// stripTOMLComment removes a trailing TOML comment (starting at '#') and
+// surrounding whitespace from a line. This is intended for structural lines
+// such as table headers, not key-value lines whose string values may contain '#'.
+func stripTOMLComment(line string) string {
+	before, _, _ := strings.Cut(line, "#")
+	return strings.TrimSpace(before)
+}
+
+// isPackageHeader reports whether header (with trailing comments stripped) is
+// a TOML [[package]] array-of-tables header.
+func isPackageHeader(header string) bool {
+	inner, ok := strings.CutPrefix(header, "[[")
+	if !ok {
+		return false
+	}
+	inner, ok = strings.CutSuffix(inner, "]]")
+	if !ok {
+		return false
+	}
+	key := strings.TrimSpace(inner)
+	return key == "package" || key == `"package"` || key == `'package'`
+}
+
+// isMetadataHeader reports whether header (with trailing comments stripped) is
+// a TOML [metadata] table header.
+func isMetadataHeader(header string) bool {
+	if strings.HasPrefix(header, "[[") {
+		return false
+	}
+	inner, ok := strings.CutPrefix(header, "[")
+	if !ok {
+		return false
+	}
+	inner, ok = strings.CutSuffix(inner, "]")
+	if !ok {
+		return false
+	}
+	key := strings.TrimSpace(inner)
+	return key == "metadata" || key == `"metadata"` || key == `'metadata'`
 }
 
 var _ filesystem.Extractor = Extractor{}

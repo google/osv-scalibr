@@ -1,0 +1,20 @@
+version = 1
+
+[[package]] # trailing comment
+name = "first-pkg" # inline comment
+version = "1.0.0"
+
+[package.tool.uv] # [[package]]
+name = "first-pkg-tool"
+
+[[package]]#comment without space
+name = "second-pkg"
+version = "2.0.0"
+
+[[ package ]] # inner whitespace with comment
+name = "third-pkg"
+version = "3.0.0"
+
+[["package"]] # quoted table key with comment
+name = "fourth-pkg"
+version = "4.0.0"

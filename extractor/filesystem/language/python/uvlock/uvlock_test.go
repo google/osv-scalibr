@@ -221,6 +221,18 @@ func TestExtractor_Extract(t *testing.T) {
 				pkg(t, "second-pkg", "2.0.0", "testdata/names-outside-package-block.lock", 18),
 			},
 		},
+		{
+			Name: "trailing_comments_on_headers",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/trailing-comments.lock",
+			},
+			WantPackages: []*extractor.Package{
+				pkg(t, "first-pkg", "1.0.0", "testdata/trailing-comments.lock", 4),
+				pkg(t, "second-pkg", "2.0.0", "testdata/trailing-comments.lock", 11),
+				pkg(t, "third-pkg", "3.0.0", "testdata/trailing-comments.lock", 15),
+				pkg(t, "fourth-pkg", "4.0.0", "testdata/trailing-comments.lock", 19),
+			},
+		},
 	}
 
 	for _, tt := range tests {
