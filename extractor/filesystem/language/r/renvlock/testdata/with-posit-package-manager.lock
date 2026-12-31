@@ -1,0 +1,41 @@
+{
+  "R": {
+    "Version": "4.4.1",
+    "Repositories": [
+      {
+        "Name": "P3M",
+        "URL": "https://packagemanager.posit.co/cran/latest"
+      }
+    ]
+  },
+  "Packages": {
+    "cli": {
+      "Package": "cli",
+      "Version": "3.6.3",
+      "Source": "Repository",
+      "Repository": "P3M",
+      "Hash": "b21916dd77a27642b447374a5d30ecf3"
+    },
+    "rlang": {
+      "Package": "rlang",
+      "Version": "1.1.4",
+      "Source": "Repository",
+      "Repository": "RSPM",
+      "Hash": "3eec01f8b1dee337674b2e34ab1f9bc1"
+    },
+    "glue": {
+      "Package": "glue",
+      "Version": "1.7.0",
+      "Source": "Repository",
+      "Repository": "PPM",
+      "Hash": "e0b3a53876554bd45879e596cdb10a52"
+    },
+    "internal": {
+      "Package": "internal",
+      "Version": "0.1.0",
+      "Source": "Repository",
+      "Repository": "WORK",
+      "Hash": "00000000000000000000000000000000"
+    }
+  }
+}

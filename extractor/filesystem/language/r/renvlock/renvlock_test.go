@@ -108,6 +108,32 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "with posit package manager",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/with-posit-package-manager.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "cli",
+					Version:  "3.6.3",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-posit-package-manager.lock"),
+				},
+				{
+					Name:     "rlang",
+					Version:  "1.1.4",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-posit-package-manager.lock"),
+				},
+				{
+					Name:     "glue",
+					Version:  "1.7.0",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-posit-package-manager.lock"),
+				},
+			},
+		},
+		{
 			Name: "without repository",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/without-repository.lock",
