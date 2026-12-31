@@ -27,6 +27,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/commitextractor"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
@@ -41,6 +42,7 @@ const (
 
 type pylockVCS struct {
 	Type   string `toml:"type"`
+	URL    string `toml:"url"`
 	Commit string `toml:"commit-id"`
 }
 
@@ -127,6 +129,11 @@ func (e Extractor) Extract(_ context.Context, input *filesystem.ScanInput) (inve
 		if lockPackage.VCS.Commit != "" {
 			pkgDetails.SourceCode = &extractor.SourceCodeIdentifier{
 				Commit: lockPackage.VCS.Commit,
+			}
+			scheme, _, hasColon := strings.Cut(lockPackage.VCS.URL, ":")
+			isFileURL := hasColon && strings.EqualFold(scheme, "file")
+			if lockPackage.VCS.Type == "git" && !isFileURL {
+				pkgDetails.SourceCode.Repo = commitextractor.NormalizeRepo(lockPackage.VCS.URL)
 			}
 		}
 		packages = append(packages, pkgDetails)

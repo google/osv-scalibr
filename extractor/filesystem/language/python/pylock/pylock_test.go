@@ -142,6 +142,41 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "local_git_url",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/local-git.toml",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "demo-local",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/local-git.toml", 5),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+				},
+				{
+					Name:     "demo-local-uppercase",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/local-git.toml", 10),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+				},
+				{
+					Name:     "demo-local-mixed-case",
+					Version:  "0.1.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/local-git.toml", 15),
+					SourceCode: &extractor.SourceCodeIdentifier{
+						Commit: "f6b6a4cfd5e38735c7cafed69d75a9068299fc25",
+					},
+				},
+			},
+		},
+		{
 			Name: "package_with_commits",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/commits.toml",
@@ -160,6 +195,7 @@ func TestExtractor_Extract(t *testing.T) {
 					Location: extractor.LocationFromPathAndLine("testdata/commits.toml", 15),
 					SourceCode: &extractor.SourceCodeIdentifier{
 						Commit: "735093f03c4d8be70bfaaae44074ac92d7419b6d",
+						Repo:   "https://github.com/Veggente/mleroc",
 					},
 				},
 				{

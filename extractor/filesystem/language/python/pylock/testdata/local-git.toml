@@ -1,0 +1,17 @@
+lock-version = "1.0"
+created-by = "uv"
+
+[[packages]]
+name = "demo-local"
+version = "0.1.0"
+vcs = { type = "git", url = "file:///home/user/src/demo-local", commit-id = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25" }
+
+[[packages]]
+name = "demo-local-uppercase"
+version = "0.1.0"
+vcs = { type = "git", url = "FILE:///home/user/src/demo-local", commit-id = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25" }
+
+[[packages]]
+name = "demo-local-mixed-case"
+version = "0.1.0"
+vcs = { type = "git", url = "File:///home/user/src/demo-local", commit-id = "f6b6a4cfd5e38735c7cafed69d75a9068299fc25" }
