@@ -31,4 +31,5 @@ var artifactIDToGroupID = map[string]string{
 	"libthrift":                     "org.apache.thrift",
 	"lz4-java":                      "org.lz4",
 	"snappy-java":                   "org.xerial.snappy",
+	"gradle-core":                   "org.gradle",
 }
