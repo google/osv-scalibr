@@ -129,8 +129,11 @@ func (d *Detector) collect(b []byte) ([]*Tuple, [][]Match) {
 	all := make([][]Match, len(d.Finders))
 	prev := []Match{}
 	for i, f := range d.Finders {
-		found := f(b)
-		found = filterOverlaps(found, prev)
+		found := filterOverlaps(f(b), prev)
+		// Record which Finder produced each match.
+		for j := range found {
+			found[j].FinderIndex = i
+		}
 		if len(found) == 0 && d.FromPartial == nil {
 			return nil, nil
 		}
@@ -166,7 +169,6 @@ func (d *Detector) generateTuples(all [][]Match, step int, currentMatches []Matc
 
 	var res []*Tuple
 	for _, m := range all[step] {
-		m.FinderIndex = step
 		res = append(res, d.generateTuples(all, step+1, append(currentMatches, m))...)
 	}
 	return res
