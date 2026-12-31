@@ -93,8 +93,16 @@ func (e *Extractor) FileRequired(api filesystem.FileAPI) bool {
 	return true
 }
 
-var packageStoreRegex = regexp.MustCompile(`^([a-zA-Z0-9]{32})-([a-zA-Z0-9.-]+)-([0-9.]+)(?:-(\S+))?$`)
-var packageStoreUnstableRegex = regexp.MustCompile(`^([a-zA-Z0-9]{32})-([a-zA-Z0-9.-]+)-(unstable-[0-9]{4}-[0-9]{2}-[0-9]{2})$`)
+var (
+	storePathRegex = regexp.MustCompile(`^([a-zA-Z0-9]{32})-(.+)$`)
+	// The version starts after the first dash that isn't followed by a letter,
+	// as in Nix's builtins.parseDrvName:
+	// https://nix.dev/manual/nix/latest/language/builtins.html#builtins-parseDrvName
+	drvNameRegex = regexp.MustCompile(`^(.+?)-([^a-zA-Z].*)$`)
+	// Store paths of outputs other than "out" end in the name of the output,
+	// e.g. openssl-3.0.13-bin.
+	outputRegex = regexp.MustCompile(`^(.+)-([a-zA-Z_]+)$`)
+)
 
 // Extract extracts packages from the filenames of the directories in the nix
 // store path.
@@ -111,22 +119,8 @@ func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (i
 
 	pkgs := strings.Split(input.Path, "/")[2]
 
-	var matches []string
-	if strings.Contains(pkgs, "unstable") {
-		matches = packageStoreUnstableRegex.FindStringSubmatch(pkgs)
-	} else {
-		matches = packageStoreRegex.FindStringSubmatch(pkgs)
-	}
-
-	if len(matches) == 0 {
-		return inventory.Inventory{}, nil
-	}
-
-	pkgHash := matches[1]
-	pkgName := matches[2]
-	pkgVersion := matches[3]
-	if pkgHash == "" || pkgName == "" || pkgVersion == "" {
-		log.Warnf("NIX package name/version/hash is empty (name: %v, version: %v, hash: %v)", pkgName, pkgVersion, pkgHash)
+	pkgHash, pkgName, pkgVersion, pkgOutput, ok := parseStorePath(pkgs)
+	if !ok {
 		return inventory.Inventory{}, nil
 	}
 
@@ -138,6 +132,7 @@ func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (i
 			PackageName:       pkgName,
 			PackageVersion:    pkgVersion,
 			PackageHash:       pkgHash,
+			PackageOutput:     pkgOutput,
 			OSID:              m["ID"],
 			OSVersionCodename: m["VERSION_CODENAME"],
 			OSVersionID:       m["VERSION_ID"],
@@ -145,10 +140,28 @@ func (e *Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (i
 		Location: extractor.LocationFromPath(input.Path),
 	}
 
-	if len(matches) > 4 {
-		pkgOutput := matches[4]
-		p.Metadata.(*nixmeta.Metadata).PackageOutput = pkgOutput
-	}
-
 	return inventory.Inventory{Packages: []*extractor.Package{p}}, nil
+}
+
+// parseStorePath splits the name of a store directory into its parts, or
+// returns ok=false if it doesn't contain a version.
+func parseStorePath(dir string) (hash, name, version, output string, ok bool) {
+	m := storePathRegex.FindStringSubmatch(dir)
+	if m == nil {
+		return "", "", "", "", false
+	}
+	hash = m[1]
+	m = drvNameRegex.FindStringSubmatch(m[2])
+	if m == nil {
+		return "", "", "", "", false
+	}
+	name, version = m[1], m[2]
+	if m := outputRegex.FindStringSubmatch(version); m != nil {
+		version, output = m[1], m[2]
+	}
+	// Snapshots are versioned unstable-YYYY-MM-DD.
+	if n, found := strings.CutSuffix(name, "-unstable"); found {
+		name, version = n, "unstable-"+version
+	}
+	return hash, name, version, output, true
 }

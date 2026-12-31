@@ -241,3 +241,54 @@ func createOsRelease(t *testing.T, root string, content string) {
 		t.Fatalf("write to %s: %v\n", filepath.Join(root, "etc/os-release"), err)
 	}
 }
+
+func TestExtract_StorePathNames(t *testing.T) {
+	const hash = "xakcaxsqdzjszym0vji2r8n0wdy2inqc"
+	tests := []struct {
+		dir, name, version, output string
+	}{
+		{"curl-8.6.0-dev", "curl", "8.6.0", "dev"},
+		{"glibc-2.38-44", "glibc", "2.38-44", ""},
+		{"glibc-2.38-44-bin", "glibc", "2.38-44", "bin"},
+		{"openssl-1.1.1w", "openssl", "1.1.1w", ""},
+		{"openssh-9.7p1", "openssh", "9.7p1", ""},
+		{"gtk+-2.24.33", "gtk+", "2.24.33", ""},
+		{"python3.11-requests-2.31.0", "python3.11-requests", "2.31.0", ""},
+		{"fzf-git-sh-0-unstable-2024-03-17", "fzf-git-sh", "0-unstable-2024-03-17", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.dir, func(t *testing.T) {
+			e, err := nix.New(&cpb.PluginConfig{})
+			if err != nil {
+				t.Fatalf("nix.New: %v", err)
+			}
+			d := t.TempDir()
+			createOsRelease(t, d, "ID=nixos")
+
+			got, err := e.Extract(t.Context(), &filesystem.ScanInput{
+				FS:   fakefs.DirFS(t, d),
+				Path: "nix/store/" + hash + "-" + tt.dir + "/foo",
+				Root: d,
+			})
+			if err != nil {
+				t.Fatalf("Extract(%q): %v", tt.dir, err)
+			}
+			want := inventory.Inventory{Packages: []*extractor.Package{{
+				Name:     tt.name,
+				Version:  tt.version,
+				PURLType: purl.TypeNix,
+				Metadata: &nixmeta.Metadata{
+					PackageName:    tt.name,
+					PackageVersion: tt.version,
+					PackageHash:    hash,
+					PackageOutput:  tt.output,
+					OSID:           "nixos",
+				},
+				Location: extractor.LocationFromPath("nix/store/" + hash + "-" + tt.dir + "/foo"),
+			}}}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("Extract(%q) (-want +got):\n%s", tt.dir, diff)
+			}
+		})
+	}
+}
