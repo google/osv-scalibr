@@ -136,8 +136,61 @@ var _ Version = PackagistVersion{}
 func ParsePackagistVersion(str string) PackagistVersion {
 	return PackagistVersion{
 		str,
-		strings.Split(canonicalizePackagistVersion(str), "."),
+		padPackagistComponents(
+			strings.Split(canonicalizePackagistVersion(str), "."),
+		),
 	}
+}
+
+// padPackagistComponents adds "0" components after the leading numbers until
+// there are four numbers, so that "3.8" is the same as "3.8.0" and "3.8.0.0".
+// Composer does the same in VersionParser::normalize before it compares
+// versions. Like Composer, this is not done if the first number has more than
+// five digits, as Composer reads these as dates:
+// https://github.com/composer/semver/blob/b3f93f75858c53e9f064d1eacc6a8a00949ea643/src/VersionParser.php#L157-L168
+//
+// Composer also reads some versions with a shorter first number as dates,
+// such as "2023-12", and does not pad them. This is not checked here, because
+// "-" is already replaced with "." at this point.
+func padPackagistComponents(components []string) []string {
+	numbers := 0
+	for _, c := range components {
+		if !isPackagistNumber(c) {
+			break
+		}
+		numbers++
+	}
+
+	if numbers == 0 || numbers >= 4 || len(components[0]) > 5 {
+		return components
+	}
+
+	padded := make([]string, 0, len(components)+4-numbers)
+	padded = append(padded, components[:numbers]...)
+	for range 4 - numbers {
+		padded = append(padded, "0")
+	}
+
+	return append(padded, components[numbers:]...)
+}
+
+// isPackagistNumber reports whether the component is a number. "#" counts as
+// a number too, because comparePackagistComponents uses it as a stand-in for
+// a number.
+func isPackagistNumber(str string) bool {
+	if str == "#" {
+		return true
+	}
+	if str == "" {
+		return false
+	}
+	for _, r := range str {
+		if !isASCIIDigit(r) {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (v PackagistVersion) compare(w PackagistVersion) int {
