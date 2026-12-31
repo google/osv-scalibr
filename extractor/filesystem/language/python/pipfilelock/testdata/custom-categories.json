@@ -1,0 +1,94 @@
+{
+  "_meta": {
+    "hash": {
+      "sha256": "f27ecd494f7ce2d3048ff20ec321bae0fe00de0a5c57058a1ece1e0bbaac43c3"
+    },
+    "pipfile-spec": 6,
+    "requires": {},
+    "sources": [
+      {
+        "name": "pypi",
+        "url": "https://pypi.org/simple",
+        "verify_ssl": true
+      }
+    ]
+  },
+  "default": {
+    "idna": {
+      "hashes": [
+        "sha256:814f528e8dead7d329833b91c5faa87d60bf71824cd12a7530b5526063d02cb4"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.5'",
+      "version": "==3.4"
+    }
+  },
+  "develop": {
+    "colorama": {
+      "hashes": [
+        "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44"
+      ],
+      "markers": "python_version >= '2.7' and python_version != '3.0' and python_version != '3.1' and python_version != '3.2' and python_version != '3.3' and python_version != '3.4' and python_version != '3.5' and python_version != '3.6'",
+      "version": "==0.4.6"
+    },
+    "pytest": {
+      "hashes": [
+        "sha256:78bf16451a2eb8c7a2ea98e32dc119fd2aa758f1d5d66dbf0a59d69a3969df32"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.7'",
+      "version": "==7.4.0"
+    }
+  },
+  "docs": {
+    "idna": {
+      "hashes": [
+        "sha256:814f528e8dead7d329833b91c5faa87d60bf71824cd12a7530b5526063d02cb4"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.5'",
+      "version": "==3.4"
+    },
+    "jinja2": {
+      "hashes": [
+        "sha256:89aab215427ef59c34ad58735269eb58b1a5808103067f7bb9d5836c651b3bb0"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '2.7' and python_version != '3.0' and python_version != '3.1' and python_version != '3.2' and python_version != '3.3' and python_version != '3.4'",
+      "version": "==2.11.2"
+    },
+    "markupsafe": {
+      "hashes": [
+        "sha256:0212a68688482dc52b2d45013df70d169f542b7394fc744c02a57374a4207003"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.7'",
+      "version": "==2.1.1"
+    }
+  },
+  "pytest": {
+    "colorama": {
+      "hashes": [
+        "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44"
+      ],
+      "markers": "python_version >= '2.7' and python_version != '3.0' and python_version != '3.1' and python_version != '3.2' and python_version != '3.3' and python_version != '3.4' and python_version != '3.5' and python_version != '3.6'",
+      "version": "==0.4.6"
+    },
+    "markupsafe": {
+      "hashes": [
+        "sha256:0212a68688482dc52b2d45013df70d169f542b7394fc744c02a57374a4207003"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.7'",
+      "version": "==2.1.1"
+    },
+    "pytest": {
+      "hashes": [
+        "sha256:249b1b0864530ba251b7438274c4d251c58d868edaaec8762893ad4a0d71c36c"
+      ],
+      "index": "pypi",
+      "markers": "python_version >= '3.8'",
+      "version": "==8.0.0"
+    }
+  }
+}

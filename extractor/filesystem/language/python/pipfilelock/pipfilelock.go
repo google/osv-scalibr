@@ -42,7 +42,10 @@ const (
 	// Name is the unique name of this extractor.
 	Name = "python/pipfilelock"
 
-	// JSON keys for relevant package groups in pipfilelock.
+	// Top-level JSON keys in Pipfile.lock. Every key other than jsonMeta is a package category,
+	// and projects can define their own in addition to default and develop.
+	// https://pipenv.pypa.io/en/latest/pipfile.html#custom-package-categories
+	jsonMeta         = "_meta"
 	jsonGroupDefault = "default"
 	jsonGroupDevelop = "develop"
 
@@ -52,11 +55,6 @@ const (
 
 type pipenvPackage struct {
 	Version string `json:"version"`
-}
-
-type pipenvLockFile struct {
-	Packages    map[string]pipenvPackage `json:"default"`
-	PackagesDev map[string]pipenvPackage `json:"develop"`
 }
 
 // Extractor extracts python packages from Pipfile.lock files.
@@ -92,21 +90,57 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 		return inventory.Inventory{}, nil
 	}
 
-	var parsedLockfile pipenvLockFile
-	err = json.Unmarshal(content, &parsedLockfile)
-	if err != nil {
+	var sections map[string]json.RawMessage
+	if err := json.Unmarshal(content, &sections); err != nil {
 		return inventory.Inventory{}, fmt.Errorf("could not extract: %w", err)
 	}
+	delete(sections, jsonMeta)
 
 	details := make(map[string]*extractor.Package)
 
-	addPkgDetails(input.Path, content, details, parsedLockfile.Packages, "")
-	addPkgDetails(input.Path, content, details, parsedLockfile.PackagesDev, groupDev)
+	for _, category := range sortedCategories(sections) {
+		var packages map[string]pipenvPackage
+		if err := json.Unmarshal(sections[category], &packages); err != nil {
+			return inventory.Inventory{}, fmt.Errorf("could not extract category %q: %w", category, err)
+		}
+		addPkgDetails(input.Path, content, details, packages, category)
+	}
 
 	return inventory.Inventory{Packages: slices.Collect(maps.Values(details))}, nil
 }
 
-func addPkgDetails(path string, content []byte, details map[string]*extractor.Package, packages map[string]pipenvPackage, group string) {
+// sortedCategories returns the category names with default and develop first, since the first
+// category a package is found in determines its location.
+func sortedCategories(sections map[string]json.RawMessage) []string {
+	categories := make([]string, 0, len(sections))
+	for _, category := range []string{jsonGroupDefault, jsonGroupDevelop} {
+		if _, ok := sections[category]; ok {
+			categories = append(categories, category)
+		}
+	}
+	for _, category := range slices.Sorted(maps.Keys(sections)) {
+		if category != jsonGroupDefault && category != jsonGroupDevelop {
+			categories = append(categories, category)
+		}
+	}
+	return categories
+}
+
+// depGroups returns the dependency groups for packages in the given category.
+func depGroups(category string) []string {
+	switch category {
+	case jsonGroupDefault:
+		return []string{}
+	case jsonGroupDevelop:
+		return []string{groupDev}
+	default:
+		return []string{category}
+	}
+}
+
+func addPkgDetails(path string, content []byte, details map[string]*extractor.Package, packages map[string]pipenvPackage, category string) {
+	groups := depGroups(category)
+
 	for name, pipenvPackage := range packages {
 		if pipenvPackage.Version == "" {
 			continue
@@ -121,72 +155,66 @@ func addPkgDetails(path string, content []byte, details map[string]*extractor.Pa
 
 		version := pipenvPackage.Version[2:]
 
-		// Because in the caller, prod packages are added first,
-		// if it also exists in dev we don't want to add it to dev group
-		if _, ok := details[name+"@"+version]; !ok {
-			groupSlice := []string{}
-			if group != "" {
-				groupSlice = []string{group}
+		if existing, ok := details[name+"@"+version]; ok {
+			// Packages without groups are in default, so they stay ungrouped.
+			metadata := existing.Metadata.(*osv.DepGroupMetadata)
+			if len(metadata.DepGroupVals) > 0 && !slices.Contains(metadata.DepGroupVals, groups[0]) {
+				metadata.DepGroupVals = append(metadata.DepGroupVals, groups[0])
 			}
-
-			jsonGroup := jsonGroupDefault
-			if group == groupDev {
-				jsonGroup = jsonGroupDevelop
-			}
-			line := findLineNumber(content, jsonGroup, name)
-
-			var loc extractor.PackageLocation
-			if line > 0 {
-				loc = extractor.LocationFromPathAndLine(path, line)
-			} else {
-				log.Debugf("Failed to find line number for package %s in group %s of %s", name, jsonGroup, path)
-				loc = extractor.LocationFromPath(path)
-			}
-
-			pkg := &extractor.Package{
-				Name:     name,
-				Version:  version,
-				PURLType: purl.TypePyPi,
-				Metadata: &osv.DepGroupMetadata{
-					DepGroupVals: groupSlice,
-				},
-				Location: loc,
-			}
-
-			details[name+"@"+version] = pkg
+			continue
 		}
+
+		line := findLineNumber(content, category, name)
+
+		var loc extractor.PackageLocation
+		if line > 0 {
+			loc = extractor.LocationFromPathAndLine(path, line)
+		} else {
+			log.Debugf("Failed to find line number for package %s in category %s of %s", name, category, path)
+			loc = extractor.LocationFromPath(path)
+		}
+
+		pkg := &extractor.Package{
+			Name:     name,
+			Version:  version,
+			PURLType: purl.TypePyPi,
+			Metadata: &osv.DepGroupMetadata{
+				DepGroupVals: slices.Clone(groups),
+			},
+			Location: loc,
+		}
+
+		details[name+"@"+version] = pkg
 	}
 }
 
-// findLineNumber scans the JSON content to find the line number of a package.
-func findLineNumber(content []byte, group string, pkgName string) int {
+// findLineNumber scans the JSON content to find the line number of a package in the given category.
+func findLineNumber(content []byte, category string, pkgName string) int {
 	scanner := bufio.NewScanner(bytes.NewReader(content))
-	currentGroup := ""
+	inCategory := false
 	lineIdx := 0
+	// Number of objects that are open at the start of the line. Categories are keys at depth 1 and
+	// packages are keys at depth 2, which matters when a package and a category share a name.
+	depth := 0
 
-	defaultPrefix := fmt.Sprintf("%q:", jsonGroupDefault)
-	developPrefix := fmt.Sprintf("%q:", jsonGroupDevelop)
-	expectedKey := fmt.Sprintf("%q:", pkgName)
+	categoryKey := fmt.Sprintf("%q:", category)
+	pkgKey := fmt.Sprintf("%q:", pkgName)
 
 	for scanner.Scan() {
 		lineIdx++
 		trimmed := strings.TrimSpace(scanner.Text())
 
-		// Detect group block in the JSON file.
-		if strings.HasPrefix(trimmed, defaultPrefix) {
-			currentGroup = jsonGroupDefault
-			continue
+		if strings.HasPrefix(trimmed, "}") {
+			depth--
 		}
-		if strings.HasPrefix(trimmed, developPrefix) {
-			currentGroup = jsonGroupDevelop
-			continue
+		if depth == 1 {
+			inCategory = strings.HasPrefix(trimmed, categoryKey)
 		}
-
-		// If we are in the target group, look for the package name.
-		if currentGroup == group {
-			if strings.HasPrefix(trimmed, expectedKey) {
-				return lineIdx
-			}
+		if depth == 2 && inCategory && strings.HasPrefix(trimmed, pkgKey) {
+			return lineIdx
+		}
+		if strings.HasSuffix(trimmed, "{") {
+			depth++
 		}
 	}
 	return 0
