@@ -161,6 +161,86 @@ func TestExtract(t *testing.T) {
 			wantResultMetric: stats.FileExtractedResultSuccess,
 		},
 		{
+			name:      "name_starts_with_digit",
+			path:      "testdata/digit_name",
+			osrelease: Gentoo,
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "7zip",
+					Version:  "24.09",
+					PURLType: purl.TypePortage,
+					Metadata: &portagemeta.Metadata{
+						PackageName:    "7zip",
+						PackageVersion: "24.09",
+						OSID:           "gentoo",
+						OSVersionID:    "2.17",
+					},
+					Location: extractor.LocationFromPath("testdata/digit_name"),
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
+			name:      "name_starts_with_digit_and_version_has_revision",
+			path:      "testdata/digit_name_revision",
+			osrelease: Gentoo,
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "0ad",
+					Version:  "0.0.26-r3",
+					PURLType: purl.TypePortage,
+					Metadata: &portagemeta.Metadata{
+						PackageName:    "0ad",
+						PackageVersion: "0.0.26-r3",
+						OSID:           "gentoo",
+						OSVersionID:    "2.17",
+					},
+					Location: extractor.LocationFromPath("testdata/digit_name_revision"),
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
+			name:      "name_part_starts_with_digit",
+			path:      "testdata/digit_name_part",
+			osrelease: Gentoo,
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "font-adobe-100dpi",
+					Version:  "1.0.4",
+					PURLType: purl.TypePortage,
+					Metadata: &portagemeta.Metadata{
+						PackageName:    "font-adobe-100dpi",
+						PackageVersion: "1.0.4",
+						OSID:           "gentoo",
+						OSVersionID:    "2.17",
+					},
+					Location: extractor.LocationFromPath("testdata/digit_name_part"),
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
+			name:      "version_with_suffix_and_revision",
+			path:      "testdata/version_suffix",
+			osrelease: Gentoo,
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "openssh",
+					Version:  "9.8_p1-r2",
+					PURLType: purl.TypePortage,
+					Metadata: &portagemeta.Metadata{
+						PackageName:    "openssh",
+						PackageVersion: "9.8_p1-r2",
+						OSID:           "gentoo",
+						OSVersionID:    "2.17",
+					},
+					Location: extractor.LocationFromPath("testdata/version_suffix"),
+				},
+			},
+			wantResultMetric: stats.FileExtractedResultSuccess,
+		},
+		{
 			name:             "not valid PF file",
 			path:             "testdata/invalid",
 			osrelease:        Gentoo,
