@@ -20,7 +20,6 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/osv-scalibr/common/windows/registry"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/purl"
@@ -28,80 +27,32 @@ import (
 )
 
 func TestExtract(t *testing.T) {
-	hkuRootWithTwoUsers := &mockregistry.MockKey{
-		KName: "",
-		KSubkeys: []registry.Key{
-			&mockregistry.MockKey{KName: "User00"},
-			&mockregistry.MockKey{KName: "User01"},
-		},
-	}
-
 	tests := []struct {
 		name    string
-		reg     *mockregistry.MockRegistry
+		reg     *mockregistry.Registry
 		want    []*extractor.Package
 		wantErr bool
 	}{
 		{
 			name: "reports_system_software_and_wow64",
-			reg: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					// User-related installs.
-					"":                                     hkuRootWithTwoUsers,
-					"User00\\" + regUninstallRelativeUsers: &mockregistry.MockKey{},
-					// System-related installs.
-					regUninstallRootDefault: &mockregistry.MockKey{
-						KName: "Uninstall",
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "SomeSoftware",
-								KValues: []registry.Value{
-									&mockregistry.MockValue{VName: "DisplayName"},
-									&mockregistry.MockValue{VName: "DisplayVersion"},
-								},
-							},
-						},
-					},
-					regUninstallRootDefault + "\\SomeSoftware": &mockregistry.MockKey{
-						KName: "SomeSoftware",
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName:       "DisplayName",
-								VDataString: "Some software install",
-							},
-							&mockregistry.MockValue{
-								VName:       "DisplayVersion",
-								VDataString: "1.0.0",
-							},
-						},
-					},
-					regUninstallRootWow64: &mockregistry.MockKey{
-						KName: "Uninstall",
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "SomeSoftwareWow64",
-								KValues: []registry.Value{
-									&mockregistry.MockValue{VName: "DisplayName"},
-									&mockregistry.MockValue{VName: "DisplayVersion"},
-								},
-							},
-						},
-					},
-					regUninstallRootWow64 + "\\SomeSoftwareWow64": &mockregistry.MockKey{
-						KName: "SomeSoftwareWow64",
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName:       "DisplayName",
-								VDataString: "Some software install wow64",
-							},
-							&mockregistry.MockValue{
-								VName:       "DisplayVersion",
-								VDataString: "1.4.0",
-							},
-						},
+			reg: mockregistry.New(map[string]mockregistry.Key{
+				// User-related installs.
+				`HKU\User00\` + regUninstallRelativeUsers: {},
+				`HKU\User01`: {},
+				// System-related installs.
+				`HKLM\` + regUninstallRootDefault + `\SomeSoftware`: {
+					Values: map[string]mockregistry.Value{
+						"DisplayName":    {DataString: "Some software install"},
+						"DisplayVersion": {DataString: "1.0.0"},
 					},
 				},
-			},
+				`HKLM\` + regUninstallRootWow64 + `\SomeSoftwareWow64`: {
+					Values: map[string]mockregistry.Value{
+						"DisplayName":    {DataString: "Some software install wow64"},
+						"DisplayVersion": {DataString: "1.4.0"},
+					},
+				},
+			}),
 			want: []*extractor.Package{
 				{Name: "Some software install", Version: "1.0.0", PURLType: "windows"},
 				{Name: "Some software install wow64", Version: "1.4.0", PURLType: "windows"},
@@ -109,71 +60,24 @@ func TestExtract(t *testing.T) {
 		},
 		{
 			name: "reports_user_software",
-			reg: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					// User-related installs.
-					"": hkuRootWithTwoUsers,
-					"User00\\" + regUninstallRelativeUsers: &mockregistry.MockKey{
-						KName: "Uninstall",
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "SomeSoftwareUser00",
-								KValues: []registry.Value{
-									&mockregistry.MockValue{VName: "DisplayName"},
-									&mockregistry.MockValue{VName: "DisplayVersion"},
-								},
-							},
-						},
-					},
-					"User00\\" + regUninstallRelativeUsers + "\\SomeSoftwareUser00": &mockregistry.MockKey{
-						KName: "SomeSoftwareForUser00",
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName:       "DisplayName",
-								VDataString: "Some software install for user00",
-							},
-							&mockregistry.MockValue{
-								VName:       "DisplayVersion",
-								VDataString: "1.00.1",
-							},
-						},
-					},
-					"User01\\" + regUninstallRelativeUsers: &mockregistry.MockKey{
-						KName: "Uninstall",
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "SomeSoftwareUser01",
-								KValues: []registry.Value{
-									&mockregistry.MockValue{VName: "DisplayName"},
-									&mockregistry.MockValue{VName: "DisplayVersion"},
-								},
-							},
-						},
-					},
-					"User01\\" + regUninstallRelativeUsers + "\\SomeSoftwareUser01": &mockregistry.MockKey{
-						KName: "SomeSoftwareForUser01",
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName:       "DisplayName",
-								VDataString: "GooGet - Some software install for user01",
-							},
-							&mockregistry.MockValue{
-								VName:       "DisplayVersion",
-								VDataString: "1.01.1",
-							},
-						},
-					},
-					// System-related installs.
-					regUninstallRootDefault: &mockregistry.MockKey{
-						KName:    "Uninstall",
-						KSubkeys: []registry.Key{},
-					},
-					regUninstallRootWow64: &mockregistry.MockKey{
-						KName:    "Uninstall",
-						KSubkeys: []registry.Key{},
+			reg: mockregistry.New(map[string]mockregistry.Key{
+				// User-related installs.
+				`HKU\User00\` + regUninstallRelativeUsers + `\SomeSoftwareUser00`: {
+					Values: map[string]mockregistry.Value{
+						"DisplayName":    {DataString: "Some software install for user00"},
+						"DisplayVersion": {DataString: "1.00.1"},
 					},
 				},
-			},
+				`HKU\User01\` + regUninstallRelativeUsers + `\SomeSoftwareUser01`: {
+					Values: map[string]mockregistry.Value{
+						"DisplayName":    {DataString: "GooGet - Some software install for user01"},
+						"DisplayVersion": {DataString: "1.01.1"},
+					},
+				},
+				// System-related installs.
+				`HKLM\` + regUninstallRootDefault: {},
+				`HKLM\` + regUninstallRootWow64:   {},
+			}),
 			want: []*extractor.Package{
 				{Name: "Some software install for user00", Version: "1.00.1", PURLType: "windows"},
 				{Name: "GooGet - Some software install for user01", Version: "1.01.1", PURLType: purl.TypeGooget},
@@ -181,7 +85,7 @@ func TestExtract(t *testing.T) {
 		},
 		{
 			name:    "empty_registry_returns_error",
-			reg:     &mockregistry.MockRegistry{},
+			reg:     mockregistry.New(nil),
 			want:    []*extractor.Package{},
 			wantErr: true,
 		},

@@ -21,7 +21,6 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/osv-scalibr/common/windows/registry"
 	"github.com/google/osv-scalibr/testing/mockregistry"
 )
 
@@ -88,52 +87,38 @@ func TestNewFromFile(t *testing.T) {
 func TestUserRIDs(t *testing.T) {
 	tests := []struct {
 		name     string
-		registry *mockregistry.MockRegistry
+		registry *mockregistry.Registry
 		want     []string
 		wantErr  error
 	}{
 		{
 			name: "list_users_from_SAM_succeeds",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users`: &mockregistry.MockKey{
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "Names",
-							},
-							&mockregistry.MockKey{
-								KName: "000003E9",
-							},
-							&mockregistry.MockKey{
-								KName: "000001F4",
-							},
-							&mockregistry.MockKey{
-								KName: "000003EA",
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users`: {
+					Subkeys: map[string]mockregistry.Key{
+						"Names":    {},
+						"000003E9": {},
+						"000001F4": {},
+						"000003EA": {},
 					},
 				},
-			},
-			want: []string{"000003E9", "000001F4", "000003EA"},
+			}),
+			want: []string{"000001F4", "000003E9", "000003EA"},
 		},
 		{
 			name: "no_users_in_SAM_returns_empty_list",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users`: &mockregistry.MockKey{
-						KSubkeys: []registry.Key{
-							&mockregistry.MockKey{
-								KName: "Names",
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users`: {
+					Subkeys: map[string]mockregistry.Key{
+						"Names": {},
 					},
 				},
-			},
+			}),
 			want: []string{},
 		},
 		{
 			name:     "missing_user_key_returns_error",
-			registry: &mockregistry.MockRegistry{},
+			registry: &mockregistry.Registry{},
 			wantErr:  errFailedToParseUsers,
 		},
 	}
@@ -161,7 +146,7 @@ func TestUserRIDs(t *testing.T) {
 func TestUserInfo(t *testing.T) {
 	tests := []struct {
 		name        string
-		registry    *mockregistry.MockRegistry
+		registry    *mockregistry.Registry
 		rid         string
 		wantErr     bool
 		wantErrText string
@@ -169,86 +154,60 @@ func TestUserInfo(t *testing.T) {
 		{
 			name: "user_info_structure_parses_correctly",
 			rid:  "000001F4",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users\000001F4`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "V",
-								VData: []byte(strings.Repeat("\x00", 0xCC)),
-							},
-							&mockregistry.MockValue{
-								VName: "F",
-								VData: []byte(""),
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users\000001F4`: {
+					Values: map[string]mockregistry.Value{
+						"V": {Data: []byte(strings.Repeat("\x00", 0xCC))},
+						"F": {Data: []byte("")},
 					},
 				},
-			},
+			}),
 			wantErr: false,
 		},
 		{
 			name:        "user_specific_key_missing_returns_error",
 			rid:         "000001F4",
-			registry:    &mockregistry.MockRegistry{},
+			registry:    &mockregistry.Registry{},
 			wantErr:     true,
 			wantErrText: "SAM hive: failed to load user registry for RID",
 		},
 		{
 			name: "missing_v_structure_returns_error",
 			rid:  "000001F4",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users\000001F4`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "F",
-								VData: []byte(""),
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users\000001F4`: {
+					Values: map[string]mockregistry.Value{
+						"F": {Data: []byte("")},
 					},
 				},
-			},
+			}),
 			wantErr:     true,
 			wantErrText: "SAM hive: failed to find V or F structures for RID",
 		},
 		{
 			name: "V_structure_parse_failure_returns_error",
 			rid:  "000001F4",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users\000001F4`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "V",
-								VData: []byte("\x00"),
-							},
-							&mockregistry.MockValue{
-								VName: "F",
-								VData: []byte(""),
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users\000001F4`: {
+					Values: map[string]mockregistry.Value{
+						"V": {Data: []byte("\x00")},
+						"F": {Data: []byte("")},
 					},
 				},
-			},
+			}),
 			wantErr:     true,
 			wantErrText: "unexpected EOF",
 		},
 		{
 			name: "missing_F_structure_returns_error",
 			rid:  "000001F4",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account\Users\000001F4`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "V",
-								VData: []byte(strings.Repeat("\x00", 0xCC)),
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account\Users\000001F4`: {
+					Values: map[string]mockregistry.Value{
+						"V": {Data: []byte(strings.Repeat("\x00", 0xCC))},
 					},
 				},
-			},
+			}),
 			wantErr:     true,
 			wantErrText: "SAM hive: failed to find V or F structures for RID",
 		},
@@ -277,60 +236,46 @@ func TestUserInfo(t *testing.T) {
 func TestDeriveSyskey(t *testing.T) {
 	tests := []struct {
 		name     string
-		registry *mockregistry.MockRegistry
+		registry *mockregistry.Registry
 		syskey   []byte
 		want     []byte
 		wantErr  error
 	}{
 		{
 			name: "syskey_derivation_succeeds",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "F",
-								VData: []byte("\x02\x00\x01\x00\x00\x00\x00\x00\x40\x15\x3b\x97\x46\x9f\xce\x01\x26\x00\x00\x00\x00\x00\x00\x00\x00\x80\xa6\x0a\xff\xde\xff\xff\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x00\xcc\x1d\xcf\xfb\xff\xff\xff\x00\xcc\x1d\xcf\xfb\xff\xff\xff\x00\x00\x00\x00\x00\x00\x00\x00\xe9\x03\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x01\x00\x00\x00\x38\x00\x00\x00\x23\x7e\xe9\x12\xa7\x34\xbf\x93\x18\x6e\xaa\xc1\x83\x07\x59\xa1\xd6\x96\xa6\x99\x6b\xa9\x41\x61\x44\x92\xb0\xfb\xd0\x0a\xe9\xa6\x37\xd6\x7c\xc6\x99\x2b\xc7\x12\xfe\x22\xa0\x17\x71\xce\xd3\xaa\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x38\x00\x00\x00\x3d\xfe\xe0\xd7\x20\xeb\x39\xc1\x44\x1c\x8d\x05\x29\xd6\x83\x47\x92\xa2\x29\x38\xfc\x9e\xa7\x29\xa9\x36\x7d\x4a\xfc\x6c\xe1\xb3\xd3\xac\xd4\xac\xe2\x5b\xab\xf9\xf8\x3f\x09\xe1\x91\x1a\x7d\xda\x00\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00"),
-							},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account`: {
+					Values: map[string]mockregistry.Value{
+						"F": {
+							Data: []byte("\x02\x00\x01\x00\x00\x00\x00\x00\x40\x15\x3b\x97\x46\x9f\xce\x01\x26\x00\x00\x00\x00\x00\x00\x00\x00\x80\xa6\x0a\xff\xde\xff\xff\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x00\xcc\x1d\xcf\xfb\xff\xff\xff\x00\xcc\x1d\xcf\xfb\xff\xff\xff\x00\x00\x00\x00\x00\x00\x00\x00\xe9\x03\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x01\x00\x00\x00\x38\x00\x00\x00\x23\x7e\xe9\x12\xa7\x34\xbf\x93\x18\x6e\xaa\xc1\x83\x07\x59\xa1\xd6\x96\xa6\x99\x6b\xa9\x41\x61\x44\x92\xb0\xfb\xd0\x0a\xe9\xa6\x37\xd6\x7c\xc6\x99\x2b\xc7\x12\xfe\x22\xa0\x17\x71\xce\xd3\xaa\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x38\x00\x00\x00\x3d\xfe\xe0\xd7\x20\xeb\x39\xc1\x44\x1c\x8d\x05\x29\xd6\x83\x47\x92\xa2\x29\x38\xfc\x9e\xa7\x29\xa9\x36\x7d\x4a\xfc\x6c\xe1\xb3\xd3\xac\xd4\xac\xe2\x5b\xab\xf9\xf8\x3f\x09\xe1\x91\x1a\x7d\xda\x00\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00"),
 						},
 					},
 				},
-			},
+			}),
 			syskey: []byte("\x88\x93\xae\x93\x45\x13\xbd\xdd\x25\x47\x35\x16\x3e\x9d\x33\x00"),
 			want:   []byte("\x3d\x21\x2c\xe8\xa2\xda\x83\x43\xbd\xad\x1e\xf2\xcf\xb6\xb3\x1c"),
 		},
 		{
-			name: "missing_domain_key_returns_error",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{},
-			},
-			wantErr: errFailedToOpenDomain,
+			name:     "missing_domain_key_returns_error",
+			registry: mockregistry.New(nil),
+			wantErr:  errFailedToOpenDomain,
 		},
 		{
 			name: "missing_domainF_structure_returns_error",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account`: &mockregistry.MockKey{
-						KValues: []registry.Value{},
-					},
-				},
-			},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account`: {},
+			}),
 			wantErr: errFailedToParseDomainF,
 		},
 		{
 			name: "error_from_derivation_propagates",
-			registry: &mockregistry.MockRegistry{
-				Keys: map[string]registry.Key{
-					`SAM\Domains\Account`: &mockregistry.MockKey{
-						KValues: []registry.Value{
-							&mockregistry.MockValue{
-								VName: "F",
-								VData: []byte(""),
-							},
-						},
+			registry: mockregistry.New(map[string]mockregistry.Key{
+				`HKLM\SAM\Domains\Account`: {
+					Values: map[string]mockregistry.Value{
+						"F": {Data: []byte("")},
 					},
 				},
-			},
+			}),
 			wantErr: errDomainFTooShort,
 		},
 	}
