@@ -70,10 +70,9 @@ type projectAssetsJSON struct {
 	Libraries map[string]Library                  `json:"libraries"`
 }
 
-// TargetPackage represents a single package's info, including its version and its dependencies
+// TargetPackage represents a single package's info
 type TargetPackage struct {
-	Type         string            `json:"type"`
-	Dependencies map[string]string `json:"dependencies"`
+	Type string `json:"type"`
 }
 
 // Library represents a single library's info, including its version and its dependencies
@@ -168,16 +167,15 @@ func (e Extractor) extractFromInput(input *filesystem.ScanInput) ([]*extractor.P
 
 	for _, packages := range p.Targets {
 		for pkgKey, info := range packages {
-			// Extract main package
-			if info.Type == "package" {
-				parts := strings.Split(pkgKey, "/")
-				if len(parts) == 2 {
-					addPkg(parts[0], parts[1])
-				}
+			// The "dependencies" of a package hold the version ranges it asks for. The
+			// versions NuGet resolved them to are listed as their own entries.
+			if info.Type != "package" {
+				continue
 			}
-			// Extract dependencies
-			for depName, depVersion := range info.Dependencies {
-				addPkg(depName, depVersion)
+
+			parts := strings.Split(pkgKey, "/")
+			if len(parts) == 2 {
+				addPkg(parts[0], parts[1])
 			}
 		}
 	}
