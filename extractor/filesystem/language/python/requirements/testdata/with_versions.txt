@@ -10,3 +10,6 @@ pkg.dot.name==5.0.0
 combination-._-.also_-._valid>=3.5
 yolo===1.0
 pkg<=1.2.3
+lt-pkg<1.0
+gt-pkg>2.0
+range-pkg>1.0,<2.0

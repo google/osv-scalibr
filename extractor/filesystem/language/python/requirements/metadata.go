@@ -17,6 +17,7 @@ package requirements
 import (
 	"github.com/google/osv-scalibr/binary/proto/metadata"
 	pb "github.com/google/osv-scalibr/binary/proto/scan_result_go_proto"
+	"github.com/google/osv-scalibr/extractor/filesystem/osv"
 )
 
 func init() {
@@ -32,6 +33,19 @@ type Metadata struct {
 	VersionComparator string
 	// The dependency requirement to used for dependency resolution
 	Requirement string
+	// DepGroupVals contains the dependency group(s) this package belongs to,
+	// e.g. ["dev"] for dev-only packages or [] for production packages.
+	DepGroupVals []string
+}
+
+var _ osv.DepGroups = (*Metadata)(nil)
+
+// DepGroups returns the dependency groups for the package.
+func (m *Metadata) DepGroups() []string {
+	if m == nil {
+		return nil
+	}
+	return m.DepGroupVals
 }
 
 // ToProto converts the Metadata struct to a PythonRequirementsMetadata proto.
@@ -40,6 +54,7 @@ func ToProto(m *Metadata) *pb.PythonRequirementsMetadata {
 		HashCheckingModeValues: m.HashCheckingModeValues,
 		VersionComparator:      m.VersionComparator,
 		Requirement:            m.Requirement,
+		DepGroupVals:           m.DepGroupVals,
 	}
 }
 
@@ -52,5 +67,6 @@ func ToStruct(m *pb.PythonRequirementsMetadata) *Metadata {
 		HashCheckingModeValues: m.GetHashCheckingModeValues(),
 		VersionComparator:      m.GetVersionComparator(),
 		Requirement:            m.GetRequirement(),
+		DepGroupVals:           m.GetDepGroupVals(),
 	}
 }
