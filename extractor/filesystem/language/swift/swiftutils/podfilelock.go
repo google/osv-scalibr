@@ -21,7 +21,7 @@ import (
 	"io"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // PodfileLock represents the structure of a Podfile.lock file.

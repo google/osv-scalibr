@@ -33,7 +33,7 @@ import (
 	"github.com/google/osv-scalibr/plugin"
 	"github.com/google/osv-scalibr/purl"
 	"github.com/google/osv-scalibr/stats"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
 )
