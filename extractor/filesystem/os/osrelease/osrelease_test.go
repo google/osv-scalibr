@@ -15,10 +15,12 @@
 package osrelease_test
 
 import (
+	"bufio"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -94,6 +96,27 @@ func TestGetOSRelease(t *testing.T) {
 			content: `ID="ubuntu`,
 			mode:    0666,
 			want:    map[string]string{"ID": "\"ubuntu"},
+		},
+		{
+			name:    "single_double_quote_value",
+			path:    "etc/os-release",
+			content: `ID="`,
+			mode:    0666,
+			want:    map[string]string{"ID": "\""},
+		},
+		{
+			name:    "empty_double_quoted_value",
+			path:    "etc/os-release",
+			content: `ID=""`,
+			mode:    0666,
+			want:    map[string]string{"ID": ""},
+		},
+		{
+			name:    "line_exceeds_scanner_limit",
+			path:    "etc/os-release",
+			content: "ID=ubuntu\n# " + strings.Repeat("a", bufio.MaxScanTokenSize) + "\n",
+			mode:    0666,
+			wantErr: bufio.ErrTooLong,
 		},
 	}
 
