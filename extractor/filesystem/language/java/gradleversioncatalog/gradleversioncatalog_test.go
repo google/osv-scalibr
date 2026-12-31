@@ -144,6 +144,13 @@ func TestExtractor_Extract(t *testing.T) {
 					Location: extractor.LocationFromPath("testdata/libs.versions.toml"),
 				},
 				{
+					Name:     "org.apache.logging.log4j:log4j-core",
+					Version:  "2.17.1",
+					PURLType: purl.TypeMaven,
+					Metadata: &javalockfile.Metadata{GroupID: "org.apache.logging.log4j", ArtifactID: "log4j-core"},
+					Location: extractor.LocationFromPath("testdata/libs.versions.toml"),
+				},
+				{
 					Name:     "org.example:noversion",
 					Version:  "",
 					PURLType: purl.TypeMaven,
