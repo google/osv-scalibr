@@ -169,6 +169,18 @@ func parseNpmLockDependencies(dependencies map[string]packagelockjson.Dependency
 			source = metadata.Local
 		}
 
+		// See parseNpmLockPackages: report both versions when the tarball and
+		// the lockfile disagree.
+		if resolvedVersion, ok := registryTarballVersion(detail.Resolved); ok && commit == "" && !isLocalVersion(detail.Version) && !strings.HasPrefix(detail.Version, "npm:") && resolvedVersion != finalVersion {
+			details.add(name+"@"+resolvedVersion, packageDetails{
+				Name:      name,
+				Version:   resolvedVersion,
+				DepGroups: detail.DepGroups(),
+				Source:    source,
+				Line:      line,
+			})
+		}
+
 		details.add(name+"@"+version, packageDetails{
 			Name:      name,
 			Version:   finalVersion,
@@ -231,6 +243,45 @@ func isNodeModulesPath(namePath string) bool {
 	return slices.Contains(strings.Split(namePath, "/"), "node_modules")
 }
 
+// registryTarballVersion returns the version a registry tarball URL records,
+// for URLs laid out as <registry>/<name>/-/<basename>-<version>.tgz (scoped
+// names included).
+//
+// A lockfile's "version" field is free text written by whoever produced the
+// lockfile, while "resolved" names the artifact npm actually installs. The two
+// can disagree, so callers use this to report the version that will be on disk
+// rather than the one the lockfile claims.
+//
+// ok is false for anything that is not a registry tarball: git URLs, file and
+// link dependencies, and tarballs that do not follow the <name>/-/<file>
+// layout.
+func registryTarballVersion(resolved string) (version string, ok bool) {
+	if !isHTTP(resolved) {
+		return "", false
+	}
+	u, err := url.Parse(resolved)
+	if err != nil {
+		return "", false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	for i := 1; i+1 < len(parts); i++ {
+		if parts[i] != "-" {
+			continue
+		}
+		file := parts[i+1]
+		if !strings.HasSuffix(file, ".tgz") {
+			return "", false
+		}
+		prefix := parts[i-1] + "-"
+		stem := strings.TrimSuffix(file, ".tgz")
+		if !strings.HasPrefix(stem, prefix) || len(stem) <= len(prefix) {
+			return "", false
+		}
+		return stem[len(prefix):], true
+	}
+	return "", false
+}
+
 // DeterminePackageSource determines the source of an npm package based on its resolved field and commit.
 // If resolved and commit are both empty, it defaults to public registry (e.g. when
 // omit-lockfile-registry-resolved=true is set in .npmrc).
@@ -289,6 +340,20 @@ func parseNpmLockPackages(packages map[string]packagelockjson.Package, finder *l
 		source := DeterminePackageSource(detail.Resolved, commit)
 		if isLocalVersion(detail.Version) || (detail.Resolved == "" && !isNodeModulesPath(namePath)) {
 			source = metadata.Local
+		}
+
+		// The lockfile's "version" is free text, while "resolved" names the
+		// tarball npm installs. When the two disagree, report both: a scan must
+		// not drop either version, or a vulnerability that affects the installed
+		// one disappears from the result.
+		if resolvedVersion, ok := registryTarballVersion(detail.Resolved); ok && commit == "" && resolvedVersion != finalVersion {
+			details.add(finalName+"@"+resolvedVersion, packageDetails{
+				Name:      finalName,
+				Version:   resolvedVersion,
+				DepGroups: detail.DepGroups(),
+				Source:    source,
+				Line:      line,
+			})
 		}
 
 		details.add(finalName+"@"+finalVersion, packageDetails{
