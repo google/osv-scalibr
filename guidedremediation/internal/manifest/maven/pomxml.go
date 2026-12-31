@@ -279,8 +279,9 @@ func (r readWriter) Read(path string, fsys scalibrfs.FS) (manifest.Manifest, err
 		})
 	}
 
-	// Empty JDK and ActivationOS indicates merging the default profiles.
-	if err := project.MergeProfiles("", maven.ActivationOS{}); err != nil {
+	// Merge profiles activated by the assumed JDK version, so dependency
+	// versions managed in JDK-activated profiles are not lost.
+	if err := project.MergeProfiles(maven.JDKProfileActivation, maven.ActivationOS{}); err != nil {
 		return nil, fmt.Errorf("failed to merge profiles: %w", err)
 	}
 

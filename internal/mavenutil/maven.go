@@ -108,8 +108,8 @@ func MergeParents(ctx context.Context, current maven.Parent, result *maven.Proje
 				return fmt.Errorf("failed to load parent from remote: %w", err)
 			}
 		}
-		// Use an empty JDK string and ActivationOS here to merge the default profiles.
-		if err := result.MergeProfiles("", maven.ActivationOS{}); err != nil {
+		// Merge profiles activated by the assumed JDK version.
+		if err := result.MergeProfiles(maven.JDKProfileActivation, maven.ActivationOS{}); err != nil {
 			return fmt.Errorf("failed to merge default profiles: %w", err)
 		}
 		// Interpolate the repositories in the project to get rid of the placeholders in URLs.
@@ -354,8 +354,8 @@ func DiscoverModules(scanRoot *scalibrfs.ScanRoot, initialPaths []string, client
 			continue
 		}
 
-		// Empty JDK and ActivationOS indicates merging the default profiles.
-		if err := project.MergeProfiles("", maven.ActivationOS{}); err != nil {
+		// Merge profiles activated by the assumed JDK version.
+		if err := project.MergeProfiles(maven.JDKProfileActivation, maven.ActivationOS{}); err != nil {
 			log.Errorf("Failed to merge profiles for pom.xml at %s: %v", path, err)
 			continue
 		}

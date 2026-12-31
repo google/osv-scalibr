@@ -398,3 +398,61 @@ func TestMavenRegistryClientContextCanceled(t *testing.T) {
 		t.Errorf("Requirements() retry diff (-want +got):\n%s", diff)
 	}
 }
+
+func TestMavenRegistryClientJDKActivatedProfile(t *testing.T) {
+	srv := clienttest.NewMockHTTPServer(t)
+	srv.SetResponse(t, "org/example/lib/1.0.0/lib-1.0.0.pom", []byte(`
+	<project>
+	  <groupId>org.example</groupId>
+	  <artifactId>lib</artifactId>
+	  <version>1.0.0</version>
+	  <dependencies>
+	    <dependency>
+	      <groupId>org.apache.httpcomponents</groupId>
+	      <artifactId>httpclient</artifactId>
+	    </dependency>
+	  </dependencies>
+	  <profiles>
+	    <profile>
+	      <id>jdk8-plus</id>
+	      <activation>
+	        <jdk>[1.8,)</jdk>
+	      </activation>
+	      <dependencyManagement>
+	        <dependencies>
+	          <dependency>
+	            <groupId>org.apache.httpcomponents</groupId>
+	            <artifactId>httpclient</artifactId>
+	            <version>4.5.12</version>
+	          </dependency>
+	        </dependencies>
+	      </dependencyManagement>
+	    </profile>
+	  </profiles>
+	</project>`))
+
+	client, err := resolution.NewMavenRegistryClient(t.Context(), srv.URL, t.TempDir(), false, true, srv.Client(), nil)
+	if err != nil {
+		t.Fatalf("NewMavenRegistryClient failed: %v", err)
+	}
+	vk := resolve.VersionKey{
+		PackageKey:  resolve.PackageKey{System: resolve.Maven, Name: "org.example:lib"},
+		VersionType: resolve.Concrete,
+		Version:     "1.0.0",
+	}
+	reqs, err := client.Requirements(t.Context(), vk)
+	if err != nil {
+		t.Fatalf("Requirements() failed: %v", err)
+	}
+	want := []resolve.RequirementVersion{{
+		VersionKey: resolve.VersionKey{
+			PackageKey:  resolve.PackageKey{System: resolve.Maven, Name: "org.apache.httpcomponents:httpclient"},
+			VersionType: resolve.Requirement,
+			Version:     "4.5.12",
+		},
+		Type: dep.NewType(),
+	}}
+	if diff := cmp.Diff(want, reqs); diff != "" {
+		t.Errorf("Requirements() diff (-want +got):\n%s", diff)
+	}
+}

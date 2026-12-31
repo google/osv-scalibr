@@ -154,8 +154,9 @@ func (c *MavenRegistryClient) fetchRequirements(ctx context.Context, vk resolve.
 		return nil, err
 	}
 
-	// Only merge default profiles by passing empty JDK and OS information.
-	if err := proj.MergeProfiles("", maven.ActivationOS{}); err != nil {
+	// Merge profiles activated by the assumed JDK version, so dependency
+	// versions managed in JDK-activated profiles are not lost.
+	if err := proj.MergeProfiles(maven.JDKProfileActivation, maven.ActivationOS{}); err != nil {
 		log.Warnf("The POM for %s:%s is invalid, transitive dependencies (if any) will not be available: %v", vk.Name, vk.Version, err)
 		return nil, nil
 	}
