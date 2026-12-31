@@ -94,6 +94,38 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "with_cran_mirrors",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/with-cran-mirrors.lock",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "commonmark",
+					Version:  "1.7",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-cran-mirrors.lock"),
+				},
+				{
+					Name:     "jsonlite",
+					Version:  "1.8.4",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-cran-mirrors.lock"),
+				},
+				{
+					Name:     "mime",
+					Version:  "0.12",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-cran-mirrors.lock"),
+				},
+				{
+					Name:     "readxl",
+					Version:  "1.4.0",
+					PURLType: purl.TypeCran,
+					Location: extractor.LocationFromPath("testdata/with-cran-mirrors.lock"),
+				},
+			},
+		},
+		{
 			Name: "with bioconductor",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/with-bioconductor.lock",
