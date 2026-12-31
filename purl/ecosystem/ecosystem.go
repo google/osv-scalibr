@@ -17,6 +17,7 @@ package ecosystem
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/google/osv-scalibr/inventory/osvecosystem"
@@ -144,9 +145,27 @@ func debToEcosystem(p *purl.PackageURL) osvecosystem.Parsed {
 
 	if mapped := mapDistro(baseEcosystem, version); mapped != "" {
 		version = mapped
+	} else if baseEcosystem == osvconstants.EcosystemDebian {
+		version = debianMajorRelease(version)
 	}
 
 	return osvecosystem.Parsed{Ecosystem: baseEcosystem, Suffix: version}
+}
+
+// debianMajorRelease reduces a Debian point release (e.g. "13.7", written by
+// Syft from /etc/debian_version) to its release number ("13"). Since Debian 4
+// the point number is not part of the release, but older releases such as
+// "3.1" are distinct releases and are kept as-is.
+func debianMajorRelease(version string) string {
+	major, _, found := strings.Cut(version, ".")
+	if !found {
+		return version
+	}
+	if n, err := strconv.Atoi(major); err != nil || n < 4 {
+		return version
+	}
+
+	return major
 }
 
 func mapDistro(ecosystem osvconstants.Ecosystem, distro string) string {
