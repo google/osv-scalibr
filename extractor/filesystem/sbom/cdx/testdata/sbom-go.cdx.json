@@ -1,0 +1,14 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "group": "example.com/Org",
+      "name": "MyModule",
+      "version": "v1.2.3",
+      "purl": "pkg:golang/example.com/Org/MyModule@v1.2.3"
+    }
+  ]
+}

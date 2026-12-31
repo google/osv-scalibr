@@ -165,6 +165,13 @@ func convertComponentToInventory(cdxPkg cyclonedx.Component) *extractor.Package 
 			if pkg.Version == "" {
 				pkg.Version = packageURL.Version
 			}
+			// Go module paths are case-sensitive, but PURL parsing lowercases
+			// the namespace. Use the original group for split module names.
+			if packageURL.Type == purl.TypeGolang && cdxPkg.Group != packageURL.Namespace &&
+				strings.EqualFold(cdxPkg.Group, packageURL.Namespace) &&
+				strings.EqualFold(cdxPkg.Name, packageURL.Name) {
+				pkg.Name = cdxPkg.Group + "/" + cdxPkg.Name
+			}
 			if packageURL.Type == purl.TypeGem {
 				pkg.Version = stripGemPlatform(pkg.Version)
 			}
