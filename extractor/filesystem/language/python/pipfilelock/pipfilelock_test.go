@@ -255,6 +255,68 @@ func TestExtractor_Extract(t *testing.T) {
 			},
 		},
 		{
+			Name: "custom categories",
+			InputConfig: extracttest.ScanInputMockConfig{
+				Path: "testdata/custom-categories.json",
+			},
+			WantPackages: []*extractor.Package{
+				{
+					Name:     "idna",
+					Version:  "3.4",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 17),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "colorama",
+					Version:  "0.4.6",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 27),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev", "pytest"},
+					},
+				},
+				{
+					Name:     "pytest",
+					Version:  "7.4.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 34),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"dev"},
+					},
+				},
+				{
+					Name:     "jinja2",
+					Version:  "2.11.2",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 52),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"docs"},
+					},
+				},
+				{
+					Name:     "markupsafe",
+					Version:  "2.1.1",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 60),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"docs", "pytest"},
+					},
+				},
+				{
+					Name:     "pytest",
+					Version:  "8.0.0",
+					PURLType: purl.TypePyPi,
+					Location: extractor.LocationFromPathAndLine("testdata/custom-categories.json", 85),
+					Metadata: &osv.DepGroupMetadata{
+						DepGroupVals: []string{"pytest"},
+					},
+				},
+			},
+		},
+		{
 			Name: "package without version",
 			InputConfig: extracttest.ScanInputMockConfig{
 				Path: "testdata/no-version.json",
