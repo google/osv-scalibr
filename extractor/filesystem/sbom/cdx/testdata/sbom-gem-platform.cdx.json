@@ -24,6 +24,55 @@
       "name": "nokogiri",
       "version": "1.19.3-aarch64-linux",
       "purl": "pkg:gem/nokogiri@1.19.3-aarch64-linux"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-x86_64-linux",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-x86_64-linux",
+      "purl": "pkg:gem/nokogiri@1.19.3-x86_64-linux"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-x86_64-linux-musl",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-x86_64-linux-musl",
+      "purl": "pkg:gem/nokogiri@1.19.3-x86_64-linux-musl"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-arm64-darwin",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-arm64-darwin",
+      "purl": "pkg:gem/nokogiri@1.19.3-arm64-darwin"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-universal-darwin",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-universal-darwin",
+      "purl": "pkg:gem/nokogiri@1.19.3-universal-darwin"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-x64-mingw-ucrt",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-x64-mingw-ucrt",
+      "purl": "pkg:gem/nokogiri@1.19.3-x64-mingw-ucrt"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-x86-mingw32",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-x86-mingw32",
+      "purl": "pkg:gem/nokogiri@1.19.3-x86-mingw32"
+    },
+    {
+      "bom-ref": "nokogiri-1.19.3-java",
+      "type": "library",
+      "name": "nokogiri",
+      "version": "1.19.3-java",
+      "purl": "pkg:gem/nokogiri@1.19.3-java"
     }
   ]
 }
