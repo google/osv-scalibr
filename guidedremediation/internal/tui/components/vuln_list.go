@@ -24,9 +24,9 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 	"github.com/google/osv-scalibr/internal/severity"
-	"github.com/muesli/reflow/truncate"
 )
 
 // vulnList is a ViewModel list of vulnerabilities, selectable to show details
@@ -206,7 +206,7 @@ func (d vulnListItemDelegate) Render(w io.Writer, m list.Model, index int, listI
 	severity := RenderSeverityShort(vuln.OSV.Severity)
 	str := fmt.Sprintf("%s %s  %s  ", cursor, id, severity)
 	fmt.Fprint(w, str)
-	fmt.Fprint(w, truncate.StringWithTail(vuln.OSV.Summary, uint(m.Width()-lipgloss.Width(str)), "…")) //nolint:gosec
+	fmt.Fprint(w, ansi.Truncate(vuln.OSV.Summary, m.Width()-lipgloss.Width(str), "…"))
 }
 
 // workaround item delegate wrapper to stop the selected item from being shown as selected
