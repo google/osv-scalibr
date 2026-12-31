@@ -1,0 +1,21 @@
+Package: apache2-bin
+Status: install ok installed
+Priority: optional
+Section: httpd
+Installed-Size: 4720
+Maintainer: Debian Apache Maintainers <debian-apache@lists.debian.org>
+Architecture: amd64
+Source: apache2
+Version: 2.4.59-1~deb12u1
+Description: Apache HTTP Server (modules and other binary files)
+
+Package: apache2
+Status: install ok installed
+Priority: optional
+Section: httpd
+Installed-Size: 552
+Maintainer: Debian Apache Maintainers <debian-apache@lists.debian.org>
+Architecture: amd64
+Version: 2.4.59-1~deb12u1
+Depends: apache2-bin (= 2.4.59-1~deb12u1)
+Description: Apache HTTP Server

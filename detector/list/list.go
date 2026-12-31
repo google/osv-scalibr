@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/osv-scalibr/detector"
 	"github.com/google/osv-scalibr/detector/cis/generic_linux/etcpasswdpermissions"
+	"github.com/google/osv-scalibr/detector/cve/cve202438474"
 	"github.com/google/osv-scalibr/detector/cve/cve20257775"
 	"github.com/google/osv-scalibr/detector/cve/npm/canisterworm"
 	"github.com/google/osv-scalibr/detector/cve/untested/cve202011978"
@@ -109,6 +110,8 @@ var Misc = InitMap{
 
 // CVE for vulnerabilities that have a CVE associated
 var CVE = InitMap{
+	// CVE-2024-38474 Apache HTTP Server mod_rewrite detector
+	cve202438474.Name: {protoCfg(cve202438474.New)},
 	// CVE-2025-7775 detector
 	cve20257775.Name: {protoCfg(cve20257775.New)},
 }
