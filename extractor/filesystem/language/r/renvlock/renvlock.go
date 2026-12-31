@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
@@ -34,6 +35,12 @@ const (
 	// Name is the unique name of this extractor.
 	Name = "r/renvlock"
 )
+
+// cranRepositories are the repository names renv records for CRAN packages.
+// Posit Package Manager, which mirrors CRAN, sets its own name (RSPM, PPM or
+// P3M) on the packages it serves, and renv treats those names like CRAN:
+// https://github.com/rstudio/renv/blob/e83675131b2e19d312cd40e0562dfbca45683016/R/lockfile-write.R#L62-L74
+var cranRepositories = []string{"CRAN", "RSPM", "PPM", "P3M"}
 
 type renvPackage struct {
 	Package    string `json:"Package"`
@@ -81,7 +88,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 
 	for _, pkg := range parsedLockfile.Packages {
 		// currently we only support CRAN
-		if pkg.Repository != "CRAN" {
+		if !slices.Contains(cranRepositories, pkg.Repository) {
 			continue
 		}
 
