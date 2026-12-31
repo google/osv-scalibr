@@ -25,6 +25,7 @@ var ecosystems = []string{
 	"AlmaLinux",
 	"Alpaquita",
 	"Alpine",
+	"Azure Linux",
 	"BellSoft Hardened Containers",
 	"Bioconductor",
 	"Bitnami",
