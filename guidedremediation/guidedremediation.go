@@ -22,8 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	golog "log"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,17 +29,12 @@ import (
 	"strings"
 
 	"deps.dev/util/resolve"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/google/osv-scalibr/clients/datasource"
 	"github.com/google/osv-scalibr/enricher"
 	"github.com/google/osv-scalibr/guidedremediation/internal/lockfile"
-	npmlock "github.com/google/osv-scalibr/guidedremediation/internal/lockfile/npm"
-	pythonlock "github.com/google/osv-scalibr/guidedremediation/internal/lockfile/python"
 	"github.com/google/osv-scalibr/guidedremediation/internal/manifest"
 	"github.com/google/osv-scalibr/guidedremediation/internal/manifest/maven"
-	"github.com/google/osv-scalibr/guidedremediation/internal/manifest/npm"
-	"github.com/google/osv-scalibr/guidedremediation/internal/manifest/python"
 	"github.com/google/osv-scalibr/guidedremediation/internal/parser"
+	"github.com/google/osv-scalibr/guidedremediation/internal/readwriter"
 	"github.com/google/osv-scalibr/guidedremediation/internal/remediation"
 	"github.com/google/osv-scalibr/guidedremediation/internal/resolution"
 	"github.com/google/osv-scalibr/guidedremediation/internal/strategy/common"
@@ -49,8 +42,6 @@ import (
 	"github.com/google/osv-scalibr/guidedremediation/internal/strategy/override"
 	"github.com/google/osv-scalibr/guidedremediation/internal/strategy/relax"
 	"github.com/google/osv-scalibr/guidedremediation/internal/suggest"
-	"github.com/google/osv-scalibr/guidedremediation/internal/tui/components"
-	"github.com/google/osv-scalibr/guidedremediation/internal/tui/model"
 	"github.com/google/osv-scalibr/guidedremediation/internal/util"
 	"github.com/google/osv-scalibr/guidedremediation/options"
 	"github.com/google/osv-scalibr/guidedremediation/result"
@@ -78,14 +69,14 @@ func FixVulns(opts options.FixVulnsOptions) (result.Result, error) {
 
 	if hasManifest {
 		var err error
-		manifestRW, err = readWriterForManifest(opts.Manifest, opts.MavenClient, opts.ProjectRoot)
+		manifestRW, err = readwriter.ForManifest(opts.Manifest, opts.MavenClient, opts.ProjectRoot)
 		if err != nil {
 			return result.Result{}, err
 		}
 	}
 	if hasLockfile {
 		var err error
-		lockfileRW, err = readWriterForLockfile(opts.Lockfile, opts.HTTPClient)
+		lockfileRW, err = readwriter.ForLockfile(opts.Lockfile, opts.HTTPClient)
 		if err != nil {
 			return result.Result{}, err
 		}
@@ -123,64 +114,6 @@ func FixVulns(opts options.FixVulnsOptions) (result.Result, error) {
 	return result.Result{}, errors.New("no supported strategies found")
 }
 
-// VulnDetailsRenderer provides a Render function for the markdown details of a vulnerability.
-type VulnDetailsRenderer components.DetailsRenderer
-
-// FixVulnsInteractive launches the guided remediation interactive TUI.
-// detailsRenderer is used to render the markdown details of vulnerabilities, if nil, a fallback renderer is used.
-func FixVulnsInteractive(opts options.FixVulnsOptions, detailsRenderer VulnDetailsRenderer) error {
-	if opts.VulnEnricher == nil || !strings.HasPrefix(opts.VulnEnricher.Name(), "vulnmatch/") {
-		return errors.New("vulnmatch/ enricher is required for guided remediation")
-	}
-	// Explicitly specifying vulns by cli flag doesn't really make sense in interactive mode.
-	opts.ExplicitVulns = []string{}
-	var manifestRW manifest.ReadWriter
-	var lockfileRW lockfile.ReadWriter
-	if opts.Manifest != "" {
-		var err error
-		manifestRW, err = readWriterForManifest(opts.Manifest, opts.MavenClient, opts.ProjectRoot)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(manifestRW.SupportedStrategies(), strategy.StrategyRelax) {
-			return errors.New("interactive mode only supports relax strategy for manifests")
-		}
-	}
-	if opts.Lockfile != "" {
-		var err error
-		lockfileRW, err = readWriterForLockfile(opts.Lockfile, opts.HTTPClient)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(lockfileRW.SupportedStrategies(), strategy.StrategyInPlace) {
-			return errors.New("interactive mode only supports inplace strategy for lockfiles")
-		}
-	}
-
-	var m tea.Model
-	var err error
-	m, err = model.NewModel(manifestRW, lockfileRW, opts, detailsRenderer)
-	if err != nil {
-		return err
-	}
-	p := tea.NewProgram(m, tea.WithAltScreen())
-
-	// Disable scalibr logging to avoid polluting the terminal.
-	golog.SetOutput(io.Discard)
-	m, err = p.Run()
-	golog.SetOutput(os.Stderr)
-	if err != nil {
-		return err
-	}
-
-	md, ok := m.(model.Model)
-	if !ok {
-		log.Warnf("tui exited in unexpected state: %v", m)
-		return nil
-	}
-	return md.Error()
-}
-
 // Update updates the dependencies to the latest version based on the UpdateOptions provided.
 // Update overwrites the manifest on disk with the updated dependencies.
 func Update(opts options.UpdateOptions) (result.Result, error) {
@@ -193,7 +126,7 @@ func Update(opts options.UpdateOptions) (result.Result, error) {
 	}
 
 	var err error
-	manifestRW, err = readWriterForManifest(opts.Manifest, opts.MavenClient, opts.ProjectRoot)
+	manifestRW, err = readwriter.ForManifest(opts.Manifest, opts.MavenClient, opts.ProjectRoot)
 	if err != nil {
 		return result.Result{}, err
 	}
@@ -527,7 +460,7 @@ func computeResolveErrors(g *resolve.Graph) []result.ResolveError {
 // Vulns present in the lockfile only are added to the result's vulns,
 // and a patch upgraded packages is added to the result's patches.
 func computeRelockPatches(ctx context.Context, res *result.Result, resolvedManif *remediation.ResolvedManifest, opts options.FixVulnsOptions) error {
-	lockfileRW, err := readWriterForLockfile(opts.Lockfile, opts.HTTPClient)
+	lockfileRW, err := readwriter.ForLockfile(opts.Lockfile, opts.HTTPClient)
 	if err != nil {
 		return err
 	}
@@ -637,41 +570,6 @@ func writePythonLockfile(ctx context.Context, path, executable, lockfileName str
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	return cmd.Run()
-}
-
-// readWriterForManifest returns the manifest read/write interface for the given manifest path.
-// mavenClient is used to read/write Maven manifests, and may be nil for other ecosystems.
-func readWriterForManifest(manifestPath string, mavenClient *datasource.MavenRegistryAPIClient, projectRoot string) (manifest.ReadWriter, error) {
-	baseName := filepath.Base(manifestPath)
-	switch strings.ToLower(baseName) {
-	case "pom.xml":
-		if mavenClient == nil {
-			return nil, errors.New("a maven client must be provided for pom.xml")
-		}
-
-		return maven.GetReadWriter(mavenClient, projectRoot)
-	case "package.json":
-		return npm.GetReadWriter()
-	case "requirements.in", "requirements.txt":
-		return python.GetRequirementsReadWriter()
-	case "pyproject.toml":
-		return python.GetPoetryReadWriter()
-	case "pipfile":
-		return python.GetPipfileReadWriter()
-	}
-	return nil, fmt.Errorf("unsupported manifest: %q", baseName)
-}
-
-// readWriterForLockfile returns the lockfile read/write interface for the given lockfile path.
-func readWriterForLockfile(lockfilePath string, httpClient *http.Client) (lockfile.ReadWriter, error) {
-	baseName := filepath.Base(lockfilePath)
-	switch strings.ToLower(baseName) {
-	case "package-lock.json":
-		return npmlock.GetReadWriter(httpClient)
-	case "requirements.txt":
-		return pythonlock.GetReadWriter()
-	}
-	return nil, fmt.Errorf("unsupported lockfile: %q", baseName)
 }
 
 // isLockfileForManifest returns true if the lockfile is for the manifest.
