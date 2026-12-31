@@ -51,6 +51,9 @@ var (
 	// Format for yarn.lock v1: `resolved "git+ssh://git@github.com:G-Rath/repo-2#hash"`
 	// Format for yarn.lock v2: `resolution: "@my-scope/my-first-package@https://github.com/my-org/my-first-pkg.git#commit=hash"`
 	yarnPackageResolutionRe = regexp.MustCompile(`^ {2}"?(?:resolution:|resolved)"? "([^ '"]+)"$`)
+	// Package name matcher regex for the resolution of a yarn.lock v2 package.
+	// Format: `resolution: "@my-scope/my-first-package@npm:0.0.1"`
+	yarnResolvedNameRe = regexp.MustCompile(`^ {2}"?resolution"?: "(@?[^@"]+)@`)
 	// "is spec actually an alias" regex.
 	yarnIsAliasRe = regexp.MustCompile(`^npm:[\da-zA-Z@]`)
 )
@@ -150,6 +153,20 @@ func extractYarnPackageName(header string) string {
 	return name
 }
 
+// determineYarnPackageName returns the name of the package that was actually resolved.
+//
+// yarn.lock v2 always records it in the resolution. The header is not reliable there,
+// because "npm:latest" can only be told apart from an alias by knowing the lockfile version:
+// it is the tag "latest" in v2, but an alias of the package "latest" in v1.
+func determineYarnPackageName(desc *packageDescription) string {
+	for _, s := range desc.props {
+		if matched := yarnResolvedNameRe.FindStringSubmatch(s); matched != nil {
+			return matched[1]
+		}
+	}
+	return extractYarnPackageName(desc.header)
+}
+
 func determineYarnPackageVersion(props []string) string {
 	for _, s := range props {
 		matched := yarnPackageVersionRe.FindStringSubmatch(s)
@@ -172,7 +189,7 @@ func determineYarnPackageResolution(props []string) string {
 }
 
 func parseYarnPackageGroup(desc *packageDescription) *extractor.Package {
-	name := extractYarnPackageName(desc.header)
+	name := determineYarnPackageName(desc)
 	version := determineYarnPackageVersion(desc.props)
 	resolution := determineYarnPackageResolution(desc.props)
 
