@@ -22,12 +22,14 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/google/osv-scalibr/extractor"
 	"github.com/google/osv-scalibr/extractor/filesystem"
+	"github.com/google/osv-scalibr/extractor/filesystem/internal/commitextractor"
 	"github.com/google/osv-scalibr/extractor/filesystem/osv"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/plugin"
@@ -41,8 +43,12 @@ const (
 	Name = "python/poetrylock"
 )
 
+// scpGitURLRegexp matches scp-like git URLs such as "git@github.com:org/repo.git".
+var scpGitURLRegexp = regexp.MustCompile(`^[^@/\\]+@[^@/\\:]+:`)
+
 type poetryLockPackageSource struct {
 	Type   string `toml:"type"`
+	URL    string `toml:"url"`
 	Commit string `toml:"resolved_reference"`
 }
 
@@ -133,11 +139,23 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 			pkgDetails.SourceCode = &extractor.SourceCodeIdentifier{
 				Commit: lockPackage.Source.Commit,
 			}
+			if lockPackage.Source.Type == "git" && isRemoteGitURL(lockPackage.Source.URL) {
+				pkgDetails.SourceCode.Repo = commitextractor.NormalizeRepo(lockPackage.Source.URL)
+			}
 		}
 		packages = append(packages, pkgDetails)
 	}
 
 	return inventory.Inventory{Packages: packages}, nil
+}
+
+// isRemoteGitURL reports whether a git source URL points at a remote
+// repository, as opposed to a local path or file:// URL.
+func isRemoteGitURL(raw string) bool {
+	if scheme, _, ok := strings.Cut(raw, "://"); ok {
+		return !strings.EqualFold(scheme, "file")
+	}
+	return scpGitURLRegexp.MatchString(raw)
 }
 
 // extractPackageName parses a TOML key-value line and returns the unquoted
