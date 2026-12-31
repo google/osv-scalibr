@@ -25,8 +25,8 @@ import (
 // MakePackageURL returns a package URL for NPM PURLs.
 func MakePackageURL(name string, version string, metadata any) *purl.PackageURL {
 	q := make(map[string]string)
-	if m, ok := metadata.(*javascriptmeta.JavascriptPackageJSONMetadata); ok {
-		if m.Source != javascriptmeta.Unknown {
+	if m, ok := metadata.(*javascriptmeta.JavascriptPackageJSONMetadata); ok && m != nil {
+		if m.Source != "" && m.Source != javascriptmeta.Unknown {
 			q["source"] = m.Source.ToProto().String()
 		}
 	}
