@@ -81,7 +81,7 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 
 	for _, pkg := range parsedLockfile.Packages {
 		// currently we only support CRAN
-		if pkg.Repository != "CRAN" {
+		if !isCRAN(pkg.Repository) {
 			continue
 		}
 
@@ -94,6 +94,18 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 	}
 
 	return inventory.Inventory{Packages: packages}, nil
+}
+
+// isCRAN reports whether a repository name recorded in renv.lock refers to
+// CRAN. renv records packages installed from Posit Package Manager, a CRAN
+// mirror, under the names RSPM, PPM or P3M, and treats them as CRAN.
+func isCRAN(repository string) bool {
+	switch repository {
+	case "CRAN", "RSPM", "PPM", "P3M":
+		return true
+	default:
+		return false
+	}
 }
 
 var _ filesystem.Extractor = Extractor{}
