@@ -1,0 +1,49 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "name": "CasaOS-UserService",
+      "version": "v0.4.7",
+      "purl": "pkg:golang/github.com/IceWhaleTech/CasaOS-UserService@v0.4.7"
+    },
+    {
+      "type": "library",
+      "name": "Qualified",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/example.com/Org/Qualified@v1.0.0?type=module#sub/dir"
+    },
+    {
+      "type": "library",
+      "name": "Encoded",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/example.com/%4Frg/Encoded@v1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "lowercase",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/example.com/org/lowercase@v1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "example.com/Org/FullPath",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/example.com/Org/FullPath@v1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "Other",
+      "version": "v1.0.0",
+      "purl": "pkg:golang/example.com/Org/Mismatch@v1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "Package",
+      "version": "1.0.0",
+      "purl": "pkg:composer/Vendor/Package@1.0.0"
+    }
+  ]
+}
