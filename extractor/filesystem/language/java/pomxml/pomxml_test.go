@@ -15,6 +15,9 @@
 package pomxml
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -578,6 +581,175 @@ func TestExtractor_Extract(t *testing.T) {
 			wantInv := inventory.Inventory{Packages: tt.WantPackages}
 			if diff := cmp.Diff(wantInv, got, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
 				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.InputConfig.Path, diff)
+			}
+		})
+	}
+}
+
+func TestExtractor_ExtractNonUTF8(t *testing.T) {
+	parentPOM := `<project>
+  <groupId>org.local</groupId>
+  <artifactId>parent-pom</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+  <dependencies>
+    <dependency>
+      <groupId>org.dave</groupId>
+      <artifactId>dave</artifactId>
+      <version>4.0.0</version>
+    </dependency>
+  </dependencies>
+</project>
+`
+
+	tests := []struct {
+		name         string
+		files        map[string]string
+		path         string
+		wantPackages []*extractor.Package
+	}{
+		{
+			name: "iso_8859_1_direct_dependency",
+			path: "pom.xml",
+			files: map[string]string{
+				"pom.xml": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+					"<project>\n" +
+					"  <description>" + strings.Repeat("\xe9", 150) + "</description>\n" +
+					"  <dependencies>\n" +
+					"    <dependency>\n" +
+					"      <groupId>junit</groupId>\n" +
+					"      <artifactId>junit</artifactId>\n" +
+					"      <version>4.12</version>\n" +
+					"    </dependency>\n" +
+					"  </dependencies>\n" +
+					"</project>\n",
+			},
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "junit:junit",
+					Version:  "4.12",
+					PURLType: purl.TypeMaven,
+					Location: extractor.LocationFromPathAndLine("pom.xml", 5),
+					Metadata: &javalockfile.Metadata{
+						ArtifactID:   "junit",
+						GroupID:      "junit",
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
+			name: "iso_8859_1_parent_fallback",
+			path: "pom.xml",
+			files: map[string]string{
+				"parent/pom.xml": parentPOM,
+				"pom.xml": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+					"<!-- " + strings.Repeat("\xe9", 400) + " -->\n" +
+					"<project>\n" +
+					"  <parent>\n" +
+					"    <groupId>org.local</groupId>\n" +
+					"    <artifactId>parent-pom</artifactId>\n" +
+					"    <version>1.0</version>\n" +
+					"    <relativePath>./parent/pom.xml</relativePath>\n" +
+					"  </parent>\n" +
+					"  <dependencies>\n" +
+					"    <dependency>\n" +
+					"      <groupId>com.example</groupId>\n" +
+					"      <artifactId>child-lib</artifactId>\n" +
+					"      <version>1.0.0</version>\n" +
+					"    </dependency>\n" +
+					"  </dependencies>\n" +
+					"</project>\n",
+			},
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "com.example:child-lib",
+					Version:  "1.0.0",
+					PURLType: purl.TypeMaven,
+					Location: extractor.LocationFromPathAndLine("pom.xml", 11),
+					Metadata: &javalockfile.Metadata{
+						ArtifactID:   "child-lib",
+						GroupID:      "com.example",
+						DepGroupVals: []string{},
+					},
+				},
+				{
+					Name:     "org.dave:dave",
+					Version:  "4.0.0",
+					PURLType: purl.TypeMaven,
+					Location: extractor.LocationFromPathAndLine("pom.xml", 4),
+					Metadata: &javalockfile.Metadata{
+						ArtifactID:   "dave",
+						GroupID:      "org.dave",
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+		{
+			name: "windows_1252_crlf",
+			path: "pom.xml",
+			files: map[string]string{
+				"pom.xml": "<?xml version=\"1.0\" encoding=\"Windows-1252\"?>\r\n" +
+					"<project>\r\n" +
+					"  <description>" + strings.Repeat("\x80", 100) + "</description>\r\n" +
+					"  <dependencies>\r\n" +
+					"    <dependency>\r\n" +
+					"      <groupId>com.example</groupId>\r\n" +
+					"      <artifactId>euro-lib</artifactId>\r\n" +
+					"      <version>1.0.0</version>\r\n" +
+					"    </dependency>\r\n" +
+					"  </dependencies>\r\n" +
+					"</project>\r\n",
+			},
+			wantPackages: []*extractor.Package{
+				{
+					Name:     "com.example:euro-lib",
+					Version:  "1.0.0",
+					PURLType: purl.TypeMaven,
+					Location: extractor.LocationFromPathAndLine("pom.xml", 5),
+					Metadata: &javalockfile.Metadata{
+						ArtifactID:   "euro-lib",
+						GroupID:      "com.example",
+						DepGroupVals: []string{},
+					},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for relPath, body := range tt.files {
+				fullPath := filepath.Join(dir, filepath.FromSlash(relPath))
+				if err := os.MkdirAll(filepath.Dir(fullPath), 0o750); err != nil {
+					t.Fatalf("os.MkdirAll(%q): %v", filepath.Dir(fullPath), err)
+				}
+				if err := os.WriteFile(fullPath, []byte(body), 0o600); err != nil {
+					t.Fatalf("os.WriteFile(%q): %v", fullPath, err)
+				}
+			}
+
+			extr, err := New(&cpb.PluginConfig{})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+
+			scanInput := extracttest.GenerateScanInputMock(t, extracttest.ScanInputMockConfig{
+				Path:         tt.path,
+				FakeScanRoot: dir,
+			})
+			defer extracttest.CloseTestScanInput(t, scanInput)
+
+			got, err := extr.Extract(t.Context(), &scanInput)
+			if err != nil {
+				t.Fatalf("%s.Extract(%q) unexpected error: %v", extr.Name(), tt.path, err)
+			}
+
+			wantInv := inventory.Inventory{Packages: tt.wantPackages}
+			if diff := cmp.Diff(wantInv, got, cmpopts.SortSlices(extracttest.PackageCmpLess)); diff != "" {
+				t.Errorf("%s.Extract(%q) diff (-want +got):\n%s", extr.Name(), tt.path, diff)
 			}
 		})
 	}

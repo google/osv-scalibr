@@ -42,9 +42,10 @@ type Dependency struct {
 }
 
 // UnmarshalXML is implicitly called by Go's xml.Decoder to parse each <dependency> block.
-// It intercepts decoding to record the tag's exact byte offset in the file.
+// It intercepts decoding to record the tag's stream offset and 1-based line number.
 func (td *Dependency) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	td.Offset = d.InputOffset()
+	td.Line, _ = d.InputPos()
 	type alias Dependency
 	var a alias
 	if err := d.DecodeElement(&a, &start); err != nil {
@@ -173,7 +174,7 @@ type shadowProfile struct {
 }
 
 // RawDependencyLinesList parses the raw XML content to find all dependency declarations
-// and calculate their line numbers based on their byte offsets.
+// and their 1-based line numbers in document order.
 func RawDependencyLinesList(content []byte) []*Dependency {
 	var p shadowProject
 	dec := pom.NewDecoder(bytes.NewReader(content))
@@ -187,21 +188,13 @@ func RawDependencyLinesList(content []byte) []*Dependency {
 		allDeps = append(allDeps, prof.Dependencies...)
 	}
 
-	// Sort by offset so we can do a single pass to find line numbers.
+	// Sort by decoder stream offset to preserve document order across
+	// <dependencies> and <profiles>.
 	slices.SortFunc(allDeps, func(a, b *Dependency) int {
 		return cmp.Compare(a.Offset, b.Offset)
 	})
 
-	var lines []*Dependency
-	currentOffset := int64(0)
-	currentLine := 1
-	for _, td := range allDeps {
-		currentLine += bytes.Count(content[currentOffset:td.Offset], []byte{'\n'})
-		currentOffset = td.Offset
-		td.Line = currentLine
-		lines = append(lines, td)
-	}
-	return lines
+	return allDeps
 }
 
 // ParentLine scans the raw XML for the <parent> tag. If present, it calculates
@@ -215,7 +208,8 @@ func ParentLine(content []byte) int {
 		}
 		if t, ok := tok.(xml.StartElement); ok {
 			if t.Name.Local == "parent" {
-				return bytes.Count(content[:dec.InputOffset()], []byte{'\n'}) + 1
+				line, _ := dec.InputPos()
+				return line
 			}
 		}
 	}
