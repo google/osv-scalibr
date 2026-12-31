@@ -168,8 +168,8 @@ func TestScan_ConfinedFS_MultiPluginEndToEnd(t *testing.T) {
 	// Directory skip filters: DirsToSkip, SkipDirRegex, and UseGitignore.
 	mustWriteFile(t, scanRoot, "skip-by-name/package.json", []byte(`{"name":"skipped-dir-pkg","version":"1.0.0"}`))
 	mustWriteFile(t, scanRoot, "skip-by-regex/package.json", []byte(`{"name":"skipped-regex-pkg","version":"1.0.0"}`))
-	mustWriteFile(t, scanRoot, "srv/.gitignore", []byte("ignored/\n"))
-	mustWriteFile(t, scanRoot, "srv/ignored/package.json", []byte(`{"name":"gitignored-pkg","version":"1.0.0"}`))
+	mustWriteFile(t, scanRoot, "opt/repo/.gitignore", []byte("ignored/\n"))
+	mustWriteFile(t, scanRoot, "opt/repo/ignored/package.json", []byte(`{"name":"gitignored-pkg","version":"1.0.0"}`))
 
 	// Symlink confinement, intra-guest relative/absolute symlinks, and cyclic
 	// symlinks on non-Windows. Created before the default ReadSymlinks: false
