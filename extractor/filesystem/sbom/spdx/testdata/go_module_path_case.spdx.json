@@ -1,0 +1,171 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-12-18T00:00:00Z",
+    "creators": [
+      "Tool: example"
+    ]
+  },
+  "name": "go-module-path-case",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "http://example.org/documents/go-module-path-case",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-casaos",
+      "name": "github.com/IceWhaleTech/CasaOS-UserService",
+      "versionInfo": "v0.4.7",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/IceWhaleTech/CasaOS-UserService@v0.4.7"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-major-version",
+      "name": "github.com/Masterminds/semver/v3",
+      "versionInfo": "v3.2.1",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/Masterminds/semver/v3@v3.2.1"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-incompatible",
+      "name": "github.com/Azure/go-autorest",
+      "versionInfo": "v14.2.0+incompatible",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/Azure/go-autorest@v14.2.0%2Bincompatible"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-no-version",
+      "name": "github.com/BurntSushi/toml",
+      "versionInfo": "v1.3.2",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/BurntSushi/toml"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-lowercase",
+      "name": "github.com/google/uuid",
+      "versionInfo": "v1.6.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/google/uuid@v1.6.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-other-name",
+      "name": "github.com/Other/Module",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/Some/Module@v1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-short-name",
+      "name": "CasaOS-Common",
+      "versionInfo": "v0.4.8",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/IceWhaleTech/CasaOS-Common@v0.4.8"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-uppercase-host",
+      "name": "GitHub.com/Foo/Bar",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/GitHub.com/Foo/Bar@v1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-kelvin-sign",
+      "name": "example.com/\u212aelvin/Bar",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/example.com/kelvin/bar@v1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-long-s",
+      "name": "example.com/Soo",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/example.com/%C5%BFoo@v1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-not-go",
+      "name": "Vendor/Package",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:composer/Vendor/Package@1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-no-purl",
+      "name": "github.com/Foo/NoPurl",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceType": "vcs",
+          "referenceLocator": "git+https://github.com/Foo/NoPurl@v1.0.0"
+        }
+      ]
+    }
+  ]
+}

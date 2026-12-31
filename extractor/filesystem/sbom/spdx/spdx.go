@@ -180,6 +180,9 @@ func (e Extractor) convertSpdxDocToPackage(spdxDoc *spdx.Document, path string) 
 					log.Warnf("Invalid PURL %q for package: %q", extRef.Locator, spdxPkg.PackageName)
 				} else {
 					pkg.Name = packageURL.Name
+					if modPath, ok := goModulePath(spdxPkg.PackageName, packageURL); ok {
+						pkg.Name = modPath
+					}
 					pkg.Version = packageURL.Version
 					m.PURL = &packageURL
 					pkg.PURLType = packageURL.Type
