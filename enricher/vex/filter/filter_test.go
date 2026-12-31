@@ -18,10 +18,10 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cpy/cpy"
 	"github.com/google/osv-scalibr/enricher/vex/filter"
 	"github.com/google/osv-scalibr/inventory"
 	"github.com/google/osv-scalibr/inventory/vex"
-	"github.com/mohae/deepcopy"
 	"google.golang.org/protobuf/testing/protocmp"
 
 	cpb "github.com/google/osv-scalibr/binary/proto/config_go_proto"
@@ -77,7 +77,7 @@ func TestEnrich(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.desc, func(t *testing.T) {
-			inv := deepcopy.Copy(tc.inv).(*inventory.Inventory)
+			inv := cpy.New(cpy.IgnoreAllUnexported()).Copy(tc.inv).(*inventory.Inventory)
 			e, err := filter.New(&cpb.PluginConfig{})
 			if err != nil {
 				t.Fatalf("filter.New(): %v", err)
