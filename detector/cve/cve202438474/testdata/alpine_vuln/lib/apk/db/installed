@@ -1,0 +1,11 @@
+C:Q1abc123
+P:apache2
+V:2.4.59-r0
+A:x86_64
+S:840000
+I:2400000
+T:A high performance Unix-based HTTP server
+U:https://httpd.apache.org/
+L:Apache-2.0
+o:apache2
+
