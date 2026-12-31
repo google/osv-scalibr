@@ -112,7 +112,11 @@ func MakeEcosystem(metadata any) osvecosystem.Parsed {
 			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemSUSE, Suffix: m.OSVersionID}
 		}
 		if m.OSID == "azurelinux" || m.OSID == "mariner" {
-			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemAzureLinux, Suffix: m.OSVersionID}
+			// OSV.dev keys Azure Linux advisories by major version only (e.g.
+			// "Azure Linux:3"), while VERSION_ID in /etc/os-release is "3.0", so trim
+			// to the major version only.
+			majorVersion, _, _ := strings.Cut(m.OSVersionID, ".")
+			return osvecosystem.Parsed{Ecosystem: osvconstants.EcosystemAzureLinux, Suffix: majorVersion}
 		}
 		if m.OSID == "opensuse-leap" {
 			// OSV.dev openSUSE advisories use the suffix "Leap X.Y"

@@ -56,6 +56,8 @@ func Parse(str string, ecosystem string) (Version, error) {
 		return ParseAlpineVersion(str)
 	case "Alpine":
 		return ParseAlpineVersion(str)
+	case "Azure Linux":
+		return ParseRedHatVersion(str), nil
 	case "BellSoft Hardened Containers":
 		return ParseAlpineVersion(str)
 	case "Bitnami":

@@ -502,7 +502,7 @@ func TestEcosystemRPM(t *testing.T) {
 				OSID:        "azurelinux",
 				OSVersionID: "3.0",
 			},
-			want: "Azure Linux:3.0",
+			want: "Azure Linux:3",
 		},
 		{
 			desc: "Azure_Linux_mariner_with_version",
@@ -510,7 +510,7 @@ func TestEcosystemRPM(t *testing.T) {
 				OSID:        "mariner",
 				OSVersionID: "2.0",
 			},
-			want: "Azure Linux:2.0",
+			want: "Azure Linux:2",
 		},
 		{
 			desc: "Azure_Linux_no_version",
