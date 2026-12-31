@@ -16,6 +16,8 @@ package datasource_test
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -286,6 +288,63 @@ func TestUpdateDefaultRegistry(t *testing.T) {
 	if !reflect.DeepEqual(gotVersions, wantVersions) {
 		t.Errorf("GetVersions(%s, %s):\ngot %v\nwant %v\n", "org.example", "x.y.z", gotVersions, wantVersions)
 	}
+}
+
+func TestGetVersionsRepositoryPolicyAndContextCanceled(t *testing.T) {
+	srv := clienttest.NewMockHTTPServer(t)
+	srv.SetResponse(t, "org/example/x.y.z/maven-metadata.xml", []byte(`
+	<metadata>
+	  <groupId>org.example</groupId>
+	  <artifactId>x.y.z</artifactId>
+	  <versioning>
+	    <versions>
+	      <version>1.0.0</version>
+	      <version>2.0.0-SNAPSHOT</version>
+	    </versions>
+	  </versioning>
+	</metadata>`))
+
+	t.Run("releases_only_filters_snapshots", func(t *testing.T) {
+		client, err := datasource.NewMavenRegistryAPIClient(t.Context(), datasource.MavenRegistry{URL: srv.URL, ReleasesEnabled: true}, "", false, false, srv.Client(), nil)
+		if err != nil {
+			t.Fatalf("NewMavenRegistryAPIClient() unexpected error: %v", err)
+		}
+		got, err := client.GetVersions(t.Context(), "org.example", "x.y.z")
+		if err != nil {
+			t.Fatalf("GetVersions() unexpected error: %v", err)
+		}
+		want := []maven.String{"1.0.0"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("GetVersions() = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("snapshots_only_filters_releases", func(t *testing.T) {
+		client, err := datasource.NewMavenRegistryAPIClient(t.Context(), datasource.MavenRegistry{URL: srv.URL, SnapshotsEnabled: true}, "", false, false, srv.Client(), nil)
+		if err != nil {
+			t.Fatalf("NewMavenRegistryAPIClient() unexpected error: %v", err)
+		}
+		got, err := client.GetVersions(t.Context(), "org.example", "x.y.z")
+		if err != nil {
+			t.Fatalf("GetVersions() unexpected error: %v", err)
+		}
+		want := []maven.String{"2.0.0-SNAPSHOT"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("GetVersions() = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("context_canceled_returns_error", func(t *testing.T) {
+		client, err := datasource.NewMavenRegistryAPIClient(t.Context(), datasource.MavenRegistry{URL: srv.URL, ReleasesEnabled: true}, "", false, false, srv.Client(), nil)
+		if err != nil {
+			t.Fatalf("NewMavenRegistryAPIClient() unexpected error: %v", err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := client.GetVersions(ctx, "org.example", "x.y.z"); !errors.Is(err, context.Canceled) {
+			t.Errorf("GetVersions() error = %v, want %v", err, context.Canceled)
+		}
+	})
 }
 
 func TestMavenLocalRegistry(t *testing.T) {
