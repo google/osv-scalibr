@@ -15,10 +15,26 @@
 package internal
 
 import (
+	"fmt"
+	"io/fs"
 	"testing"
 
+	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/testing/fakefs"
 )
+
+// wrappingFS wraps Open errors with fmt.Errorf, like the container image layer FS does.
+type wrappingFS struct {
+	scalibrfs.FS
+}
+
+func (w wrappingFS) Open(name string) (fs.File, error) {
+	f, err := w.FS.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open %s: %w", name, err)
+	}
+	return f, nil
+}
 
 func TestGitignoreMatch(t *testing.T) {
 	tests := []struct {
@@ -65,6 +81,14 @@ func TestGitignoreMatch(t *testing.T) {
 
 func TestParseDirForGitignoreFileDoesntExist(t *testing.T) {
 	_, err := ParseDirForGitignore(fakefs.DirFS(t, fakefs.CopyTestData(t, ".")), "testdata/nonexistent")
+	if err != nil {
+		t.Fatalf("ParseDirForGitignore(testdata/nonexistent): %v", err)
+	}
+}
+
+func TestParseDirForGitignoreFileDoesntExistWrappedError(t *testing.T) {
+	fsys := wrappingFS{fakefs.DirFS(t, fakefs.CopyTestData(t, "."))}
+	_, err := ParseDirForGitignore(fsys, "testdata/nonexistent")
 	if err != nil {
 		t.Fatalf("ParseDirForGitignore(testdata/nonexistent): %v", err)
 	}

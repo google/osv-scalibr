@@ -16,6 +16,7 @@ package internal
 
 import (
 	"bufio"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -50,7 +51,7 @@ func ParseDirForGitignore(fs scalibrfs.FS, dirPath string) (GitignorePattern, er
 	filePath := path.Join(dirPath, ".gitignore")
 	f, err := fs.Open(filePath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, err
