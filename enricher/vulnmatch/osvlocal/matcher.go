@@ -86,7 +86,7 @@ func (matcher *localMatcher) MatchVulnerabilities(ctx context.Context, pkg *extr
 		return nil, err
 	}
 
-	return VulnerabilitiesAffectingPackage(db.Vulnerabilities, pkg), nil
+	return VulnerabilitiesAffectingPackage(db.candidates(pkg), pkg), nil
 }
 
 func (matcher *localMatcher) loadDBFromCache(ctx context.Context, eco osvconstants.Ecosystem, invs []*extractor.Package) (*zipDB, error) {

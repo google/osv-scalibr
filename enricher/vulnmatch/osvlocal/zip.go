@@ -49,7 +49,9 @@ type zipDB struct {
 	StoredAt string
 	// the vulnerabilities that are loaded into this database
 	Vulnerabilities []*osvpb.Vulnerability
-	httpClient      *http.Client
+	// the vulnerabilities that name each package, by normalized package name
+	byName     map[string][]*osvpb.Vulnerability
+	httpClient *http.Client
 }
 
 var errOfflineDatabaseNotFound = errors.New("no offline version of the OSV database is available")
@@ -277,6 +279,8 @@ func (db *zipDB) load(ctx context.Context, names []string) error {
 		db.loadZipFile(zipFile, names)
 	}
 
+	db.byName = indexByName(db.Vulnerabilities)
+
 	return nil
 }
 
@@ -304,6 +308,41 @@ func newZippedDB(ctx context.Context, dbBasePath, name, url string, offline bool
 	}
 
 	return db, nil
+}
+
+// indexByName groups the advisories by the names of the packages they are about,
+// keeping their order.
+func indexByName(allVulns []*osvpb.Vulnerability) map[string][]*osvpb.Vulnerability {
+	byName := map[string][]*osvpb.Vulnerability{}
+
+	for _, vulnerability := range allVulns {
+		for _, affected := range vulnerability.GetAffected() {
+			// normalized as in vulns.IsAffected, which skips unknown ecosystems
+			eco, err := osvecosystem.Parse(affected.GetPackage().GetEcosystem())
+			if affected.GetPackage() == nil || err != nil {
+				continue
+			}
+			name := eco.NormalizePackageName(affected.GetPackage().GetName())
+
+			if vs := byName[name]; len(vs) == 0 || vs[len(vs)-1] != vulnerability {
+				byName[name] = append(vs, vulnerability)
+			}
+		}
+	}
+
+	return byName
+}
+
+// candidates returns the advisories that could affect pkg.
+func (db *zipDB) candidates(pkg *extractor.Package) []*osvpb.Vulnerability {
+	np := osvutil.ParsePackage(pkg)
+
+	// GIT packages are also matched by repository, which the index does not cover
+	if np.Ecosystem.IsEmpty() || np.Ecosystem.Ecosystem == "GIT" {
+		return db.Vulnerabilities
+	}
+
+	return db.byName[np.Ecosystem.NormalizePackageName(np.Name)]
 }
 
 // VulnerabilitiesAffectingPackage returns the vulnerabilities affecting pkg.
