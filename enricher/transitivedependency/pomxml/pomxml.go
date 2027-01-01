@@ -224,8 +224,9 @@ func (e Enricher) extract(ctx context.Context, packages []*extractor.Package, in
 	if err := datasource.NewMavenDecoder(input.Reader).Decode(&project); err != nil {
 		return inventory.Inventory{}, fmt.Errorf("could not extract: %w", err)
 	}
-	// Empty JDK and ActivationOS indicates merging the default profiles.
-	if err := project.MergeProfiles("", maven.ActivationOS{}); err != nil {
+	// Merge profiles activated by the assumed JDK version, so dependency
+	// versions managed in JDK-activated profiles are not lost.
+	if err := project.MergeProfiles(maven.JDKProfileActivation, maven.ActivationOS{}); err != nil {
 		return inventory.Inventory{}, fmt.Errorf("failed to merge profiles: %w", err)
 	}
 	// Interpolate the repositories so that properties are resolved.
