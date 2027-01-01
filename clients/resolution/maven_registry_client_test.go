@@ -398,3 +398,78 @@ func TestMavenRegistryClientContextCanceled(t *testing.T) {
 		t.Errorf("Requirements() retry diff (-want +got):\n%s", diff)
 	}
 }
+
+func TestMavenRegistryClientParentVersionRange(t *testing.T) {
+	srv := clienttest.NewMockHTTPServer(t)
+	// The parent is declared with a version range, as in the published POM
+	// for dev.openfeature.contrib.tools:flagd-api:1.0.0, whose parent is
+	// dev.openfeature.contrib:parent:[1.0,2.0).
+	srv.SetResponse(t, "org/example/app/1/app-1.pom", []byte(`
+	<project>
+	  <parent>
+	    <groupId>org.example</groupId>
+	    <artifactId>parent</artifactId>
+	    <version>[1.0,2.0)</version>
+	  </parent>
+	  <groupId>org.example</groupId>
+	  <artifactId>app</artifactId>
+	  <version>1</version>
+	  <dependencies>
+	    <dependency>
+	      <groupId>org.example</groupId>
+	      <artifactId>lib</artifactId>
+	      <version>${project.parent.version}</version>
+	    </dependency>
+	  </dependencies>
+	</project>`))
+	srv.SetResponse(t, "org/example/parent/maven-metadata.xml", []byte(`
+	<metadata>
+	  <groupId>org.example</groupId>
+	  <artifactId>parent</artifactId>
+	  <versioning>
+	    <versions>
+	      <version>1.10</version>
+	      <version>1.9</version>
+	      <version>2.0</version>
+	    </versions>
+	  </versioning>
+	</metadata>`))
+	for _, v := range []string{"1.9", "1.10", "2.0"} {
+		srv.SetResponse(t, "org/example/parent/"+v+"/parent-"+v+".pom", []byte(`
+		<project>
+		  <groupId>org.example</groupId>
+		  <artifactId>parent</artifactId>
+		  <version>`+v+`</version>
+		  <packaging>pom</packaging>
+		</project>`))
+	}
+
+	client, err := resolution.NewMavenRegistryClient(t.Context(), srv.URL, t.TempDir(), false, true, srv.Client(), nil)
+	if err != nil {
+		t.Fatalf("NewMavenRegistryClient failed: %v", err)
+	}
+	vk := resolve.VersionKey{
+		PackageKey:  resolve.PackageKey{System: resolve.Maven, Name: "org.example:app"},
+		VersionType: resolve.Concrete,
+		Version:     "1",
+	}
+	reqs, err := client.Requirements(t.Context(), vk)
+	if err != nil {
+		t.Fatalf("Requirements() failed: %v", err)
+	}
+	// Maven resolves a parent version range to the highest matching
+	// version: 1.10, not 1.9 (numeric, not lexicographic) and not 2.0
+	// (excluded by the range). ${project.parent.version} is the resolved
+	// version.
+	want := []resolve.RequirementVersion{{
+		VersionKey: resolve.VersionKey{
+			PackageKey:  resolve.PackageKey{System: resolve.Maven, Name: "org.example:lib"},
+			VersionType: resolve.Requirement,
+			Version:     "1.10",
+		},
+		Type: dep.NewType(),
+	}}
+	if diff := cmp.Diff(want, reqs); diff != "" {
+		t.Errorf("Requirements() diff (-want +got):\n%s", diff)
+	}
+}

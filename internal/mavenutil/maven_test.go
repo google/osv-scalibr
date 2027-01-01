@@ -233,3 +233,46 @@ func TestDiscoverModules(t *testing.T) {
 		})
 	}
 }
+
+func TestIsVersionRange(t *testing.T) {
+	tests := []struct {
+		version string
+		want    bool
+	}{
+		{"1.0", false},
+		{"1.0-SNAPSHOT", false},
+		{"[1.0,2.0)", true},
+		{"(,1.0]", true},
+		{"[1.0]", true},
+		{"(,1.0],[1.2,)", true},
+		{" [1.0,2.0) ", true},
+	}
+	for _, test := range tests {
+		if got := isVersionRange(test.version); got != test.want {
+			t.Errorf("isVersionRange(%q) = %v, want %v", test.version, got, test.want)
+		}
+	}
+}
+
+func TestVersionInRange(t *testing.T) {
+	tests := []struct {
+		versionRange, version string
+		want                  bool
+	}{
+		{"[1.0,2.0)", "0.9", false},
+		{"[1.0,2.0)", "1.0", true},
+		{"[1.0,2.0)", "1.10", true},
+		{"[1.0,2.0)", "2.0", false},
+		{"[1.0,2.0)", "2.0.0", false},
+		{"[1.0]", "1.0.0", true},
+		{"[1.0]", "1.0.1", false},
+		{"(,1.0],[1.2,)", "1.1", false},
+		{"(,1.0],[1.2,)", "1.2", true},
+		{"not a range", "1.0", false},
+	}
+	for _, test := range tests {
+		if got := versionInRange(test.versionRange, test.version); got != test.want {
+			t.Errorf("versionInRange(%q, %q) = %v, want %v", test.versionRange, test.version, got, test.want)
+		}
+	}
+}
