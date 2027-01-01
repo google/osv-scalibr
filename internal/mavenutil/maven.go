@@ -87,10 +87,11 @@ func MergeParents(ctx context.Context, current maven.Parent, result *maven.Proje
 
 		var proj maven.Project
 		parentFoundLocally := false
+		resolvedVersion := current.Version
 		if allowLocal {
 			var parentPath string
 			var err error
-			parentFoundLocally, parentPath, err = loadParentLocal(opts.Input, current, currentPath, &proj)
+			parentFoundLocally, parentPath, resolvedVersion, err = loadParentLocal(opts.Input, current, currentPath, &proj)
 			if err != nil {
 				return fmt.Errorf("failed to load parent at %s: %w", currentPath, err)
 			}
@@ -103,10 +104,17 @@ func MergeParents(ctx context.Context, current maven.Parent, result *maven.Proje
 			// allow parsing parent pom.xml locally anymore.
 			allowLocal = false
 			var err error
-			proj, err = loadParentRemote(ctx, opts.Client, current, n)
+			proj, resolvedVersion, err = loadParentRemote(ctx, opts.Client, current, n)
 			if err != nil {
 				return fmt.Errorf("failed to load parent from remote: %w", err)
 			}
+		}
+		if n == opts.InitialParentIndex && isVersionRange(string(current.Version)) {
+			// The project's own parent was declared with a version range.
+			// Record the resolved version so that ${project.parent.version}
+			// interpolates to the version Maven would have selected, not
+			// to the range itself.
+			result.Parent.Version = resolvedVersion
 		}
 		// Use an empty JDK string and ActivationOS here to merge the default profiles.
 		if err := result.MergeProfiles("", maven.ActivationOS{}); err != nil {
@@ -136,50 +144,141 @@ func MergeParents(ctx context.Context, current maven.Parent, result *maven.Proje
 }
 
 // loadParentLocal loads a parent Maven project from local file system
-// and returns whether parent is found locally as well as parent path.
-func loadParentLocal(input *filesystem.ScanInput, parent maven.Parent, path string, result *maven.Project) (bool, string, error) {
+// and returns whether parent is found locally, the parent path, and the
+// version of the parent that was found. When the parent is declared with
+// a version range, a local parent whose version is in the range counts
+// as found, and its version is the resolved version.
+func loadParentLocal(input *filesystem.ScanInput, parent maven.Parent, path string, result *maven.Project) (bool, string, maven.String, error) {
 	parentPath := ParentPOMPath(input, path, string(parent.RelativePath))
 	if parentPath == "" {
-		return false, "", nil
+		return false, "", parent.Version, nil
 	}
 	f, err := input.FS.Open(parentPath)
 	if err != nil {
-		return false, "", fmt.Errorf("failed to open parent file %s: %w", parentPath, err)
+		return false, "", parent.Version, fmt.Errorf("failed to open parent file %s: %w", parentPath, err)
 	}
 	err = pom.NewDecoder(f).Decode(result)
 	if closeErr := f.Close(); closeErr != nil {
-		return false, "", fmt.Errorf("failed to close file: %w", err)
+		return false, "", parent.Version, fmt.Errorf("failed to close file: %w", closeErr)
 	}
 	if err != nil {
-		return false, "", fmt.Errorf("failed to unmarshal project: %w", err)
+		return false, "", parent.Version, fmt.Errorf("failed to unmarshal project: %w", err)
 	}
-	if ProjectKey(*result) != parent.ProjectKey || result.Packaging != "pom" {
+	key := ProjectKey(*result)
+	if result.Packaging != "pom" || key.GroupID != parent.GroupID || key.ArtifactID != parent.ArtifactID {
 		// Only mark parent as found when the identifiers and packaging are expected.
-		return false, "", nil
+		return false, "", parent.Version, nil
 	}
-	return true, parentPath, nil
+	if isVersionRange(string(parent.Version)) {
+		if !versionInRange(string(parent.Version), string(key.Version)) {
+			return false, "", parent.Version, nil
+		}
+		return true, parentPath, key.Version, nil
+	}
+	if key != parent.ProjectKey {
+		return false, "", parent.Version, nil
+	}
+	return true, parentPath, parent.Version, nil
 }
 
-// loadParentRemote loads a parent from remote registry.
-func loadParentRemote(ctx context.Context, mavenClient *datasource.MavenRegistryAPIClient, parent maven.Parent, parentIndex int) (maven.Project, error) {
+// loadParentRemote loads a parent from remote registry, returning the
+// parent project and the version it was resolved to. A parent declared
+// with a version range (for example [1.0,2.0)) is resolved first, the
+// way Maven resolves it: to the highest available version in the range.
+func loadParentRemote(ctx context.Context, mavenClient *datasource.MavenRegistryAPIClient, parent maven.Parent, parentIndex int) (maven.Project, maven.String, error) {
 	if mavenClient == nil {
 		// The client is not available, so return an empty project.
-		return maven.Project{}, nil
+		return maven.Project{}, parent.Version, nil
 	}
 
-	proj, err := mavenClient.GetProject(ctx, string(parent.GroupID), string(parent.ArtifactID), string(parent.Version))
+	version := parent.Version
+	if isVersionRange(string(version)) {
+		resolved, err := resolveVersionRange(ctx, mavenClient, parent.GroupID, parent.ArtifactID, version)
+		if err != nil {
+			return maven.Project{}, parent.Version, err
+		}
+		version = resolved
+	}
+
+	proj, err := mavenClient.GetProject(ctx, string(parent.GroupID), string(parent.ArtifactID), string(version))
 	if err != nil {
-		return maven.Project{}, fmt.Errorf("failed to get Maven project %s:%s:%s: %w", parent.GroupID, parent.ArtifactID, parent.Version, err)
+		return maven.Project{}, parent.Version, fmt.Errorf("failed to get Maven project %s:%s:%s: %w", parent.GroupID, parent.ArtifactID, version, err)
 	}
 	if parentIndex > 0 && proj.Packaging != "pom" {
 		// A parent project should only be of "pom" packaging type.
-		return maven.Project{}, fmt.Errorf("invalid packaging for parent project %s", proj.Packaging)
+		return maven.Project{}, parent.Version, fmt.Errorf("invalid packaging for parent project %s", proj.Packaging)
 	}
-	if ProjectKey(proj) != parent.ProjectKey {
-		// The identifiers in parent does not match what we want.
-		return maven.Project{}, fmt.Errorf("parent identifiers mismatch: %v, expect %v", proj.ProjectKey, parent.ProjectKey)
+	expect := parent.ProjectKey
+	expect.Version = version
+	if key := ProjectKey(proj); key != expect && !(isVersionRange(string(parent.Version)) && key.GroupID == expect.GroupID && key.ArtifactID == expect.ArtifactID && key.Version == "") {
+		// The identifiers in parent does not match what we want. A parent
+		// POM fetched by its resolved coordinates may omit its own
+		// version (inheriting it from its parent); that is not a
+		// mismatch when the declared version was a range.
+		return maven.Project{}, parent.Version, fmt.Errorf("parent identifiers mismatch: %v, expect %v", proj.ProjectKey, expect)
 	}
-	return proj, nil
+	return proj, version, nil
+}
+
+// isVersionRange reports whether a Maven version string is a version
+// range such as [1.0,2.0), (,1.0] or [1.0], as opposed to a plain
+// (soft) version such as 1.0. Ranges are the only version syntax that
+// starts with a bracket; see
+// https://maven.apache.org/pom.html#dependency-version-requirement-specification
+func isVersionRange(version string) bool {
+	version = strings.TrimSpace(version)
+	return strings.HasPrefix(version, "[") || strings.HasPrefix(version, "(")
+}
+
+// versionInRange reports whether version is in the given Maven version
+// range. Range parsing and Maven version comparison (numeric segments,
+// so 1.10 > 1.9, trailing zeros equal, qualifiers ordered) are provided
+// by deps.dev/util/semver.
+func versionInRange(versionRange, version string) bool {
+	constraint, err := semver.Maven.ParseConstraint(versionRange)
+	if err != nil {
+		return false
+	}
+	return constraint.Match(version)
+}
+
+// resolveVersionRange resolves a Maven version range for a parent to
+// the highest available version in the range, matching Maven's
+// behaviour. The available versions come from the registries'
+// maven-metadata.xml, so the result depends on the state of the
+// registry at scan time: publishing a new version inside the range
+// changes what the same POM resolves to. That is inherent to how Maven
+// treats parent version ranges.
+//
+// Snapshot versions are not considered unless the range itself mentions
+// SNAPSHOT, again matching Maven. The deprecated LATEST and RELEASE
+// meta-versions are not ranges and are not handled here.
+func resolveVersionRange(ctx context.Context, mavenClient *datasource.MavenRegistryAPIClient, groupID, artifactID, versionRange maven.String) (maven.String, error) {
+	constraint, err := semver.Maven.ParseConstraint(string(versionRange))
+	if err != nil {
+		return "", fmt.Errorf("failed to parse parent version range %s:%s:%s: %w", groupID, artifactID, versionRange, err)
+	}
+	versions, err := mavenClient.GetVersions(ctx, string(groupID), string(artifactID))
+	if err != nil {
+		return "", fmt.Errorf("failed to list versions of parent %s:%s: %w", groupID, artifactID, err)
+	}
+	allowSnapshots := strings.Contains(string(versionRange), "SNAPSHOT")
+	var best maven.String
+	for _, v := range versions {
+		if !allowSnapshots && strings.HasSuffix(string(v), "-SNAPSHOT") {
+			continue
+		}
+		if !constraint.Match(string(v)) {
+			continue
+		}
+		if best == "" || semver.Maven.Compare(string(v), string(best)) > 0 {
+			best = v
+		}
+	}
+	if best == "" {
+		return "", fmt.Errorf("no available version of parent %s:%s matches range %s", groupID, artifactID, versionRange)
+	}
+	return best, nil
 }
 
 // ProjectKey returns a project key with empty groupId/version
@@ -354,7 +453,7 @@ func DiscoverModules(scanRoot *scalibrfs.ScanRoot, initialPaths []string, client
 			continue
 		}
 
-		// Empty JDK and ActivationOS indicates merging the default profiles.
+		// Merge profiles activated by the assumed JDK version.
 		if err := project.MergeProfiles("", maven.ActivationOS{}); err != nil {
 			log.Errorf("Failed to merge profiles for pom.xml at %s: %v", path, err)
 			continue
