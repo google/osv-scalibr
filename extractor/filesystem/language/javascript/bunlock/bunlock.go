@@ -137,11 +137,13 @@ func (e Extractor) Extract(ctx context.Context, input *filesystem.ScanInput) (in
 		return inventory.Inventory{}, fmt.Errorf("could not extract: %w", err)
 	}
 
-	if err := json.Unmarshal(jsonc.ToJSON(b), &parsedLockfile); err != nil {
+	// ToJSON blanks out comments and trailing commas, so offsets and lines are unchanged
+	data := jsonc.ToJSON(b)
+	if err := json.Unmarshal(data, &parsedLockfile); err != nil {
 		return inventory.Inventory{}, fmt.Errorf("could not extract %w", err)
 	}
 
-	finder := linefinder.NewJSONLineFinder(b)
+	finder := linefinder.NewJSONLineFinder(data)
 	packages := make([]*extractor.Package, 0, len(parsedLockfile.Packages))
 
 	var errs []error
