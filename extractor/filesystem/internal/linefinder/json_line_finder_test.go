@@ -16,6 +16,8 @@ package linefinder
 
 import (
 	"testing"
+
+	"github.com/tidwall/gjson"
 )
 
 func TestJSONLineFinder(t *testing.T) {
@@ -81,5 +83,28 @@ func TestJSONLineFinder(t *testing.T) {
 				t.Errorf("LineOf(%q) = %d, want %d", tc.path, got, tc.wantLine)
 			}
 		})
+	}
+}
+
+// A finder reuses what it has scanned, so check that later lookups still agree
+// with gjson.Get, including for keys that need escaping.
+func TestJSONLineFinder_RepeatedLookups(t *testing.T) {
+	json := "{\n\"a\": {\n\"x.y\": 1,\n\"x\": {\"y\":\n2},\n\"\": 3,\n\"q*\\\"\": 4,\n\"d\": 5,\n\"d\": {\"e\": 9}\n},\n\"l\": [\n7,\n{\"name\":\n8}\n]\n}"
+	paths := []string{
+		"a", `a.x\.y`, "a.x", "a.x.y", "a.", "a." + gjson.Escape(`q*"`), "a.d", "a.missing",
+		"a.d.e", "d.e", "l", "l.0", "l.1.name", "l.2", "l.name", "l.#", "a.x*", "", "missing.x",
+	}
+
+	finder := NewJSONLineFinder([]byte(json))
+	for range 2 {
+		for _, path := range paths {
+			want := 0
+			if res := gjson.Get(json, path); res.Exists() {
+				want = NewOffsetFinder([]byte(json)).LineOfOffset(res.Index)
+			}
+			if got := finder.LineOf(path); got != want {
+				t.Errorf("LineOf(%q) = %d, want %d", path, got, want)
+			}
+		}
 	}
 }
