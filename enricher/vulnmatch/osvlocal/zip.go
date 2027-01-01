@@ -26,7 +26,6 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/vulns"
@@ -190,8 +189,9 @@ func (db *zipDB) fetchZip(ctx context.Context) (*zip.ReadCloser, error) {
 // of the named packages, so that vulnerabilities can be filtered out early.
 //
 // Only the name is considered, and the incoming names are expected to be
-// already normalized based on their ecosystem using osvecosystem.Parsed
-func mightAffectPackagesBytes(content []byte, names []string) bool {
+// already normalized based on their ecosystem using osvecosystem.Parsed, with
+// repos holding the same names passed through vulns.NormalizeRepo
+func mightAffectPackagesBytes(content []byte, names, repos map[string]bool) bool {
 	affected := gjson.GetBytes(content, "affected")
 
 	for _, pkg := range affected.Get("#.package").Array() {
@@ -200,20 +200,16 @@ func mightAffectPackagesBytes(content []byte, names []string) bool {
 		eco, _ := osvecosystem.Parse(pkg.Get("ecosystem").String())
 		pkgName := eco.NormalizePackageName(pkg.Get("name").String())
 
-		if slices.Contains(names, pkgName) {
+		if names[pkgName] {
 			return true
 		}
 	}
 
-	for _, repos := range affected.Get("#.ranges.#.repo").Array() {
-		for _, repo := range repos.Array() {
-			repoName := vulns.NormalizeRepo(repo.String())
-
-			// "name" will be the git repository in the case of the GIT ecosystem
-			for _, name := range names {
-				if repoName == vulns.NormalizeRepo(name) {
-					return true
-				}
+	// "name" will be the git repository in the case of the GIT ecosystem
+	for _, ranges := range affected.Get("#.ranges.#.repo").Array() {
+		for _, repo := range ranges.Array() {
+			if repos[vulns.NormalizeRepo(repo.String())] {
+				return true
 			}
 		}
 	}
@@ -223,7 +219,7 @@ func mightAffectPackagesBytes(content []byte, names []string) bool {
 
 // Loads the given zip file into the database as an OSV.
 // It is assumed that the file is JSON and in the working directory of the db
-func (db *zipDB) loadZipFile(zipFile *zip.File, names []string) {
+func (db *zipDB) loadZipFile(zipFile *zip.File, names, repos map[string]bool) {
 	file, err := zipFile.Open()
 	if err != nil {
 		return
@@ -237,7 +233,7 @@ func (db *zipDB) loadZipFile(zipFile *zip.File, names []string) {
 
 	// if we have been provided a list of package names, only load advisories
 	// that might actually affect those packages, rather than all advisories
-	if len(names) > 0 && !mightAffectPackagesBytes(content, names) {
+	if len(names) > 0 && !mightAffectPackagesBytes(content, names, repos) {
 		return
 	}
 
@@ -268,13 +264,21 @@ func (db *zipDB) load(ctx context.Context, names []string) error {
 	}
 	defer zipReader.Close()
 
+	// sets, as every package of every advisory is looked up in them
+	nameSet := make(map[string]bool, len(names))
+	repoSet := make(map[string]bool, len(names))
+	for _, name := range names {
+		nameSet[name] = true
+		repoSet[vulns.NormalizeRepo(name)] = true
+	}
+
 	// Read all the files from the zip archive
 	for _, zipFile := range zipReader.File {
 		if !strings.HasSuffix(zipFile.Name, ".json") {
 			continue
 		}
 
-		db.loadZipFile(zipFile, names)
+		db.loadZipFile(zipFile, nameSet, repoSet)
 	}
 
 	return nil
