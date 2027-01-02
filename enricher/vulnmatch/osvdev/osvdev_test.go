@@ -83,6 +83,27 @@ func TestEnrich(t *testing.T) {
 				Source: jsmeta.Local,
 			},
 		}
+		// Go build info sentinel for a main module without a concrete version.
+		// The fake client has advisories keyed by "(devel)" so a regression that
+		// sends the sentinel as a version query fails.
+		goDevelPkg = &extractor.Package{
+			Name:     "github.com/golang-jwt/jwt/v4",
+			Version:  "(devel)",
+			PURLType: purl.TypeGolang,
+		}
+		goDevelWithCommitPkg = &extractor.Package{
+			Name:     "github.com/golang-jwt/jwt/v4",
+			Version:  "(devel)",
+			PURLType: purl.TypeGolang,
+			SourceCode: &extractor.SourceCodeIdentifier{
+				Commit: "68593b1bb80b302c2e552685dc8a029797ec832e",
+			},
+		}
+		goReleasedPkg = &extractor.Package{
+			Name:     "github.com/golang-jwt/jwt/v4",
+			Version:  "4.5.1",
+			PURLType: purl.TypeGolang,
+		}
 		dpkgSrcPkg = &extractor.Package{
 			Name:     "bash",
 			Version:  "5.1-6",
@@ -474,6 +495,8 @@ func TestEnrich(t *testing.T) {
 			}),
 		}
 		goStdlibVuln        = osvpb.Vulnerability{Id: "GO-STDLIB-VULN"}
+		goDevelVuln         = osvpb.Vulnerability{Id: "GO-DEVEL-PLACEHOLDER"}
+		goReleasedVuln      = osvpb.Vulnerability{Id: "GO-2025-3553"}
 		gitVuln             = osvpb.Vulnerability{Id: "GIT-VULN"}
 		gitCommitVuln       = osvpb.Vulnerability{Id: "GIT-COMMIT-VULN"}
 		dpkgSrcVuln         = osvpb.Vulnerability{Id: "DPKG-SRC-VULN"}
@@ -489,6 +512,8 @@ func TestEnrich(t *testing.T) {
 		fmt.Sprintf("%s:%s:", jsPkg.Name, jsPkg.Version): {&jsVuln1, &jsVuln2},
 		fmt.Sprintf("%s:%s:", pyPkg.Name, pyPkg.Version): {&pyPkgSameVulnAsFzf},
 		"stdlib:1.18.99:":                            {&goStdlibVuln},
+		"github.com/golang-jwt/jwt/v4:(devel):":      {&goDevelVuln},
+		"github.com/golang-jwt/jwt/v4:4.5.1:":        {&goReleasedVuln},
 		"github.com/some/repo:1.0.0:":                {&gitVuln},
 		"::68593b1bb80b302c2e552685dc8a029797ec832e": {&gitCommitVuln},
 		"bash-source:5.1-6:":                         {&dpkgSrcVuln},
@@ -676,6 +701,25 @@ func TestEnrich(t *testing.T) {
 			name:             "local_npm_package_skipped",
 			packages:         []*extractor.Package{localNpmPkg},
 			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:             "go_devel_placeholder_not_matched",
+			packages:         []*extractor.Package{goDevelPkg},
+			wantPackageVulns: []*inventory.PackageVuln{},
+		},
+		{
+			name:     "go_devel_with_commit_falls_back_to_commit_query",
+			packages: []*extractor.Package{goDevelWithCommitPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &gitCommitVuln, Package: goDevelWithCommitPkg, Plugins: []string{osvdev.Name}},
+			},
+		},
+		{
+			name:     "go_released_version_still_matched",
+			packages: []*extractor.Package{goReleasedPkg},
+			wantPackageVulns: []*inventory.PackageVuln{
+				{Vulnerability: &goReleasedVuln, Package: goReleasedPkg, Plugins: []string{osvdev.Name}},
+			},
 		},
 	}
 
