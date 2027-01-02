@@ -100,6 +100,10 @@ type chainLayer struct {
 	chainID      digest.Digest
 	fileNodeTree *RootNode
 	latestLayer  image.Layer
+	// whiteouts holds the paths deleted by the layers processed so far. Since
+	// layers are processed latest first, these paths and everything under them
+	// are hidden in the layers that are still to be processed.
+	whiteouts map[string]struct{}
 }
 
 // FS returns a scalibrfs.FS that can be used to scan for inventory.

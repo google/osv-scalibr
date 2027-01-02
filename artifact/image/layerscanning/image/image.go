@@ -567,7 +567,12 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 		return errors.New("no chain layers provided, this should not happen")
 	}
 
-	currentChainLayer := chainLayersToFill[0]
+	layer := chainLayersToFill[0].latestLayer.(*Layer)
+
+	// Whiteouts only apply to lower layers, wherever they are in the tar. They
+	// are set aside until all the files of this layer have been added, so that
+	// they can't hide any of them.
+	var whiteouts []*virtualFile
 
 	for {
 		header, err := tarReader.Next()
@@ -655,23 +660,50 @@ func fillChainLayersWithFilesFromTar(img *Image, tarReader *tar.Reader, chainLay
 			return fmt.Errorf("failed to handle tar entry with path %s: %w", virtualPath, err)
 		}
 
-		layer := currentChainLayer.latestLayer.(*Layer)
+		if isWhiteout {
+			whiteouts = append(whiteouts, newVirtualFile)
+			continue
+		}
+		addVirtualFile(newVirtualFile, layer, chainLayersToFill)
+	}
 
-		// If the virtual path has any directories and those directories have not been populated, then
-		// populate them with file nodes.
-		populateEmptyDirectoryNodes(virtualPath, layer, chainLayersToFill)
+	applyWhiteouts(whiteouts, layer, chainLayersToFill)
+	return nil
+}
 
-		// Add the fileNode to the node tree of the underlying layer.
-		if err := layer.fileNodeTree.Insert(virtualPath, newVirtualFile); err != nil {
-			log.Warnf("failed to insert virtual file %q into layer: %v", virtualPath, err)
+// applyWhiteouts hides the whited out paths in the layers below the given one.
+// It must be called after all the other files of the layer have been added.
+func applyWhiteouts(whiteouts []*virtualFile, layer *Layer, chainLayersToFill []*chainLayer) {
+	for _, file := range whiteouts {
+		// If the layer also creates the path again, then the new file is kept.
+		if node, _ := layer.fileNodeTree.Get(file.virtualPath, false); node == nil {
+			addVirtualFile(file, layer, chainLayersToFill)
 		}
 
-		// In each outer loop, a layer is added to each relevant output chainLayer slice. Because the
-		// outer loop is looping backwards (latest layer first), we ignore any files that are already in
-		// each chainLayer, as they would have been overwritten.
-		fillChainLayersWithVirtualFile(chainLayersToFill, newVirtualFile)
+		for _, chainLayer := range chainLayersToFill {
+			if chainLayer.whiteouts == nil {
+				chainLayer.whiteouts = make(map[string]struct{})
+			}
+			chainLayer.whiteouts[file.virtualPath] = struct{}{}
+		}
 	}
-	return nil
+}
+
+// addVirtualFile adds a file to its layer and to the chain layers that contain the layer.
+func addVirtualFile(file *virtualFile, layer *Layer, chainLayersToFill []*chainLayer) {
+	// If the virtual path has any directories and those directories have not been populated, then
+	// populate them with file nodes.
+	populateEmptyDirectoryNodes(file.virtualPath, layer, chainLayersToFill)
+
+	// Add the fileNode to the node tree of the underlying layer.
+	if err := layer.fileNodeTree.Insert(file.virtualPath, file); err != nil {
+		log.Warnf("failed to insert virtual file %q into layer: %v", file.virtualPath, err)
+	}
+
+	// In each outer loop, a layer is added to each relevant output chainLayer slice. Because the
+	// outer loop is looping backwards (latest layer first), we ignore any files that are already in
+	// each chainLayer, as they would have been overwritten.
+	fillChainLayersWithVirtualFile(chainLayersToFill, file)
 }
 
 // populateEmptyDirectoryNodes populates the chain layers with file nodes for any directory paths
@@ -819,26 +851,12 @@ func fillChainLayersWithVirtualFile(chainLayersToFill []*chainLayer, newNode *vi
 	}
 }
 
-// inWhiteoutDir returns whether the file is in a whiteout directory.
+// inWhiteoutDir returns whether the file is in a directory that was deleted by a later layer.
 func inWhiteoutDir(layer *chainLayer, filePath string) bool {
-	for filePath != "" {
-		dirname := path.Dir(filePath)
-		if filePath == dirname {
-			break
-		}
-
-		node, err := layer.fileNodeTree.Get(dirname, false)
-		if err != nil {
-			return false
-		}
-		if node == nil {
-			return false
-		}
-		if node.isWhiteout {
+	for dir := path.Dir(filePath); dir != "/"; dir = path.Dir(dir) {
+		if _, ok := layer.whiteouts[dir]; ok {
 			return true
 		}
-
-		filePath = dirname
 	}
 	return false
 }
