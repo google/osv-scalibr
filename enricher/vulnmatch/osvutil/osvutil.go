@@ -199,6 +199,12 @@ func ecosystemEncodesEpoch(ecosystem string) bool {
 }
 
 func version(pkg *extractor.Package, name string, eco osvecosystem.Parsed) string {
+	// Go build info uses "(devel)" when a main module has no concrete version.
+	// It is a placeholder rather than a release, so do not match it as one.
+	if eco.Ecosystem == osvconstants.EcosystemGo && pkg.Version == "(devel)" {
+		return ""
+	}
+
 	// Assume Go stdlib patch version as the latest version
 	//
 	// This is done because go1.20 and earlier do not support patch

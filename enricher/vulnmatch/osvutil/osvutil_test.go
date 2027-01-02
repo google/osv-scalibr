@@ -507,6 +507,49 @@ func TestParsePackage(t *testing.T) {
 				Version:   "3.1037.0",
 			},
 		},
+		{
+			name: "Go (devel) placeholder version cleared for matching",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeGolang,
+				Name:     "github.com/golang-jwt/jwt/v4",
+				Version:  "(devel)",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "github.com/golang-jwt/jwt/v4",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemGo),
+				Version:   "",
+			},
+		},
+		{
+			name: "Go (devel) placeholder preserves commit identifier",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeGolang,
+				Name:     "github.com/golang-jwt/jwt/v4",
+				Version:  "(devel)",
+				SourceCode: &extractor.SourceCodeIdentifier{
+					Commit: "68593b1bb80b302c2e552685dc8a029797ec832e",
+				},
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "github.com/golang-jwt/jwt/v4",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemGo),
+				Version:   "",
+				Commit:    "68593b1bb80b302c2e552685dc8a029797ec832e",
+			},
+		},
+		{
+			name: "Non-Go (devel) version left unchanged",
+			pkg: &extractor.Package{
+				PURLType: purl.TypeNPM,
+				Name:     "some-pkg",
+				Version:  "(devel)",
+			},
+			want: osvutil.NormalizedPackage{
+				Name:      "some-pkg",
+				Ecosystem: osvecosystem.FromEcosystem(osvconstants.EcosystemNPM),
+				Version:   "(devel)",
+			},
+		},
 	}
 
 	for _, tc := range tests {
