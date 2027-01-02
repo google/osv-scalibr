@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -921,6 +922,110 @@ func TestFromV1Image(t *testing.T) {
 
 // TestFromV1Image_CleanUp tests that the image content blob is removed through garbage collection
 // even if image.CleanUp() is not called.
+func TestFromV1Image_Whiteouts(t *testing.T) {
+	tests := []struct {
+		name string
+		// layers lists the tar entries of each layer in order. Names ending in "/"
+		// are directories. The content of a file is the index of its layer.
+		layers [][]string
+		// want maps the files in the last chain layer to their content.
+		want map[string]string
+	}{
+		{
+			name:   "directory_is_deleted",
+			layers: [][]string{{"app/pkg/old"}, {"app/.wh.pkg"}},
+			want:   map[string]string{},
+		},
+		{
+			name:   "file_is_recreated_after_its_whiteout",
+			layers: [][]string{{"app/file"}, {"app/.wh.file", "app/file"}},
+			want:   map[string]string{"app/file": "1"},
+		},
+		{
+			name:   "file_is_recreated_before_its_whiteout",
+			layers: [][]string{{"app/file"}, {"app/file", "app/.wh.file"}},
+			want:   map[string]string{"app/file": "1"},
+		},
+		{
+			name:   "directory_is_recreated_after_its_whiteout",
+			layers: [][]string{{"app/pkg/old", "app/pkg/both"}, {"app/.wh.pkg", "app/pkg/", "app/pkg/both", "app/pkg/new"}},
+			want:   map[string]string{"app/pkg/both": "1", "app/pkg/new": "1"},
+		},
+		{
+			name:   "directory_is_recreated_before_its_whiteout",
+			layers: [][]string{{"app/pkg/old", "app/pkg/both"}, {"app/pkg/", "app/pkg/both", "app/pkg/new", "app/.wh.pkg"}},
+			want:   map[string]string{"app/pkg/both": "1", "app/pkg/new": "1"},
+		},
+		{
+			name:   "directory_is_recreated_in_a_later_layer",
+			layers: [][]string{{"app/pkg/old"}, {"app/.wh.pkg"}, {"app/pkg/new"}},
+			want:   map[string]string{"app/pkg/new": "2"},
+		},
+		{
+			name:   "whiteout_keeps_siblings",
+			layers: [][]string{{"app/pkg/old", "app/pkg2/old"}, {"app/.wh.pkg"}},
+			want:   map[string]string{"app/pkg2/old": "0"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var layers []v1.Layer
+			for i, names := range tc.layers {
+				var entries []*tarEntry
+				for _, name := range names {
+					if strings.HasSuffix(name, "/") {
+						entries = append(entries, &tarEntry{Header: &tar.Header{Name: name, Typeflag: tar.TypeDir, Mode: 0755}})
+						continue
+					}
+					content := strconv.Itoa(i)
+					entries = append(entries, &tarEntry{
+						Header: &tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0644, Size: int64(len(content))},
+						Data:   strings.NewReader(content),
+					})
+				}
+				l, err := constructImageWithTarEntries(t, entries).Layers()
+				if err != nil {
+					t.Fatalf("Layers() returned error: %v", err)
+				}
+				layers = append(layers, l...)
+			}
+
+			v1Image, err := mutate.AppendLayers(empty.Image, layers...)
+			if err != nil {
+				t.Fatalf("AppendLayers() returned error: %v", err)
+			}
+			img, err := FromV1Image(v1Image, DefaultConfig())
+			if err != nil {
+				t.Fatalf("FromV1Image() returned error: %v", err)
+			}
+			defer func() { _ = img.CleanUp() }()
+
+			chainLayers, err := img.ChainLayers()
+			if err != nil {
+				t.Fatalf("ChainLayers() returned error: %v", err)
+			}
+			chainFS := chainLayers[len(chainLayers)-1].FS()
+
+			got := map[string]string{}
+			err = fs.WalkDir(chainFS, ".", func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				content, err := fs.ReadFile(chainFS, p)
+				got[p] = string(content)
+				return err
+			})
+			if err != nil {
+				t.Fatalf("WalkDir() returned error: %v", err)
+			}
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("last chain layer has unexpected files (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestFromV1Image_CleanUp(t *testing.T) {
 	tests := []struct {
 		name                  string
